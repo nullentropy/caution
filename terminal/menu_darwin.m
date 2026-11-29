@@ -1,14 +1,20 @@
 #import <Cocoa/Cocoa.h>
 
 extern void cautionMenuPicked(long tag);
+extern void caution_mark_quitting(void);
 
 @interface CautionMenuTarget : NSObject
 - (void)cautionPick:(NSMenuItem *)sender;
+- (void)cautionQuit:(id)sender;
 @end
 
 @implementation CautionMenuTarget
 - (void)cautionPick:(NSMenuItem *)sender {
 	cautionMenuPicked(sender.tag);
+}
+- (void)cautionQuit:(id)sender {
+	caution_mark_quitting();
+	[NSApp terminate:sender];
 }
 @end
 
@@ -46,9 +52,10 @@ void caution_menu_app_tail(void *appMenuPtr) {
 	                   action:@selector(unhideAllApplications:)
 	            keyEquivalent:@""];
 	[appMenu addItem:[NSMenuItem separatorItem]];
-	[appMenu addItemWithTitle:[@"Quit " stringByAppendingString:app]
-	                   action:@selector(terminate:)
-	            keyEquivalent:@"q"];
+	NSMenuItem *quit = [appMenu addItemWithTitle:[@"Quit " stringByAppendingString:app]
+	                                      action:@selector(cautionQuit:)
+	                               keyEquivalent:@"q"];
+	quit.target = cautionTarget();
 }
 
 void *caution_menu_add_submenu(void *menuPtr, const char *title) {

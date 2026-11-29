@@ -51,6 +51,10 @@ type Session struct {
 	menu         []any
 	menuHandlers map[int]func()
 
+	status         map[string]any
+	statusHandlers map[int]func()
+	onClose        func() bool
+
 	keys         []any
 	keyHandlers  map[int]func()
 	onAux        func(button int)
@@ -673,6 +677,12 @@ func (s *Session) sendMount() {
 	if s.menu != nil {
 		msg["menu"] = s.menu
 	}
+	if s.status != nil {
+		msg["status"] = s.status
+	}
+	if s.onClose != nil {
+		msg["closeIntercept"] = true
+	}
 	if s.keys != nil {
 		msg["keys"] = s.keys
 	}
@@ -761,6 +771,15 @@ func (s *Session) dispatch(m clientMsg) {
 			log.Trace().Msgf("caution: session %d <- menu pick %d", s.sid, int(id))
 			if fn := s.menuHandlers[int(id)]; fn != nil {
 				fn()
+			}
+		case wire.EvStatus:
+			id, _ := m.Value.(float64)
+			if fn := s.statusHandlers[int(id)]; fn != nil {
+				fn()
+			}
+		case wire.EvClose:
+			if s.onClose == nil || s.onClose() {
+				s.Quit()
 			}
 		case wire.EvKey:
 			id, _ := m.Value.(float64)

@@ -32,6 +32,8 @@ type serverMsg struct {
 	Loops     []string           `json:"loops"`
 	Metrics   map[string]float64 `json:"metrics"`
 	Menu      []MenuSpec         `json:"menu"`
+	Status    *StatusSpec        `json:"status"`
+	Intercept bool               `json:"closeIntercept"`
 	Title     string             `json:"title"`
 	Keys      []keySpec          `json:"keys"`
 	Resources *resourceSpec      `json:"resources"`
@@ -70,6 +72,11 @@ type MenuSpec struct {
 	App   bool       `json:"app"`
 }
 
+type StatusSpec struct {
+	Title string     `json:"title"`
+	Items []MenuItem `json:"items"`
+}
+
 type MenuItem struct {
 	ID    int        `json:"id"`
 	Title string     `json:"title"`
@@ -91,6 +98,7 @@ type patchOp struct {
 	Tokens   map[string]string  `json:"tokens"`
 	Metrics  map[string]float64 `json:"metrics"`
 	Menu     []MenuSpec         `json:"menu"`
+	Status   *StatusSpec        `json:"status"`
 	Title    string             `json:"title"`
 	Keys     []keySpec          `json:"keys"`
 	Images   []string           `json:"images"`
@@ -152,6 +160,8 @@ type Config struct {
 	Wake         func()
 	ViewSize     func() (int, int)
 	SetMenu      func(menus []MenuSpec)
+	SetStatus    func(status *StatusSpec)
+	Window       func(cmd string)
 	SetTitle     func(title string)
 	Preload      func(src string)
 	PreloadSound func(src string)
@@ -171,6 +181,8 @@ type Session struct {
 	Wake         func()
 	ViewSize     func() (int, int)
 	setMenu      func(menus []MenuSpec)
+	setStatus    func(status *StatusSpec)
+	window       func(cmd string)
 	setTitle     func(title string)
 	preload      func(src string)
 	preloadSound func(src string)
@@ -236,6 +248,8 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		Wake:         cfg.Wake,
 		ViewSize:     cfg.ViewSize,
 		setMenu:      cfg.SetMenu,
+		setStatus:    cfg.SetStatus,
+		window:       cfg.Window,
 		setTitle:     cfg.SetTitle,
 		preload:      cfg.Preload,
 		preloadSound: cfg.PreloadSound,
@@ -408,6 +422,12 @@ func (s *Session) handle(msg *serverMsg) {
 		if msg.Menu != nil && s.setMenu != nil {
 			s.setMenu(msg.Menu)
 		}
+		if s.setStatus != nil {
+			s.setStatus(msg.Status)
+		}
+		if msg.Intercept && s.window != nil {
+			s.window("intercept-close")
+		}
 		if msg.Title != "" && s.setTitle != nil {
 			s.setTitle(msg.Title)
 		}
@@ -512,6 +532,14 @@ func (s *Session) applyOp(op *patchOp) bool {
 			s.setMenu(op.Menu)
 		}
 		return true
+	case wire.OpStatus:
+		if s.setStatus != nil {
+			s.setStatus(op.Status)
+		}
+	case wire.OpWindow:
+		if s.window != nil {
+			s.window(op.Value)
+		}
 	case wire.OpTitle:
 		if s.setTitle != nil {
 			s.setTitle(op.Title)

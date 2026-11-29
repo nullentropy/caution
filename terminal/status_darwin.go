@@ -1,0 +1,71 @@
+//go:build darwin
+
+package terminal
+
+/*
+#cgo LDFLAGS: -framework Cocoa
+#include <stdlib.h>
+void  caution_status_remove(void);
+void *caution_status_set(const char *title);
+void  caution_status_add_item(void *menu, const char *title, long tag);
+void *caution_menu_add_submenu(void *menu, const char *title);
+void  caution_menu_add_sep(void *menu);
+void  caution_window_hide(void *nswindow);
+void  caution_window_show(void *nswindow);
+int   caution_quitting(void);
+void  caution_mark_quitting(void);
+*/
+import "C"
+
+import (
+	"unsafe"
+
+	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/nullentropy/caution/terminal/proto"
+)
+
+const canHideToStatus = true
+
+var statusOnPick func(id int)
+
+//export cautionStatusPicked
+func cautionStatusPicked(tag C.long) {
+	if statusOnPick != nil {
+		statusOnPick(int(tag))
+	}
+}
+
+func installStatus(st *proto.StatusSpec, onPick func(id int)) {
+	if st == nil {
+		C.caution_status_remove()
+		return
+	}
+	statusOnPick = onPick
+	ct := C.CString(st.Title)
+	menu := C.caution_status_set(ct)
+	C.free(unsafe.Pointer(ct))
+	var add func(m unsafe.Pointer, items []proto.MenuItem)
+	add = func(m unsafe.Pointer, items []proto.MenuItem) {
+		for _, it := range items {
+			ct := C.CString(it.Title)
+			switch {
+			case it.Sep:
+				C.caution_menu_add_sep(m)
+			case len(it.Items) > 0:
+				add(C.caution_menu_add_submenu(m, ct), it.Items)
+			default:
+				C.caution_status_add_item(m, ct, C.long(it.ID))
+			}
+			C.free(unsafe.Pointer(ct))
+		}
+	}
+	add(menu, st.Items)
+}
+
+func hideWindow(win *glfw.Window) { C.caution_window_hide(unsafe.Pointer(win.GetCocoaWindow())) }
+
+func showWindow(win *glfw.Window) { C.caution_window_show(unsafe.Pointer(win.GetCocoaWindow())) }
+
+func quitting() bool { return C.caution_quitting() != 0 }
+
+func markQuitting() { C.caution_mark_quitting() }

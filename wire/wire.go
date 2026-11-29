@@ -95,6 +95,8 @@ const (
 	EvVisible    Event = "visible"
 	EvFileDrag   Event = "filedrag"
 	EvFileDrop   Event = "filedrop"
+	EvStatus     Event = "status"
+	EvClose      Event = "close"
 )
 
 type DropPhase string
@@ -132,6 +134,8 @@ const (
 	OpCookie   Op = "cookie"
 	OpClip     Op = "clipboard"
 	OpSave     Op = "save"
+	OpStatus   Op = "status"
+	OpWindow   Op = "window"
 )
 
 type Motion string

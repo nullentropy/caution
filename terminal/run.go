@@ -413,6 +413,7 @@ func Run(o Options) error {
 		}
 	}
 
+	interceptClose := false
 	var sess *proto.Session
 	sess = proto.NewSession(u, proto.Config{
 		URL:      wsURL,
@@ -426,6 +427,23 @@ func Run(o Options) error {
 				return
 			}
 			installMenu(menus, func(id int) { u.Sound("select"); pick(id) })
+		},
+		SetStatus: func(st *proto.StatusSpec) {
+			installStatus(st, func(id int) { sess.Event(0, wire.EvStatus, id) })
+		},
+		Window: func(cmd string) {
+			switch cmd {
+			case "hide":
+				hideWindow(win)
+			case "show":
+				showWindow(win)
+			case "quit":
+				markQuitting()
+				win.SetShouldClose(true)
+				gate.wake()
+			case "intercept-close":
+				interceptClose = canHideToStatus
+			}
 		},
 		SetTitle:     win.SetTitle,
 		SetCookie:    jar.set,
@@ -446,6 +464,12 @@ func Run(o Options) error {
 		o.OnWindow(w, h, win.GetAttrib(glfw.Maximized) == glfw.True)
 	}
 	win.SetMaximizeCallback(func(*glfw.Window, bool) { noteWindow() })
+	win.SetCloseCallback(func(w *glfw.Window) {
+		if interceptClose && !quitting() {
+			w.SetShouldClose(false)
+			sess.Event(0, wire.EvClose, nil)
+		}
+	})
 	watchFullscreen(win, func(on bool) {
 		systemFullscreen = on
 		noteWindow()
