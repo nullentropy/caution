@@ -20,6 +20,7 @@ import (
 	"github.com/nullentropy/caution/terminal/audio"
 	"github.com/nullentropy/caution/terminal/gfx"
 	"github.com/nullentropy/caution/terminal/gpu"
+	"github.com/nullentropy/caution/terminal/pacer"
 	"github.com/nullentropy/caution/terminal/proto"
 	"github.com/nullentropy/caution/terminal/render"
 	"github.com/nullentropy/caution/terminal/text"
@@ -619,5 +620,6 @@ func (g *wakeGate) wake() {
 	defer g.mu.Unlock()
 	if g.alive {
 		glfw.PostEmptyEvent()
+		pacer.Kick()
 	}
 }

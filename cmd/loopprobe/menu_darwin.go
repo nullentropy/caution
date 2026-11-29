@@ -60,7 +60,7 @@ func runMenu() error {
 	u.Root = root
 
 	start := time.Now()
-	var lastDraw time.Time
+	armed := false
 	step := func() {
 		dl := &gfx.DisplayList{}
 		u.BuildFrame(dl, 400, 300)
@@ -69,13 +69,14 @@ func runMenu() error {
 			Target: target, Time: float32(time.Since(start).Seconds()),
 		})
 		dev.Present()
-		lastDraw = time.Now()
 	}
-	pacer.Install(func() {
-		if time.Since(lastDraw) < 25*time.Millisecond {
-			return
+	pacer.Install(func(nested bool) {
+		if nested {
+			step()
 		}
-		step()
+		if armed {
+			pacer.Arm(time.Second / 60)
+		}
 	})
 
 	for i := 0; i < 10; i++ {
@@ -85,24 +86,47 @@ func runMenu() error {
 	}
 	frames := func() int { return r.Frames.Full + r.Frames.Damage + r.Frames.Partial }
 
-	pacer.Arm(1.0 / 60.0)
+	armed = true
+	pacer.Arm(time.Second / 60)
 	before := frames()
 	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
-	armed := frames() - before
-	fmt.Printf("frames during 0.8s of menu tracking, pacer armed: %d\n", armed)
+	animated := frames() - before
+	fmt.Printf("frames during 0.8s of menu tracking, pacer armed: %d\n", animated)
 
+	armed = false
 	pacer.Idle()
 	before = frames()
 	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
 	idled := frames() - before
 	fmt.Printf("frames during 0.8s of menu tracking, pacer idled: %d\n", idled)
 
+	stop := make(chan struct{})
+	go func() {
+		for t := time.NewTicker(100 * time.Millisecond); ; {
+			select {
+			case <-t.C:
+				pacer.Kick()
+			case <-stop:
+				t.Stop()
+				return
+			}
+		}
+	}()
+	before = frames()
+	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
+	kicked := frames() - before
+	close(stop)
+	fmt.Printf("frames during 0.8s of menu tracking, kicked every 100ms: %d\n", kicked)
+
 	if idled > 3 {
 		return fmt.Errorf("tracking loop did not park the thread (%d frames with pacer idle) - the probe can't falsify", idled)
 	}
-	if armed < 20 {
-		return fmt.Errorf("only %d frames flowed under menu tracking - the modal-loop pacer is not holding", armed)
+	if animated < 20 {
+		return fmt.Errorf("only %d frames flowed under menu tracking - the modal-loop pacer is not holding", animated)
 	}
-	fmt.Println("menu: ok - animation frames flow through menu tracking")
+	if kicked < 5 {
+		return fmt.Errorf("only %d of 8 kicks stepped under menu tracking - wakes are not reaching the main thread", kicked)
+	}
+	fmt.Println("menu: ok - animation frames and wakes flow through menu tracking")
 	return nil
 }

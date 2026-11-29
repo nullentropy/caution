@@ -2,6 +2,9 @@
 
 package pacer
 
-func Install(func()) {}
-func Arm(float64)    {}
-func Idle()          {}
+import "time"
+
+func Install(func(nested bool)) {}
+func Arm(time.Duration)         {}
+func Idle()                     {}
+func Kick()                     {}

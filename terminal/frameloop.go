@@ -141,6 +141,54 @@ func (f *frameLoop) animatingVisibly() bool {
 	return f.animating && !f.hidden && !f.r.AnimationIsInvisible()
 }
 
+type loopWait struct {
+	animating, hidden   bool
+	minFrame, sinceDraw time.Duration
+	tick                time.Duration
+	retry               time.Duration
+	retrying            bool
+}
+
+const pacerFloor = time.Second / 60
+
+func nextStep(w loopWait) (d time.Duration, ok bool) {
+	switch {
+	case w.animating:
+		return max(w.minFrame-w.sinceDraw, 0), true
+	case w.retrying && !w.hidden && (w.tick <= 0 || w.retry < w.tick):
+		return w.retry, true
+	case w.tick > 0 && !w.hidden:
+		return w.tick, true
+	}
+	return 0, false
+}
+
+func pacerDelay(w loopWait) (time.Duration, bool) {
+	d, ok := nextStep(w)
+	return max(d, pacerFloor), ok
+}
+
+func (f *frameLoop) loopWait() loopWait {
+	retry, retrying := f.out.retryIn(time.Now())
+	return loopWait{
+		animating: f.animatingVisibly(),
+		hidden:    f.hidden,
+		minFrame:  f.minFrame,
+		sinceDraw: time.Since(f.lastDraw),
+		tick:      f.u.TickIn(),
+		retry:     retry,
+		retrying:  retrying,
+	}
+}
+
+func armPacer(w loopWait) {
+	if d, ok := pacerDelay(w); ok {
+		pacer.Arm(d)
+	} else {
+		pacer.Idle()
+	}
+}
+
 func (f *frameLoop) step() {
 	frameSteps.Add(1)
 	f.sess.Pump()
@@ -159,41 +207,23 @@ func (f *frameLoop) step() {
 
 func (f *frameLoop) run() {
 	f.live = true
-	starve := 25 * time.Millisecond
-	if f.minFrame > starve {
-		starve = f.minFrame + f.minFrame/2
-	}
-	pacer.Install(func() {
-		if time.Since(f.lastDraw) >= starve {
+	pacer.Install(func(nested bool) {
+		if nested {
 			f.step()
 		}
+		armPacer(f.loopWait())
 	})
-	pacerArmed := false
 	for !f.win.ShouldClose() {
 		f.step()
-		paint := f.animatingVisibly()
-		if paint != pacerArmed {
-			pacerArmed = paint
-			if paint {
-				pacer.Arm(1.0 / 60.0)
-			} else {
-				pacer.Idle()
-			}
-		}
-		retry, pending := f.out.retryIn(time.Now())
-		switch tick := f.u.TickIn(); {
-		case paint:
-			if wait := f.minFrame - time.Since(f.lastDraw); wait > 0 {
-				glfw.WaitEventsTimeout(wait.Seconds())
-			} else {
-				glfw.PollEvents()
-			}
-		case pending && !f.hidden && (tick <= 0 || retry < tick):
-			glfw.WaitEventsTimeout(retry.Seconds())
-		case tick > 0 && !f.hidden:
-			glfw.WaitEventsTimeout(tick.Seconds())
-		default:
+		w := f.loopWait()
+		armPacer(w)
+		switch d, ok := nextStep(w); {
+		case !ok:
 			glfw.WaitEvents()
+		case d > 0:
+			glfw.WaitEventsTimeout(d.Seconds())
+		default:
+			glfw.PollEvents()
 		}
 	}
 }
