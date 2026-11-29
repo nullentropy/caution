@@ -79,6 +79,15 @@ The wire between them is a WebSocket carrying JSON. The server sends a full
 for table data and `cmd` for things like focus). The client sends events
 the server subscribed to. 
 
+`n.Add(child)` appends a child and `n.Insert(i, child)` places it at index
+`i`, clamped to the child list. Adding a node that is already in the session's
+tree, under the same parent or another one, sends `move`: the client keeps the
+widget with its scroll, text and focus, and it slides to its new spot instead
+of fading in. A node added under a parent that is not in the tree yet is
+removed and rebuilt when that parent is added, so add the new parent first when
+its children should survive. Adding a node under itself or its own subtree
+panics.
+
 Sessions survive reconnects: the server keeps the tree for a grace
 period and a reload reattaches to the same session.
 

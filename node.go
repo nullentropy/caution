@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/nullentropy/caution/wire"
@@ -293,15 +294,29 @@ func colSpecs(cols []Col) []map[string]any {
 	return arr
 }
 
-func (n *Node) Add(child *Node) *Node {
-	if child.parent != nil {
+func (n *Node) Add(child *Node) *Node { return n.Insert(len(n.kids), child) }
+
+func (n *Node) Insert(i int, child *Node) *Node {
+	for p := n; p != nil; p = p.parent {
+		if p == child {
+			panic("caution: cannot add a node under itself")
+		}
+	}
+	moving := child.sess != nil && child.sess == n.sess
+	if moving {
+		child.unlink()
+	} else if child.parent != nil {
 		child.Remove()
 	}
+	i = max(0, min(i, len(n.kids)))
 	child.parent = n
-	n.kids = append(n.kids, child)
-	if n.sess != nil {
+	n.kids = slices.Insert(n.kids, i, child)
+	switch {
+	case moving:
+		n.sess.queueMove(child.id, n.id, i)
+	case n.sess != nil:
 		n.sess.attach(child)
-		n.sess.queueInsert(n.id, len(n.kids)-1, child)
+		n.sess.queueInsert(n.id, i, child)
 	}
 	return child
 }
@@ -313,17 +328,15 @@ func (n *Node) Kids(kids ...*Node) *Node {
 	return n
 }
 
-func (n *Node) Remove() {
-	if n.parent != nil {
-		p := n.parent
-		for i, k := range p.kids {
-			if k == n {
-				p.kids = append(p.kids[:i], p.kids[i+1:]...)
-				break
-			}
-		}
+func (n *Node) unlink() {
+	if p := n.parent; p != nil {
+		p.kids = slices.DeleteFunc(p.kids, func(k *Node) bool { return k == n })
 		n.parent = nil
 	}
+}
+
+func (n *Node) Remove() {
+	n.unlink()
 	if n.sess != nil {
 		n.sess.queueRemove(n.id)
 		n.sess.detach(n)

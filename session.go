@@ -1104,6 +1104,10 @@ func (s *Session) queueInsert(parent, index int, n *Node) {
 	s.ops = append(s.ops, map[string]any{"op": wire.OpInsert, "parent": parent, "index": index, "node": n.toJSON()})
 }
 
+func (s *Session) queueMove(id, parent, index int) {
+	s.ops = append(s.ops, map[string]any{"op": wire.OpMove, "id": id, "parent": parent, "index": index})
+}
+
 func (s *Session) queueRemove(id int) {
 	s.ops = append(s.ops, map[string]any{"op": wire.OpRemove, "id": id})
 }
