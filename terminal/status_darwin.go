@@ -6,7 +6,7 @@ package terminal
 #cgo LDFLAGS: -framework Cocoa
 #include <stdlib.h>
 void  caution_status_remove(void);
-void *caution_status_set(const char *title, double size);
+void *caution_status_set(const char *title, double size, const void *image, long imageLen, int imageTemplate);
 void  caution_status_add_span(const char *text, int tone);
 void  caution_status_commit_spans(void);
 void  caution_status_add_item(void *menu, const char *title, long tag);
@@ -44,7 +44,15 @@ func installStatus(st *proto.StatusSpec, onPick func(id int)) {
 	}
 	statusOnPick = onPick
 	ct := C.CString(st.Title)
-	menu := C.caution_status_set(ct, C.double(st.Size))
+	var img unsafe.Pointer
+	if len(st.Image) > 0 {
+		img = unsafe.Pointer(&st.Image[0])
+	}
+	tmpl := 0
+	if st.Template {
+		tmpl = 1
+	}
+	menu := C.caution_status_set(ct, C.double(st.Size), img, C.long(len(st.Image)), C.int(tmpl))
 	C.free(unsafe.Pointer(ct))
 	if len(st.Spans) > 0 {
 		for _, sp := range st.Spans {

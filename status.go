@@ -7,6 +7,9 @@ type StatusItem struct {
 	Spans []StatusSpan
 	Size  float64
 	Items []MenuItem
+	// png drawn 18pt tall, so a 36px-high image is sharp on retina
+	Image    []byte
+	Template bool
 }
 
 type StatusSpan struct {
@@ -42,6 +45,10 @@ func (s *Session) SetStatusItem(si *StatusItem) {
 		s.status = map[string]any{"title": si.Title, "items": conv(si.Items)}
 		if si.Size > 0 {
 			s.status["size"] = si.Size
+		}
+		if len(si.Image) > 0 {
+			s.status["image"] = si.Image
+			s.status["template"] = si.Template
 		}
 		if len(si.Spans) > 0 {
 			spans := make([]any, 0, len(si.Spans))

@@ -73,10 +73,12 @@ type MenuSpec struct {
 }
 
 type StatusSpec struct {
-	Title string       `json:"title"`
-	Spans []StatusSpan `json:"spans"`
-	Size  float64      `json:"size"`
-	Items []MenuItem   `json:"items"`
+	Title    string       `json:"title"`
+	Spans    []StatusSpan `json:"spans"`
+	Size     float64      `json:"size"`
+	Items    []MenuItem   `json:"items"`
+	Image    []byte       `json:"image"`
+	Template bool         `json:"template"`
 }
 
 type StatusSpan struct {

@@ -24,13 +24,34 @@ void caution_status_remove(void) {
 static CGFloat cautionStatusSize = 0;
 static NSMutableAttributedString *cautionSpans = nil;
 
-void *caution_status_set(const char *title, double size) {
+static NSImage *cautionStatusImageCreate(const void *bytes, long len, int isTemplate) {
+	if (!bytes || len <= 0) return nil;
+	NSData *data = [NSData dataWithBytes:bytes length:len];
+	NSImage *image = [[NSImage alloc] initWithData:data];
+	if (!image) return nil;
+	if (image.size.height <= 0) {
+		[image release];
+		return nil;
+	}
+	// setting the point size leaves the bitmap's pixels alone, which is what
+	// keeps @2x data sharp
+	CGFloat height = 18;
+	image.size = NSMakeSize(image.size.width * height / image.size.height, height);
+	image.template = isTemplate != 0;
+	return image;
+}
+
+void *caution_status_set(const char *title, double size, const void *imageBytes, long imageLen, int imageTemplate) {
 	if (!cautionStatus) {
 		cautionStatus = [[[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength] retain];
 	}
 	cautionStatusSize = size > 0 ? size : [NSFont menuBarFontOfSize:0].pointSize;
 	cautionStatus.button.font = [NSFont monospacedDigitSystemFontOfSize:cautionStatusSize weight:NSFontWeightRegular];
 	cautionStatus.button.title = [NSString stringWithUTF8String:title];
+	NSImage *image = cautionStatusImageCreate(imageBytes, imageLen, imageTemplate);
+	cautionStatus.button.image = image;
+	if (image) cautionStatus.button.imagePosition = NSImageLeft;
+	[image release];
 	NSMenu *menu = [[NSMenu alloc] init];
 	cautionStatus.menu = menu;
 	[menu release];

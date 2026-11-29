@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"encoding/base64"
 	"sync/atomic"
 	"testing"
 )
@@ -87,5 +88,29 @@ func TestStatusItemCarriesSpansAndSize(t *testing.T) {
 	}
 	if sp := spans[1].(map[string]any); sp["text"] != "91" || sp["tone"] != "crit" {
 		t.Errorf("second span = %v", sp)
+	}
+}
+
+func TestStatusItemCarriesImageOnlyWhenSet(t *testing.T) {
+	png := []byte{0x89, 'P', 'N', 'G'}
+	mount := func(s *Session) *Node {
+		s.SetStatusItem(&StatusItem{Title: "3", Image: png, Template: true})
+		return Panel()
+	}
+	st, _ := dialSession(t, mount).read()["status"].(map[string]any)
+	if st["image"] != base64.StdEncoding.EncodeToString(png) || st["template"] != true {
+		t.Errorf("image = %v, template = %v", st["image"], st["template"])
+	}
+
+	plain := func(s *Session) *Node {
+		s.SetStatusItem(&StatusItem{Title: "3"})
+		return Panel()
+	}
+	st, _ = dialSession(t, plain).read()["status"].(map[string]any)
+	if _, has := st["image"]; has {
+		t.Errorf("a status item with no image sent %v", st)
+	}
+	if _, has := st["template"]; has {
+		t.Errorf("a status item with no image sent %v", st)
 	}
 }
