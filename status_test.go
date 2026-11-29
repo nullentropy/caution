@@ -67,3 +67,25 @@ func TestCloseRequestCanKeepTheAppRunning(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusItemCarriesSpansAndSize(t *testing.T) {
+	mount := func(s *Session) *Node {
+		s.SetStatusItem(&StatusItem{Size: 11, Spans: []StatusSpan{
+			{Text: "cpu ", Tone: "dim"},
+			{Text: "91", Tone: "crit"},
+		}})
+		return Panel()
+	}
+	tc := dialSession(t, mount)
+	st, _ := tc.read()["status"].(map[string]any)
+	if st["size"] != 11.0 {
+		t.Errorf("size = %v, want 11", st["size"])
+	}
+	spans, _ := st["spans"].([]any)
+	if len(spans) != 2 {
+		t.Fatalf("spans = %v", st["spans"])
+	}
+	if sp := spans[1].(map[string]any); sp["text"] != "91" || sp["tone"] != "crit" {
+		t.Errorf("second span = %v", sp)
+	}
+}

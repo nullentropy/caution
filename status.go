@@ -4,7 +4,14 @@ import "github.com/nullentropy/caution/wire"
 
 type StatusItem struct {
 	Title string
+	Spans []StatusSpan
+	Size  float64
 	Items []MenuItem
+}
+
+type StatusSpan struct {
+	Text string
+	Tone string
 }
 
 func (s *Session) SetStatusItem(si *StatusItem) {
@@ -33,6 +40,16 @@ func (s *Session) SetStatusItem(si *StatusItem) {
 			return out
 		}
 		s.status = map[string]any{"title": si.Title, "items": conv(si.Items)}
+		if si.Size > 0 {
+			s.status["size"] = si.Size
+		}
+		if len(si.Spans) > 0 {
+			spans := make([]any, 0, len(si.Spans))
+			for _, sp := range si.Spans {
+				spans = append(spans, map[string]any{"text": sp.Text, "tone": sp.Tone})
+			}
+			s.status["spans"] = spans
+		}
 	}
 	if s.mounted {
 		s.ops = append(s.ops, map[string]any{"op": wire.OpStatus, "status": s.status})

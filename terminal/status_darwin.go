@@ -6,7 +6,9 @@ package terminal
 #cgo LDFLAGS: -framework Cocoa
 #include <stdlib.h>
 void  caution_status_remove(void);
-void *caution_status_set(const char *title);
+void *caution_status_set(const char *title, double size);
+void  caution_status_add_span(const char *text, int tone);
+void  caution_status_commit_spans(void);
 void  caution_status_add_item(void *menu, const char *title, long tag);
 void *caution_menu_add_submenu(void *menu, const char *title);
 void  caution_menu_add_sep(void *menu);
@@ -42,8 +44,16 @@ func installStatus(st *proto.StatusSpec, onPick func(id int)) {
 	}
 	statusOnPick = onPick
 	ct := C.CString(st.Title)
-	menu := C.caution_status_set(ct)
+	menu := C.caution_status_set(ct, C.double(st.Size))
 	C.free(unsafe.Pointer(ct))
+	if len(st.Spans) > 0 {
+		for _, sp := range st.Spans {
+			cs := C.CString(sp.Text)
+			C.caution_status_add_span(cs, C.int(statusTone(sp.Tone)))
+			C.free(unsafe.Pointer(cs))
+		}
+		C.caution_status_commit_spans()
+	}
 	var add func(m unsafe.Pointer, items []proto.MenuItem)
 	add = func(m unsafe.Pointer, items []proto.MenuItem) {
 		for _, it := range items {
@@ -60,6 +70,18 @@ func installStatus(st *proto.StatusSpec, onPick func(id int)) {
 		}
 	}
 	add(menu, st.Items)
+}
+
+func statusTone(tone string) int {
+	switch tone {
+	case "dim":
+		return 1
+	case "warn":
+		return 2
+	case "crit":
+		return 3
+	}
+	return 0
 }
 
 func hideWindow(win *glfw.Window) { C.caution_window_hide(unsafe.Pointer(win.GetCocoaWindow())) }
