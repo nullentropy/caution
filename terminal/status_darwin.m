@@ -98,13 +98,36 @@ void caution_status_add_item(void *menuPtr, const char *title, long tag) {
 	}
 }
 
-void caution_window_hide(void *nswindow) {
+extern void cautionAppResigned(void);
+
+void caution_window_order_out(void *nswindow) {
 	[(NSWindow *)nswindow orderOut:nil];
-	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+}
+
+int caution_app_active(void) {
+	return NSApp.isActive;
+}
+
+void caution_app_hide(void) {
+	static id observer = nil;
+	if (!observer) {
+		observer = [[NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidResignActiveNotification
+		                                                            object:NSApp
+		                                                             queue:nil
+		                                                        usingBlock:^(NSNotification *note) {
+			cautionAppResigned();
+		}] retain];
+	}
+	[NSApp hide:nil];
+}
+
+void caution_app_set_accessory(int on) {
+	[NSApp setActivationPolicy:on ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular];
 }
 
 void caution_window_show(void *nswindow) {
-	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+	// macOS may refuse the activation, and the window must still come back
+	[NSApp unhideWithoutActivation];
 	[NSApp activateIgnoringOtherApps:YES];
 	[(NSWindow *)nswindow makeKeyAndOrderFront:nil];
 }

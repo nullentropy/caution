@@ -12,7 +12,10 @@ void  caution_status_commit_spans(void);
 void  caution_status_add_item(void *menu, const char *title, long tag);
 void *caution_menu_add_submenu(void *menu, const char *title);
 void  caution_menu_add_sep(void *menu);
-void  caution_window_hide(void *nswindow);
+void  caution_window_order_out(void *nswindow);
+int   caution_app_active(void);
+void  caution_app_hide(void);
+void  caution_app_set_accessory(int on);
 void  caution_window_show(void *nswindow);
 int   caution_quitting(void);
 void  caution_mark_quitting(void);
@@ -92,9 +95,58 @@ func statusTone(tone string) int {
 	return 0
 }
 
-func hideWindow(win *glfw.Window) { C.caution_window_hide(unsafe.Pointer(win.GetCocoaWindow())) }
+type dockHider struct {
+	active       func() bool
+	hideApp      func()
+	setAccessory func(on bool)
+	pending      bool
+}
 
-func showWindow(win *glfw.Window) { C.caution_window_show(unsafe.Pointer(win.GetCocoaWindow())) }
+var dock = &dockHider{
+	active:  func() bool { return C.caution_app_active() != 0 },
+	hideApp: func() { C.caution_app_hide() },
+	setAccessory: func(on bool) {
+		v := 0
+		if on {
+			v = 1
+		}
+		C.caution_app_set_accessory(C.int(v))
+	},
+}
+
+func (d *dockHider) hide() {
+	if !d.active() {
+		d.setAccessory(true)
+		return
+	}
+	d.pending = true
+	d.hideApp()
+}
+
+func (d *dockHider) resigned() {
+	if d.pending {
+		d.pending = false
+		d.setAccessory(true)
+	}
+}
+
+func (d *dockHider) show() {
+	d.pending = false
+	d.setAccessory(false)
+}
+
+//export cautionAppResigned
+func cautionAppResigned() { dock.resigned() }
+
+func hideWindow(win *glfw.Window) {
+	C.caution_window_order_out(unsafe.Pointer(win.GetCocoaWindow()))
+	dock.hide()
+}
+
+func showWindow(win *glfw.Window) {
+	dock.show()
+	C.caution_window_show(unsafe.Pointer(win.GetCocoaWindow()))
+}
 
 func quitting() bool { return C.caution_quitting() != 0 }
 

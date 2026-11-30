@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nullentropy/caution/internal/appicon"
@@ -530,9 +531,20 @@ func Run(o Options) error {
 	if o.Shot != "" {
 		return fl.shot(o)
 	}
+	var serverGone atomic.Bool
+	watchWindowServer(func() {
+		serverGone.Store(true)
+		markQuitting()
+		gate.closeWindow(win)
+	})
 	fl.run()
+	if serverGone.Load() {
+		return ErrWindowServerGone
+	}
 	return nil
 }
+
+var ErrWindowServerGone = errors.New("caution: the window server went away")
 
 func shotTarget(dev gpu.Device, w, h int) (gpu.Texture, func(path string) error, error) {
 	if max := dev.MaxTextureSize(); w <= 0 || h <= 0 || w*2 > max || h*2 > max {
@@ -613,6 +625,15 @@ func (g *wakeGate) close() {
 	g.mu.Lock()
 	g.alive = false
 	g.mu.Unlock()
+}
+
+func (g *wakeGate) closeWindow(win *glfw.Window) {
+	g.mu.Lock()
+	if g.alive {
+		win.SetShouldClose(true)
+	}
+	g.mu.Unlock()
+	g.wake()
 }
 
 func (g *wakeGate) wake() {
