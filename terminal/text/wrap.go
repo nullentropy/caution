@@ -46,6 +46,14 @@ func wrapPara(measure func(start, end int) float32, s string, start, end int, ma
 	i := 0
 	for i < n {
 		lo, hi := i+1, n
+		for step := 1; lo < hi; step *= 2 {
+			k := min(lo+step, hi)
+			if measure(bounds[i], bounds[k]) > maxW {
+				hi = k - 1
+				break
+			}
+			lo = k
+		}
 		for lo < hi {
 			mid := (lo + hi + 1) >> 1
 			if measure(bounds[i], bounds[mid]) <= maxW {

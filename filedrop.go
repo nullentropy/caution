@@ -72,7 +72,7 @@ func (d *dropAssembly) apply(v map[string]any, maxBytes int64) ([]File, float64,
 				return nil, 0, 0
 			}
 			sizes[i] = int64(size)
-			fs[i] = File{Name: name, Type: typ, Data: make([]byte, 0, int(size))}
+			fs[i] = File{Name: name, Type: typ, Data: []byte{}}
 		}
 		*d = dropAssembly{state: dropReceiving, x: px, y: py, files: fs, sizes: sizes}
 	case wire.DropData:

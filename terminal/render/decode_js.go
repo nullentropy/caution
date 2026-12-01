@@ -26,6 +26,9 @@ func (s *ImageStore) fetchAndDecode(src string) ([]byte, int, int, error) {
 	if w == 0 || h == 0 {
 		return nil, 0, 0, errors.New("image has no size")
 	}
+	if err := checkImageSize(w, h); err != nil {
+		return nil, 0, 0, err
+	}
 	doc := js.Global().Get("document")
 	canvas := doc.Call("createElement", "canvas")
 	canvas.Set("width", w)

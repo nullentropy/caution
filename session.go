@@ -904,7 +904,7 @@ func (s *Session) dispatch(m clientMsg) {
 		}
 	case wire.EvVisibleRange:
 		v, _ := m.Value.(map[string]any)
-		start, end := toInt(v["start"]), toInt(v["end"])
+		start, end := rowWindow(toInt(v["start"]), toInt(v["end"]))
 		n.lastStart, n.lastEnd, n.hasRange = start, end, true
 		if end >= start {
 			if rows, meta := n.rowsWindow(start, end); rows != nil {

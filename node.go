@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"math"
 	"slices"
 	"sort"
 
@@ -706,7 +707,17 @@ func (n *Node) RefreshRows() *Node {
 	return n
 }
 
+const maxRowWindow = 4096
+
+func rowWindow(start, end int) (int, int) {
+	start = min(max(start, 0), math.MaxInt32-maxRowWindow)
+	return start, min(max(end, start-1), start+maxRowWindow-1)
+}
+
 func (n *Node) rowsWindow(start, end int) ([][]string, []map[string]any) {
+	if count, ok := n.props["rowCount"].(int); ok {
+		end = max(min(end, count-1), start-1)
+	}
 	if n.typ == wire.Tree {
 		return n.treeRowsWindow(start, end)
 	}
@@ -771,6 +782,9 @@ func (n *Node) Collapse(keys ...string) *Node {
 }
 
 func (n *Node) toggleTreeRow(key string) {
+	if !slices.ContainsFunc(n.treeFlat, func(r flatRow) bool { return r.key == key && r.expandable }) {
+		return
+	}
 	if n.treeOpen[key] {
 		delete(n.treeOpen, key)
 	} else {

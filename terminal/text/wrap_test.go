@@ -2,6 +2,7 @@ package text
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -84,5 +85,20 @@ func TestWrapAlwaysAdvances(t *testing.T) {
 	want := []Line{{0, 1}, {1, 2}, {2, 3}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+func TestWrapCostFollowsTheLineNotTheParagraph(t *testing.T) {
+	s := strings.Repeat("lorem ipsum dolor sit amet ", 4000)
+	measured := 0
+	lines := WrapRanges(func(start, end int) float32 {
+		measured += end - start
+		return float32(end-start) * 7
+	}, s, 560)
+	if len(lines) < len(s)/100 {
+		t.Fatalf("got %d lines for %d bytes at 80 per line", len(lines), len(s))
+	}
+	if limit := 64 * len(s); measured > limit {
+		t.Fatalf("measured %d bytes to wrap %d; want at most %d", measured, len(s), limit)
 	}
 }

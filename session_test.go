@@ -821,3 +821,47 @@ func TestFontsRideMountAndPatchLive(t *testing.T) {
 		t.Fatalf("live defaults op = %v; want fonts with ui Body, mono Code, fallback CJK", op)
 	}
 }
+
+func TestVisibleRangeIsClampedToTheTable(t *testing.T) {
+	got := make(chan string, 8)
+	rowsFn := func(start, end int) [][]string {
+		got <- fmt.Sprintf("%d-%d", start, end)
+		return [][]string{}
+	}
+	tc := dialSession(t, func(s *Session) *Node {
+		return Panel().Kids(
+			Table([]Col{{Key: "id", Title: "ID"}}, 10).RowsFunc(rowsFn),
+			Table([]Col{{Key: "id", Title: "ID"}}, 1_000_000_000).RowsFunc(rowsFn),
+		)
+	})
+	m := tc.read()
+	ids, seq := kidIDs(t, m), seqOf(t, m)
+
+	tc.eventValue(ids[0], "visible-range", map[string]any{"start": -5, "end": 1e12}, seq)
+	expectFire(t, got, "0-9")
+
+	tc.eventValue(ids[1], "visible-range", map[string]any{"start": 0, "end": 1e12}, seq)
+	expectFire(t, got, fmt.Sprintf("0-%d", maxRowWindow-1))
+}
+
+func TestTreeToggleIgnoresKeysTheTreeDoesNotShow(t *testing.T) {
+	fired := make(chan string, 8)
+	items := []TreeItem{
+		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{{Key: "a1", Cells: []string{"a1"}}}},
+		{Key: "b", Cells: []string{"b"}},
+	}
+	tc := dialSession(t, func(s *Session) *Node {
+		return Panel().Kids(Tree([]Col{{Key: "n", Title: "N"}}, items).
+			OnRowToggle(func(key string, expanded bool) { fired <- fmt.Sprint(key, " ", expanded) }))
+	})
+	m := tc.read()
+	id, seq := kidIDs(t, m)[0], seqOf(t, m)
+
+	for _, key := range []string{"zaphod", "b", "a1"} {
+		tc.eventValue(id, "toggle", map[string]any{"key": key}, seq)
+	}
+	expectQuiet(t, fired)
+
+	tc.eventValue(id, "toggle", map[string]any{"key": "a"}, seq)
+	expectFire(t, fired, "a true")
+}

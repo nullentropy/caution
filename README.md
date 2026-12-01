@@ -367,6 +367,10 @@ and merges, so tweening a uniform is cheap. A static shader costs nothing
 after first paint; `Animate: true` repaints while visible, confined to its
 own damage. Compile errors log and fall back to passthrough.
 
+Shader source is compiled as given, on the thread that draws. Pass only
+source your app wrote or checked: a preprocessor macro that expands without
+bound stalls the compiler and the window with it.
+
 For sprite animation, `Preload` image frames once and patch a single `src`
 prop per tick (`examples/nyan` runs 12fps this way on ~40 bytes per frame).
 
@@ -501,7 +505,9 @@ screen readers.
 - `Authorize(r) (identity, error)` runs on every connection, including
   resumes. A resumed session must present the same identity, so a leaked
   resume token cannot adopt another user's session. A refused client shows
-  "access denied" and stops reconnecting
+  "access denied" and stops reconnecting. It guards the WebSocket only:
+  handlers you register yourself, `ServeAssets` included, are plain HTTP
+  handlers and need their own check
 - `ResumeGrace`, how long a disconnected session waits for its client
   (60s by default)
 - `AllowedOrigins` (same-origin by default), `TLSCert`/`TLSKey`
@@ -544,7 +550,8 @@ http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 ```
 
 `ServeAssets(prefix, dir)` serves static files. `Image()`, `Play()` and
-`AddFont()` also accept `data:` URIs. `s.Preload(srcs...)` and
+`AddFont()` also accept `data:` URIs. An image over 64 megapixels is refused
+and logged. `s.Preload(srcs...)` and
 `s.PreloadSounds(srcs...)` warm the client's caches for screens not yet
 mounted.
 

@@ -27,6 +27,13 @@ func (s *ImageStore) fetchAndDecode(src string) ([]byte, int, int, error) {
 	if err != nil {
 		return nil, 0, 0, err
 	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	if err := checkImageSize(cfg.Width, cfg.Height); err != nil {
+		return nil, 0, 0, err
+	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return nil, 0, 0, err

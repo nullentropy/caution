@@ -1,6 +1,7 @@
 package render
 
 import (
+	"fmt"
 	"sync"
 
 	"github.com/nullentropy/caution/terminal/gfx"
@@ -8,6 +9,15 @@ import (
 
 	"github.com/rs/zerolog/log"
 )
+
+const maxImagePixels = 64 << 20
+
+func checkImageSize(w, h int) error {
+	if int64(w)*int64(h) > maxImagePixels {
+		return fmt.Errorf("%dx%d is over the %d megapixel limit", w, h, maxImagePixels>>20)
+	}
+	return nil
+}
 
 type imgState int
 
