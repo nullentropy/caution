@@ -251,9 +251,9 @@ func (t *TableView) PaintSelf(dl *gfx.DisplayList) {
 		title := c.Title
 		if c.Key == t.SortKey && t.SortKey != "" {
 			if t.SortDir == "asc" {
-				title += "  ↑"
+				title += sortAsc
 			} else {
-				title += "  ↓"
+				title += sortDesc
 			}
 		}
 		m := t.UI.Measure(headerFont, title)
@@ -557,7 +557,7 @@ func paintDisclosure(dl *gfx.DisplayList, x, cy float32, open bool) {
 func (t *TableView) OnPointerDrag(x, y float32) {
 	if t.colDragIdx >= 0 {
 		col := t.Columns[t.colDragIdx]
-		t.colOverrides[col.Key] = max(40, t.colDragW+(x-t.colDragX))
+		t.colOverrides[col.Key] = max(t.headerMinW(col), t.colDragW+(x-t.colDragX))
 		t.InvalidateWidget()
 		return
 	}
@@ -616,15 +616,21 @@ func (t *TableView) rowAt(y float32) int {
 
 func (t *TableView) colWidths() []float32 {
 	px := func(c TableColumn) float32 {
+		w := c.Width
 		if o, ok := t.colOverrides[c.Key]; ok {
-			return o
+			w = o
 		}
-		return c.Width
+		if w <= 0 {
+			return 0
+		}
+		return max(w, t.headerMinW(c))
 	}
 	var fixed, weightSum float32
-	for _, c := range t.Columns {
-		if w := px(c); w > 0 {
-			fixed += w
+	out := make([]float32, len(t.Columns))
+	for i, c := range t.Columns {
+		out[i] = px(c)
+		if out[i] > 0 {
+			fixed += out[i]
 		} else {
 			weightSum += weightOr1(c.Weight)
 		}
@@ -635,15 +641,28 @@ func (t *TableView) colWidths() []float32 {
 		ws = 1
 	}
 	const minW = 80
-	out := make([]float32, len(t.Columns))
 	for i, c := range t.Columns {
-		if w := px(c); w > 0 {
-			out[i] = w
-		} else {
-			out[i] = max(minW, free*weightOr1(c.Weight)/ws)
+		if out[i] == 0 {
+			out[i] = max(minW, free*weightOr1(c.Weight)/ws, t.headerMinW(c))
 		}
 	}
 	return out
+}
+
+const (
+	sortAsc  = "  ↑"
+	sortDesc = "  ↓"
+)
+
+// headerMinW computes the room needed for the sort arrows so clicking a header
+// doesn't end up with a cutoff icon
+func (t *TableView) headerMinW(c TableColumn) float32 {
+	if t.UI == nil || t.UI.Measure == nil {
+		return 0
+	}
+	arrow := max(t.UI.Measure(headerFont, c.Title+sortAsc).Width,
+		t.UI.Measure(headerFont, c.Title+sortDesc).Width)
+	return ceil32(arrow) + 2*tblCellPad()
 }
 
 func (t *TableView) reportRange(start, end int) {
