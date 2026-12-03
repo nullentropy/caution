@@ -217,6 +217,8 @@ func (s *Stack) LayoutChildren() {
 	}
 }
 
+const scrollGutter = 10
+
 type Scroller struct {
 	Core
 	ScrollY  float32
@@ -287,7 +289,7 @@ func (s *Scroller) thumbRect() (gfx.Rect, bool) {
 	track := v.H - 8
 	h := max(28, track*(v.H/s.ContentH))
 	y := v.Y + 4 + (s.ScrollY/s.maxScroll())*(track-h)
-	return gfx.R(v.X+v.W-10, y, 6, h), true
+	return gfx.R(v.X+v.W-scrollGutter, y, 6, h), true
 }
 
 func (s *Scroller) hThumbRect() (gfx.Rect, bool) {
@@ -381,6 +383,7 @@ type ScrollView struct {
 	ContentInsetBottom float32
 	StickBottom        bool
 	lastMax            float32
+	gutter             bool
 }
 
 func NewScrollView() *ScrollView {
@@ -392,7 +395,31 @@ func NewScrollView() *ScrollView {
 
 func (sv *ScrollView) LayoutChildren() {
 	sv.adopt()
-	var extent, extentW float32
+	extent, extentW := sv.extent(sv.contentWidth())
+	if over := extent+sv.ContentInsetBottom-sv.viewport().H > 0.5; over != sv.gutter {
+		sv.gutter = over
+		extent, extentW = sv.extent(sv.contentWidth())
+	}
+	pinned := sv.StickBottom && (sv.ContentH == 0 || sv.ScrollY >= sv.lastMax-1)
+	sv.ContentH = extent + sv.ContentInsetBottom
+	sv.ContentW = extentW
+	if pinned {
+		sv.ScrollY = sv.maxScroll()
+	}
+	sv.clampScroll()
+	sv.lastMax = sv.maxScroll()
+	sv.LayoutInto(gfx.R(sv.Bounds.X-sv.ScrollX, sv.Bounds.Y-sv.ScrollY,
+		max(sv.ContentW, sv.contentWidth()), max(sv.ContentH, sv.Bounds.H)))
+}
+
+func (sv *ScrollView) contentWidth() float32 {
+	if sv.gutter {
+		return max(0, sv.Bounds.W-scrollGutter)
+	}
+	return sv.Bounds.W
+}
+
+func (sv *ScrollView) extent(width float32) (extent, extentW float32) {
 	for _, c := range sv.Kids {
 		cb := c.Base()
 		sz := sizeOf(c)
@@ -406,7 +433,7 @@ func (sv *ScrollView) LayoutChildren() {
 					top = *a.Top
 				}
 				if a.Left != nil && a.Right != nil {
-					wCtx = sv.Bounds.W - *a.Left - *a.Right
+					wCtx = width - *a.Left - *a.Right
 				}
 			}
 			h = heightAt(c, wCtx, sz.H)
@@ -428,16 +455,7 @@ func (sv *ScrollView) LayoutChildren() {
 		}
 		extentW = max(extentW, left+w)
 	}
-	pinned := sv.StickBottom && (sv.ContentH == 0 || sv.ScrollY >= sv.lastMax-1)
-	sv.ContentH = extent + sv.ContentInsetBottom
-	sv.ContentW = extentW
-	if pinned {
-		sv.ScrollY = sv.maxScroll()
-	}
-	sv.clampScroll()
-	sv.lastMax = sv.maxScroll()
-	sv.LayoutInto(gfx.R(sv.Bounds.X-sv.ScrollX, sv.Bounds.Y-sv.ScrollY,
-		max(sv.ContentW, sv.Bounds.W), max(sv.ContentH, sv.Bounds.H)))
+	return extent, extentW
 }
 
 func (sv *ScrollView) HitTest(x, y float32) Widget {
