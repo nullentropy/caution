@@ -12,6 +12,7 @@ type Dialog struct {
 	CardW     float32
 	CardH     float32
 	OnDismiss func()
+	fitH      float32
 }
 
 func NewDialog() *Dialog {
@@ -24,7 +25,45 @@ func (d *Dialog) Interactive() bool { return true }
 
 func (d *Dialog) cardRect() gfx.Rect {
 	b := d.Bounds
-	return gfx.R(b.X+(b.W-d.CardW)/2, b.Y+(b.H-d.CardH)/2, d.CardW, d.CardH)
+	h := max(d.CardH, d.fitH)
+	return gfx.R(b.X+(b.W-d.CardW)/2, b.Y+(b.H-h)/2, d.CardW, h)
+}
+
+const dialogBodyGap = 12
+
+func (d *Dialog) contentH() float32 {
+	var top, bottom float32
+	for _, c := range d.Kids {
+		cb := c.Base()
+		a := cb.Anchors
+		if a == nil || (a.Top == nil) == (a.Bottom == nil) {
+			continue
+		}
+		sz := sizeOf(c)
+		w, h := sz.W, sz.H
+		switch {
+		case a.Left != nil && a.Right != nil:
+			w = d.CardW - *a.Left - *a.Right
+		case a.Left != nil:
+			w = min(w, d.CardW-*a.Left)
+		case a.Right != nil:
+			w = min(w, d.CardW-*a.Right)
+		}
+		if cb.Height == nil {
+			if hh, ok := c.HeightForWidth(max(0, w)); ok {
+				h = hh
+			}
+		}
+		if a.Top != nil {
+			top = max(top, *a.Top+h)
+		} else {
+			bottom = max(bottom, *a.Bottom+h)
+		}
+	}
+	if top == 0 || bottom == 0 {
+		return 0
+	}
+	return d.titleH() + top + dialogBodyGap + bottom
 }
 
 func (d *Dialog) titleH() float32 {
@@ -36,6 +75,7 @@ func (d *Dialog) titleH() float32 {
 
 func (d *Dialog) LayoutChildren() {
 	d.adopt()
+	d.fitH = min(d.contentH(), d.Bounds.H-2*dialogBodyGap)
 	card := d.cardRect()
 	d.LayoutInto(gfx.R(card.X, card.Y+d.titleH(), card.W, card.H-d.titleH()))
 }
