@@ -430,6 +430,10 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		set(p, "label", &t.Label)
 		set(p, "primary", &t.Primary)
 		set(p, "radius", &t.Radius)
+		set(p, "icon", &t.Icon)
+		if v, ok := p["color"]; ok {
+			t.Color = color(v)
+		}
 		if subscribed(p, wire.EvClick) {
 			t.OnClick = func() { ns.sink.Event(id, wire.EvClick, nil) }
 		}

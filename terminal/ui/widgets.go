@@ -437,6 +437,8 @@ type Button struct {
 	Label   string
 	Primary bool
 	Radius  *float32
+	Icon    string
+	Color   *gfx.Color
 	OnClick func()
 
 	hovered   bool
@@ -457,6 +459,9 @@ func radiusOr(over *float32, def float32) float32 {
 }
 
 func (b *Button) IntrinsicSize() Size {
+	if b.Icon != "" {
+		return Size{Metrics.ControlHeight, Metrics.ControlHeight}
+	}
 	if b.sized && b.lastLabel == b.Label && b.lastEpoch == b.UI.MeasureEpoch() {
 		return b.lastSize
 	}
@@ -520,11 +525,18 @@ func (b *Button) PaintSelf(dl *gfx.DisplayList) {
 		bw = Metrics.BorderWidth
 	}
 	dl.Rect(r, bg, gfx.RectOpts{Radius: gfx.CornerRadius(rad), BorderWidth: bw, BorderColor: border})
-	m := b.UI.Measure(btnFont, b.Label)
 	ink := *Theme["ink"]
 	if b.Primary {
 		ink = gfx.White
 	}
+	if b.Color != nil {
+		ink = *b.Color
+	}
+	if b.Icon != "" {
+		paintIcon(dl, b.Icon, r, ink)
+		return
+	}
+	m := b.UI.Measure(btnFont, b.Label)
 	dl.Text(b.Label, r.X+(r.W-m.Width)/2, r.Y+(r.H-(m.Ascent+m.Descent))/2, btnFont, ink)
 }
 

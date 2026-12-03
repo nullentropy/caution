@@ -82,6 +82,15 @@ func Scroll() *Node             { return newNode(wire.Scroll) }
 func Checkbox(label string, checked bool) *Node {
 	return newNode(wire.Checkbox).set("label", label).set("checked", checked)
 }
+
+type Icon string
+
+const IconTrash Icon = "trash"
+
+func IconButton(icon Icon, label string) *Node {
+	return Button(label).set("icon", string(icon)).Tip(label)
+}
+
 func TextField(value string) *Node { return newNode(wire.TextField).set("value", value) }
 
 func Textarea(value string) *Node { return newNode(wire.TextArea).set("value", value) }
