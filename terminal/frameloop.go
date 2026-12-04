@@ -209,12 +209,12 @@ func (f *frameLoop) run() {
 	f.live = true
 	pacer.Install(func(nested bool) {
 		if nested {
-			f.step()
+			drainPool(f.step)
 		}
 		armPacer(f.loopWait())
 	})
 	for !f.win.ShouldClose() {
-		f.step()
+		drainPool(f.step)
 		w := f.loopWait()
 		armPacer(w)
 		switch d, ok := nextStep(w); {
