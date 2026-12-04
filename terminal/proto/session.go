@@ -39,6 +39,7 @@ type serverMsg struct {
 	Resources *resourceSpec      `json:"resources"`
 	Fonts     *fontDefaults      `json:"fonts"`
 	Motion    wire.Motion        `json:"motion"`
+	Idle      int64              `json:"idle"`
 	Cookies   []string           `json:"cookies"`
 	FileCap   int64              `json:"fileCap"`
 	Ops       []patchOp          `json:"ops"`
@@ -122,6 +123,7 @@ type patchOp struct {
 	Cmd      wire.Cmd           `json:"cmd"`
 	Value    string             `json:"value"`
 	Motion   wire.Motion        `json:"motion"`
+	After    int64              `json:"after"`
 	Cookie   string             `json:"cookie"`
 	Text     string             `json:"text"`
 	Name     string             `json:"name"`
@@ -219,6 +221,10 @@ type Session struct {
 	unfocused  bool
 	hidden     bool
 	fileCap    int64
+	idleAfter  time.Duration
+	idleTimer  *time.Timer
+	idle       bool
+	lastInput  time.Time
 	pending    []*pendingEvent
 	dropMu     sync.Mutex
 
@@ -274,6 +280,7 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 	}
 	s.store = NewNodeStore(s)
 	u.OnAux = func(button int) { s.Event(0, wire.EvAux, button) }
+	u.OnInput = s.noteInput
 	if cfg.Play != nil {
 		u.PlaySound = func(src string) { cfg.Play(src, false) }
 	}
@@ -444,6 +451,7 @@ func (s *Session) handle(msg *serverMsg) {
 			s.applyKeys(msg.Keys)
 		}
 		s.ui.SetMotion(motion(msg.Motion))
+		s.setIdle(time.Duration(msg.Idle) * time.Millisecond)
 		if s.setCookie != nil {
 			for _, c := range msg.Cookies {
 				s.setCookie(c)
@@ -512,6 +520,11 @@ func (s *Session) applyOp(op *patchOp) bool {
 		}
 	case wire.OpCmd:
 		if w, ok := s.store.ByID[op.ID]; ok {
+			if op.Cmd == wire.CmdBounds {
+				b := w.Base().Bounds
+				s.Event(op.ID, wire.EvBounds, map[string]any{"x": b.X, "y": b.Y, "w": b.W, "h": b.H})
+				break
+			}
 			s.command(w, op.Cmd, op.Value)
 		}
 	case wire.OpInsert:
@@ -557,6 +570,8 @@ func (s *Session) applyOp(op *patchOp) bool {
 		s.applyKeys(op.Keys)
 	case wire.OpMotion:
 		s.ui.SetMotion(motion(op.Motion))
+	case wire.OpIdle:
+		s.setIdle(time.Duration(op.After) * time.Millisecond)
 	case wire.OpCookie:
 		if s.setCookie != nil {
 			s.setCookie(op.Cookie)

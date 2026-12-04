@@ -58,6 +58,10 @@ type UI struct {
 
 	OnAux func(button int)
 
+	OnInput        func()
+	veils          []*Veil
+	eatUp, eatChar bool
+
 	Sounds    map[string]string
 	PlaySound func(src string)
 
@@ -281,7 +285,9 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	isNew := !b.hadFrame
 	if isNew {
 		b.hadFrame = true
-		if u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
+		if b.FadeIn > 0 && !b.fadeOut {
+			b.fadeR, b.fadeFor = 1, b.FadeIn
+		} else if u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
 			b.fadeR = 1
 		}
 	} else if u.structural && (bb.X != b.prevX || bb.Y != b.prevY) {
@@ -303,10 +309,14 @@ func (u *UI) animWalk(w Widget, dt float32) {
 		}
 	}
 	if b.fadeR > 0 {
-		if b.fadeR -= dt / float32(fadeDur.Seconds()); b.fadeR < 0 {
-			b.fadeR = 0
+		dur := fadeDur
+		if b.fadeFor > 0 {
+			dur = b.fadeFor
 		}
-		if b.fadeR > 0 {
+		if b.fadeR -= dt / float32(dur.Seconds()); b.fadeR <= 0 {
+			b.fadeR, b.fadeFor = 0, 0
+			b.dirty = true
+		} else {
 			u.animating = true
 		}
 	}
@@ -457,36 +467,71 @@ func guardInput(what string, fn func()) {
 }
 
 func (u *UI) PointerDown(x, y float32) {
+	if u.input() {
+		u.eatUp = true
+		return
+	}
 	guardInput("pointer-down", func() { u.pointerDown(x, y) })
 }
 
 func (u *UI) PointerMove(x, y float32) {
+	if u.input() {
+		return
+	}
 	guardInput("pointer-move", func() { u.pointerMove(x, y) })
 }
 
 func (u *UI) PointerUp(x, y float32) {
+	if u.eatUp {
+		u.eatUp = false
+		return
+	}
+	if u.input() {
+		return
+	}
 	guardInput("pointer-up", func() { u.pointerUp(x, y) })
 }
 
 func (u *UI) Wheel(x, y, dx, dy float32) {
+	if u.input() {
+		return
+	}
 	guardInput("wheel", func() { u.wheel(x, y, dx, dy) })
 }
 
 func (u *UI) CharInput(r rune) {
+	if u.eatChar {
+		u.eatChar = false
+		return
+	}
+	if u.input() {
+		return
+	}
 	guardInput("char", func() { u.charInput(r) })
 }
 
 func (u *UI) KeyDown(k Key) bool {
+	u.eatChar = false
+	if u.input() {
+		u.eatChar = true
+		return true
+	}
 	handled := false
 	guardInput("key", func() { handled = u.keyDown(k) })
 	return handled
 }
 
 func (u *UI) ContextClick(x, y float32) {
+	if u.input() {
+		return
+	}
 	guardInput("context-click", func() { u.contextClick(x, y) })
 }
 
 func (u *UI) RightDown(x, y float32) bool {
+	if u.input() {
+		return true
+	}
 	captured := false
 	guardInput("right-down", func() {
 		if g := u.glassRightAt(u.Root, x, y); g != nil {
@@ -499,6 +544,9 @@ func (u *UI) RightDown(x, y float32) bool {
 }
 
 func (u *UI) AuxDown(button int) {
+	if u.input() {
+		return
+	}
 	u.clearTip()
 	if u.Overlay != nil {
 		u.CloseOverlay()
@@ -525,6 +573,14 @@ type buttonTaker interface {
 }
 
 func (u *UI) Button(button int, down bool, x, y float32, k Key) bool {
+	if down && u.input() {
+		u.eatUp = true
+		return true
+	}
+	if !down && u.eatUp {
+		u.eatUp = false
+		return true
+	}
 	handled := false
 	guardInput("button", func() { handled = u.button(button, down, x, y, k) })
 	return handled

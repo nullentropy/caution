@@ -233,6 +233,12 @@ func applyCommon(w ui.Widget, p props) {
 	set(p, "height", &b.Height)
 	set(p, "clips", &b.Clips)
 	set(p, "noFade", &b.NoFade)
+	if f, ok := num(p["fadeIn"]); ok {
+		b.FadeIn = time.Duration(f) * time.Millisecond
+	}
+	if f, ok := num(p["fadeOut"]); ok {
+		b.StartFadeOut(time.Duration(f) * time.Millisecond)
+	}
 	set(p, "tip", &b.Tip)
 	set(p, "sound", &b.SoundToken)
 }
@@ -614,6 +620,10 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			t.Uniforms = next
 		}
 		set(p, "animate", &t.Animate)
+	case *ui.Veil:
+		if subscribed(p, wire.EvDismiss) {
+			t.OnDismiss = func() { ns.sink.Event(id, wire.EvDismiss, nil) }
+		}
 	case *ui.Glass:
 		t.IdOf = func(w ui.Widget) int { return ns.idOf[w] }
 		if v, ok := p["hoverFill"]; ok {
@@ -768,6 +778,7 @@ var widgets = map[wire.Type]func() ui.Widget{
 	wire.Image:    func() ui.Widget { return ui.NewImageView() },
 	wire.Shader:   func() ui.Widget { return ui.NewShaderPane() },
 	wire.Glass:    func() ui.Widget { return ui.NewGlass() },
+	wire.Veil:     func() ui.Widget { return ui.NewVeil() },
 	wire.TermGrid: func() ui.Widget { return ui.NewTermGrid() },
 }
 

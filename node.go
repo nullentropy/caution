@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/nullentropy/caution/wire"
 )
@@ -28,6 +29,7 @@ type Node struct {
 
 	onSelect      func(index int)
 	onDismiss     func()
+	onBounds      func(x, y, w, h float64)
 	onSplitResize func(pos float64)
 
 	rowsFn           func(start, end int) [][]string
@@ -168,6 +170,10 @@ func Shader(fx FX) *Node {
 }
 
 func Glass() *Node { return newNode(wire.Glass) }
+
+func Veil() *Node {
+	return newNode(wire.Veil).Anchor(A{Left: Px(0), Right: Px(0), Top: Px(0), Bottom: Px(0)})
+}
 
 func (n *Node) HoverFill(c string) *Node { return n.set("hoverFill", c) }
 
@@ -513,6 +519,10 @@ func (n *Node) Clips() *Node { return n.set("clips", true) }
 
 func (n *Node) NoFade() *Node { return n.set("noFade", true) }
 
+func (n *Node) FadeIn(d time.Duration) *Node { return n.set("fadeIn", d.Milliseconds()) }
+
+func (n *Node) FadeOut(d time.Duration) *Node { return n.set("fadeOut", d.Milliseconds()) }
+
 func (n *Node) Pad(p float64) *Node         { return n.set("padding", p) }
 func (n *Node) Gap(g float64) *Node         { return n.set("spacing", g) }
 func (n *Node) DockGap(g float64) *Node     { return n.set("gap", g) }
@@ -636,6 +646,13 @@ func (n *Node) Focus() *Node {
 	n.sess.focus = n
 	n.sess.focusPending = true
 	return n
+}
+
+func (n *Node) Bounds(fn func(x, y, w, h float64)) {
+	n.onBounds = fn
+	if n.sess != nil {
+		n.sess.queueCmd(n.id, wire.CmdBounds, nil)
+	}
 }
 
 func (n *Node) Reveal() *Node {

@@ -489,7 +489,7 @@ func Run(o Options) error {
 	}
 	var iconified, occluded bool
 	noteVisible := func() {
-		if h := iconified || occluded; h != fl.hidden {
+		if h := (iconified || occluded) && o.Shot == ""; h != fl.hidden {
 			fl.hidden = h
 			sess.NoteVisible(!h)
 			gate.wake()

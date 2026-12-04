@@ -38,6 +38,7 @@ const (
 	Image  Type = "image"
 	Shader Type = "shader"
 	Glass  Type = "glass"
+	Veil   Type = "veil"
 
 	TermGrid Type = "termgrid"
 )
@@ -47,7 +48,7 @@ var Types = []Type{
 	VStack, HStack, Dock, Scroll, Grid, Split,
 	Table, Tree,
 	Select, Progress, Slider, Radio, Tabs,
-	Dialog, Image, Shader, Glass,
+	Dialog, Image, Shader, Glass, Veil,
 	TermGrid,
 }
 
@@ -73,6 +74,7 @@ const (
 	EvContext      Event = "context"
 	EvSelContext   Event = "selection-context"
 	EvSpanClick    Event = "span-click"
+	EvBounds       Event = "bounds"
 
 	EvPick  Event = "pick"
 	EvDrag  Event = "drag"
@@ -93,6 +95,7 @@ const (
 	EvFullscreen Event = "fullscreen"
 	EvFocus      Event = "focus"
 	EvVisible    Event = "visible"
+	EvIdle       Event = "idle"
 	EvFileDrag   Event = "filedrag"
 	EvFileDrop   Event = "filedrop"
 	EvStatus     Event = "status"
@@ -136,6 +139,7 @@ const (
 	OpSave     Op = "save"
 	OpStatus   Op = "status"
 	OpWindow   Op = "window"
+	OpIdle     Op = "idle"
 )
 
 type Motion string
@@ -154,6 +158,7 @@ const (
 	CmdClear  Cmd = "clear"
 	CmdValue  Cmd = "value"
 	CmdTabOut Cmd = "tabout"
+	CmdBounds Cmd = "bounds"
 )
 
 type Msg string

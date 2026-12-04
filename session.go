@@ -64,6 +64,8 @@ type Session struct {
 	unfocused    bool
 	onVisible    func(visible bool)
 	hidden       bool
+	idleAfter    time.Duration
+	onIdle       func(idle bool)
 	onFileDrop   func(files []File, x, y float64)
 	onFileDrag   func(over bool)
 	drop         dropAssembly
@@ -487,6 +489,16 @@ func (s *Session) OnVisible(fn func(visible bool)) { s.onVisible = fn }
 
 func (s *Session) Visible() bool { return !s.hidden }
 
+func (s *Session) OnIdle(after time.Duration, fn func(idle bool)) {
+	s.idleAfter, s.onIdle = after, fn
+	if fn == nil {
+		s.idleAfter = 0
+	}
+	if s.mounted {
+		s.ops = append(s.ops, map[string]any{"op": wire.OpIdle, "after": s.idleAfter.Milliseconds()})
+	}
+}
+
 func normalizeCombo(combo string) string {
 	var meta, ctrl, alt, shift bool
 	key := ""
@@ -686,6 +698,9 @@ func (s *Session) sendMount() {
 	if s.keys != nil {
 		msg["keys"] = s.keys
 	}
+	if s.idleAfter > 0 {
+		msg["idle"] = s.idleAfter.Milliseconds()
+	}
 	if s.cookies != nil {
 		msg["cookies"] = s.cookies
 	}
@@ -810,6 +825,11 @@ func (s *Session) dispatch(m clientMsg) {
 			s.hidden = !visible
 			if s.onVisible != nil {
 				s.onVisible(visible)
+			}
+		case wire.EvIdle:
+			idle, _ := m.Value.(bool)
+			if s.onIdle != nil {
+				s.onIdle(idle)
 			}
 		case wire.EvFileDrag:
 			over, _ := m.Value.(bool)
@@ -974,6 +994,13 @@ func (s *Session) dispatch(m clientMsg) {
 	case wire.EvDismiss:
 		if n.onDismiss != nil {
 			n.onDismiss()
+		}
+	case wire.EvBounds:
+		v, _ := m.Value.(map[string]any)
+		f := func(k string) float64 { x, _ := v[k].(float64); return x }
+		if fn := n.onBounds; fn != nil {
+			n.onBounds = nil
+			fn(f("x"), f("y"), f("w"), f("h"))
 		}
 	case wire.EvContext:
 		if fn := n.contextHandlers[toInt(m.Value)]; fn != nil {

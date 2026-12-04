@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
@@ -82,8 +84,11 @@ type Core struct {
 	Width     *float32
 	Height    *float32
 
-	Clips  bool
-	NoFade bool
+	Clips   bool
+	NoFade  bool
+	FadeIn  time.Duration
+	fadeFor time.Duration
+	fadeOut bool
 
 	prevX, prevY    float32
 	hadFrame        bool
@@ -270,6 +275,9 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	}
 	start := len(dl.Cmds)
 	b.cacheBounds, b.cacheClip = b.Bounds, dl.Clip()
+	if b.FadedOut() {
+		return
+	}
 	fading := b.fadeR > 0
 	if fading {
 		dl.BeginLayer(gfx.Inflate(b.Bounds, 24))
@@ -308,6 +316,9 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	}
 	if fading {
 		t := 1 - b.fadeR
+		if b.fadeOut {
+			t = b.fadeR
+		}
 		dl.EndLayer(fadeFrag, map[string]float32{"u_fade": easeOut(t)}, false)
 	}
 }
@@ -349,6 +360,16 @@ func (b *Core) HitTest(x, y float32) Widget {
 func (b *Core) selfNeedsPaint() bool {
 	return b.dirty || !b.cacheOK || b.Bounds != b.cacheBounds || b.animR > 0 || b.fadeR > 0
 }
+
+func (b *Core) StartFadeOut(d time.Duration) {
+	if b.fadeOut {
+		return
+	}
+	b.fadeOut, b.fadeFor, b.fadeR = true, d, 1
+	b.InvalidateWidget()
+}
+
+func (b *Core) FadedOut() bool { return b.fadeOut && b.fadeR == 0 }
 
 func (b *Core) InvalidateWidget() {
 	b.markDirty()
