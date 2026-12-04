@@ -65,6 +65,7 @@ void *caution_menu_add_submenu(void *menuPtr, const char *title) {
 	// the menu bar shows the submenu's title, not the item's
 	NSMenu *sub = [[NSMenu alloc] initWithTitle:t];
 	[item setSubmenu:sub];
+	[sub release];
 	return sub;
 }
 
