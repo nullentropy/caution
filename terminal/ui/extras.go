@@ -11,13 +11,18 @@ type ShaderPane struct {
 	Frag     string
 	Uniforms map[string]float32
 	Animate  bool
+	clock    gfx.Clock
 }
 
 func NewShaderPane() *ShaderPane { s := &ShaderPane{}; s.self = s; return s }
 
 func (s *ShaderPane) PaintSelf(dl *gfx.DisplayList) {
 	if s.Frag != "" {
-		dl.ShaderQuad(s.Bounds, s.Frag, s.Uniforms, s.Animate)
+		var clock *gfx.Clock
+		if _, ok := s.Uniforms["u_rate"]; ok {
+			clock = &s.clock
+		}
+		dl.ClockedShaderQuad(s.Bounds, s.Frag, s.Uniforms, s.Animate, clock)
 	}
 }
 

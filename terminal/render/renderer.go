@@ -603,6 +603,9 @@ func (r *Renderer) drawShaderQuad(cmd *gfx.Cmd, t target) {
 	r.setQuadUniforms(up, cmd.Rect, cmd.UV, t)
 	up.pipe.Set("u_res", cmd.Rect.W, cmd.Rect.H)
 	r.setCustomUniforms(up, cmd.Uniforms)
+	if cmd.Clock != nil {
+		up.pipe.Set("u_clock", cmd.Clock.Advance(r.time, cmd.Uniforms["u_rate"], cmd.Uniforms["u_rateEase"]))
+	}
 	r.dev.Draw(up.pipe, nil, nil, 1)
 }
 

@@ -223,7 +223,7 @@ func CmdEqual(a, b *Cmd) bool {
 		a.Animated != b.Animated || a.Color != b.Color || a.Border != b.Border ||
 		a.BorderWidth != b.BorderWidth || a.Blur != b.Blur ||
 		a.X != b.X || a.Y != b.Y || a.Text != b.Text || a.Font != b.Font ||
-		a.Src != b.Src || a.Fit != b.Fit || a.Frag != b.Frag || a.UV != b.UV {
+		a.Src != b.Src || a.Fit != b.Fit || a.Frag != b.Frag || a.UV != b.UV || a.Clock != b.Clock {
 		return false
 	}
 	if len(a.Uniforms) != len(b.Uniforms) {

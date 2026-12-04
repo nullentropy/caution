@@ -2,6 +2,8 @@ package terminal
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/go-gl/glfw/v3.3/glfw"
@@ -233,16 +235,23 @@ func (f *frameLoop) shot(o Options) error {
 	if err != nil {
 		return err
 	}
-	err = withShot(f.dev, o.W, o.H, o.Shot, func(target gpu.Texture) error {
-		frame := func(t float32) render.Frame {
-			return render.Frame{
-				ViewW: float32(o.W), ViewH: float32(o.H),
-				DevW: int32(o.W * 2), DevH: int32(o.H * 2),
-				Target: target, Time: t,
-			}
+	target, capture, err := shotTarget(f.dev, o.W, o.H)
+	if err != nil {
+		return err
+	}
+	defer f.dev.DeleteTexture(target)
+	frame := func(t float32) render.Frame {
+		return render.Frame{
+			ViewW: float32(o.W), ViewH: float32(o.H),
+			DevW: int32(o.W * 2), DevH: int32(o.H * 2),
+			Target: target, Time: t,
 		}
-		start := glfw.GetTime()
-		for glfw.GetTime()-start < o.SettleMs/1000 {
+	}
+	start := glfw.GetTime()
+	frames := max(o.Frames, 1)
+	for i := range frames {
+		at := (o.SettleMs + float64(i)*o.FrameMs) / 1000
+		for glfw.GetTime()-start < at {
 			f.sess.Pump()
 			for len(inputs) > 0 && (glfw.GetTime()-start)*1000 >= inputs[0].atMs {
 				f.replay(inputs[0])
@@ -255,12 +264,19 @@ func (f *frameLoop) shot(o Options) error {
 			glfw.WaitEventsTimeout(0.02)
 		}
 		f.sess.Pump()
-		return shotFailed(f.r.Render(f.build(o.W, o.H), *ui.Tok("bg"), frame(float32(o.SettleMs/1000))))
-	})
-	if err != nil {
-		return err
+		if err := shotFailed(f.r.Render(f.build(o.W, o.H), *ui.Tok("bg"), frame(float32(at)))); err != nil {
+			return err
+		}
+		path := o.Shot
+		if frames > 1 {
+			ext := filepath.Ext(path)
+			path = fmt.Sprintf("%s-%02d%s", strings.TrimSuffix(path, ext), i, ext)
+		}
+		if err := capture(path); err != nil {
+			return err
+		}
+		fmt.Println("wrote", path)
 	}
-	fmt.Println("wrote", o.Shot)
 	return nil
 }
 

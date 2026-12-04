@@ -226,6 +226,9 @@ func perturb(v reflect.Value) bool {
 	case reflect.Map:
 		v.Set(reflect.ValueOf(map[string]float32{"u": 2}))
 		return true
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		return true
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			if perturb(v.Field(i)) {

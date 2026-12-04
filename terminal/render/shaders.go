@@ -143,6 +143,7 @@ vec4 src(vec2 uv) {
 	}
 	return "uniform vec2 u_res;\n" +
 		"uniform float u_time;\n" +
+		"uniform float u_clock;\n" +
 		"in vec2 v_uv;\n" +
 		"out vec4 o_color;\n" +
 		src + "\n" +

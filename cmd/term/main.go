@@ -15,6 +15,8 @@ func main() {
 	shot := flag.String("shot", "", "render offscreen to this PNG and exit (headless)")
 	settle := flag.Float64("settle", 1500, "shot mode: ms to run the session before capturing")
 	clicks := flag.String("clicks", "", `shot mode: synthetic clicks, "x,y@ms;x,y@ms"`)
+	frames := flag.Int("frames", 1, "shot mode: capture this many frames from one session, written as NAME-00.png, NAME-01.png and so on")
+	every := flag.Float64("every", 100, "shot mode with -frames: ms between captured frames")
 	width := flag.Int("w", 1180, "window width, logical px")
 	height := flag.Int("h", 780, "window height, logical px")
 	fps := flag.Int("fps", 0, "cap animation repaints (0 = vsync rate; input always paints immediately)")
@@ -47,7 +49,7 @@ func main() {
 	o := terminal.Options{
 		Title: *title,
 		URL:   *url, W: *width, H: *height, MaxFPS: *fps,
-		Shot: *shot, SettleMs: *settle, Clicks: *clicks,
+		Shot: *shot, SettleMs: *settle, Clicks: *clicks, Frames: *frames, FrameMs: *every,
 		InWindowMenu: *menubar, Fullscreen: *fullscreen,
 		AppID: *appID, CustomTitlebar: *customTitlebar, TitlebarStyle: *titlebarStyle,
 	}

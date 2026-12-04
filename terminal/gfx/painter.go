@@ -45,6 +45,7 @@ type Cmd struct {
 	Frag     string
 	Uniforms map[string]float32
 	UV       [4]float32
+	Clock    *Clock
 }
 
 type DisplayList struct {
@@ -155,12 +156,16 @@ func (dl *DisplayList) EndLayer(frag string, uniforms map[string]float32, animat
 }
 
 func (dl *DisplayList) ShaderQuad(r Rect, frag string, uniforms map[string]float32, animate bool) {
+	dl.ClockedShaderQuad(r, frag, uniforms, animate, nil)
+}
+
+func (dl *DisplayList) ClockedShaderQuad(r Rect, frag string, uniforms map[string]float32, animate bool, clock *Clock) {
 	c := Intersect(dl.clip(), r)
 	if c.W <= 0 || c.H <= 0 || r.W <= 0 || r.H <= 0 {
 		return
 	}
 	dl.Cmds = append(dl.Cmds, Cmd{
-		Kind: CmdShaderQuad, Rect: c, Frag: frag, Uniforms: uniforms, Animated: animate,
+		Kind: CmdShaderQuad, Rect: c, Frag: frag, Uniforms: uniforms, Animated: animate, Clock: clock,
 		UV: [4]float32{(c.X - r.X) / r.W, (c.Y - r.Y) / r.H, (c.X + c.W - r.X) / r.W, (c.Y + c.H - r.Y) / r.H},
 	})
 }

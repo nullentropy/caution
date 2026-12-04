@@ -60,6 +60,8 @@ type Options struct {
 	Shot     string
 	SettleMs float64
 	Clicks   string
+	Frames   int
+	FrameMs  float64
 
 	Scene func(w, h, time float32) *gfx.DisplayList
 }
