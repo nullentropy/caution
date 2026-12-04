@@ -603,6 +603,8 @@ func (n *Node) SelectionContext(items ...SelectionItem) *Node {
 func (n *Node) Rows(lines int) *Node { return n.set("rows", lines) }
 func (n *Node) EnterSends() *Node    { return n.set("enterSends", true) }
 
+func (n *Node) NavKeys(on bool) *Node { return n.set("navKeys", on) }
+
 func (n *Node) SetText(s string) *Node       { return n.set("text", s) }
 func (n *Node) SetSpans(spans ...Span) *Node { return n.set("spans", spans) }
 func (n *Node) SetLabel(s string) *Node      { return n.set("label", s) }

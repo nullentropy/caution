@@ -19,12 +19,14 @@ type TextField struct {
 	Family      string
 	Sensitive   bool
 	Focused     bool
+	NavKeys     bool
 
-	OnInput  func(v string)
-	OnCommit func(v string)
-	OnSubmit func(v string)
-	OnTab    func(shift bool, value string, caret int)
-	OnNav    func(dir int)
+	OnInput   func(v string)
+	OnCommit  func(v string)
+	OnSubmit  func(v string)
+	OnTab     func(shift bool, value string, caret int)
+	OnNav     func(dir int)
+	OnDismiss func()
 
 	selStart, selEnd int
 	anchor           int

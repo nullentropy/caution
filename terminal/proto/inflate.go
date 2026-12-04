@@ -686,6 +686,7 @@ func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
 	set(p, "mono", &t.Mono)
 	set(p, "font", &t.Family)
 	set(p, "sensitive", &t.Sensitive)
+	set(p, "navKeys", &t.NavKeys)
 	if subscribed(p, wire.EvInput) {
 		t.OnInput = func(v string) { ns.sink.Debounce(id, wire.EvInput, v, 150*time.Millisecond) }
 	}
@@ -697,6 +698,9 @@ func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
 	}
 	if subscribed(p, wire.EvNav) {
 		t.OnNav = func(dir int) { ns.sink.Event(id, wire.EvNav, dir) }
+	}
+	if subscribed(p, wire.EvDismiss) {
+		t.OnDismiss = func() { ns.sink.Event(id, wire.EvDismiss, nil) }
 	}
 	if subscribed(p, wire.EvTab) {
 		t.OnTab = func(shift bool, v string, caret int) {

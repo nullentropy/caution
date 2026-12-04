@@ -843,6 +843,18 @@ func (u *UI) focusedText() *TextField {
 	return nil
 }
 
+func (u *UI) navText() *TextField {
+	switch w := u.focused.(type) {
+	case *TextField:
+		return w
+	case *TextArea:
+		if w.NavKeys {
+			return &w.TextField
+		}
+	}
+	return nil
+}
+
 type rawKeyer interface{ RawKeys() bool }
 
 func (u *UI) rawFocused() bool {
@@ -866,7 +878,7 @@ func (u *UI) keyDown(k Key) bool {
 		u.moveFocus(dir)
 		return true
 	}
-	if tf, ok := u.focused.(*TextField); ok && tf.OnNav != nil && !k.Meta && !k.Ctrl && !k.Alt && !k.Shift {
+	if tf := u.navText(); tf != nil && tf.OnNav != nil && !k.Meta && !k.Ctrl && !k.Alt && !k.Shift {
 		switch k.Name {
 		case "Up":
 			tf.OnNav(-1)
@@ -875,6 +887,10 @@ func (u *UI) keyDown(k Key) bool {
 			tf.OnNav(1)
 			return true
 		}
+	}
+	if tf := u.navText(); tf != nil && tf.NavKeys && tf.OnDismiss != nil && k.Name == "Escape" {
+		tf.OnDismiss()
+		return true
 	}
 	if u.focused != nil && u.focused.OnKey(k) {
 		return true
