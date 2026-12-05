@@ -172,7 +172,7 @@ type Config struct {
 	ViewSize     func() (int, int)
 	SetMenu      func(menus []MenuSpec)
 	SetStatus    func(status *StatusSpec)
-	Window       func(cmd string)
+	Window       func(cmd wire.Window)
 	SetTitle     func(title string)
 	Preload      func(src string)
 	PreloadSound func(src string)
@@ -193,7 +193,7 @@ type Session struct {
 	ViewSize     func() (int, int)
 	setMenu      func(menus []MenuSpec)
 	setStatus    func(status *StatusSpec)
-	window       func(cmd string)
+	window       func(cmd wire.Window)
 	setTitle     func(title string)
 	preload      func(src string)
 	preloadSound func(src string)
@@ -442,7 +442,7 @@ func (s *Session) handle(msg *serverMsg) {
 			s.setStatus(msg.Status)
 		}
 		if msg.Intercept && s.window != nil {
-			s.window("intercept-close")
+			s.window(wire.WindowInterceptClose)
 		}
 		if msg.Title != "" && s.setTitle != nil {
 			s.setTitle(msg.Title)
@@ -560,7 +560,7 @@ func (s *Session) applyOp(op *patchOp) bool {
 		}
 	case wire.OpWindow:
 		if s.window != nil {
-			s.window(op.Value)
+			s.window(wire.Window(op.Value))
 		}
 	case wire.OpTitle:
 		if s.setTitle != nil {

@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/nullentropy/caution/terminal/gfx"
+	"github.com/nullentropy/caution/wire"
 )
 
 type ShaderPane struct {
@@ -19,7 +20,7 @@ func NewShaderPane() *ShaderPane { s := &ShaderPane{}; s.self = s; return s }
 func (s *ShaderPane) PaintSelf(dl *gfx.DisplayList) {
 	if s.Frag != "" {
 		var clock *gfx.Clock
-		if _, ok := s.Uniforms["u_rate"]; ok {
+		if _, ok := s.Uniforms[wire.URate]; ok {
 			clock = &s.clock
 		}
 		dl.ClockedShaderQuad(s.Bounds, s.Frag, s.Uniforms, s.Animate, clock)

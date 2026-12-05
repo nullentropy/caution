@@ -20,15 +20,23 @@ type TermRun struct {
 }
 
 type TermCursor struct {
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	Visible bool   `json:"v"`
-	Blink   bool   `json:"blink,omitempty"`
-	Shape   string `json:"shape,omitempty"`
-	Ch      string `json:"ch,omitempty"`
-	Fg      string `json:"f,omitempty"`
-	Bg      string `json:"b,omitempty"`
+	X       int         `json:"x"`
+	Y       int         `json:"y"`
+	Visible bool        `json:"v"`
+	Blink   bool        `json:"blink,omitempty"`
+	Shape   CursorShape `json:"shape,omitempty"`
+	Ch      string      `json:"ch,omitempty"`
+	Fg      string      `json:"f,omitempty"`
+	Bg      string      `json:"b,omitempty"`
 }
+
+type CursorShape string
+
+const (
+	CursorBlock     CursorShape = "block"
+	CursorBar       CursorShape = "bar"
+	CursorUnderline CursorShape = "underline"
+)
 
 type TermInput struct {
 	Key                    string
@@ -37,8 +45,17 @@ type TermInput struct {
 	Ctrl, Alt, Shift, Meta bool
 }
 
+type MouseKind string
+
+const (
+	MousePress   MouseKind = "press"
+	MouseRelease MouseKind = "release"
+	MouseDrag    MouseKind = "drag"
+	MouseWheel   MouseKind = "wheel"
+)
+
 type TermMouse struct {
-	Kind         string
+	Kind         MouseKind
 	X, Y, Button int
 	Dy           int
 	Count        int
@@ -74,7 +91,7 @@ func (n *Node) OnGridSize(fn func(cols, rows int)) *Node {
 }
 
 func (n *Node) TermColors(fg, bg string) *Node {
-	return n.setMany(map[string]any{"fg": fg, "bg": bg})
+	return n.setMany(map[string]any{wire.PropFg: fg, wire.PropBg: bg})
 }
 
 func (n *Node) SetTermLines(lines map[int][]TermRun) *Node {
@@ -83,12 +100,12 @@ func (n *Node) SetTermLines(lines map[int][]TermRun) *Node {
 		if runs == nil {
 			runs = []TermRun{}
 		}
-		p["line:"+strconv.Itoa(y)] = runs
+		p[wire.PropLinePrefix+strconv.Itoa(y)] = runs
 	}
 	return n.setMany(p)
 }
 
-func (n *Node) SetTermCursor(c TermCursor) *Node { return n.set("cursor", c) }
+func (n *Node) SetTermCursor(c TermCursor) *Node { return n.set(wire.PropCursor, c) }
 
 func (n *Node) setMany(p map[string]any) *Node {
 	if len(p) == 0 {
@@ -98,7 +115,7 @@ func (n *Node) setMany(p map[string]any) *Node {
 		n.props[k] = v
 	}
 	if n.sess != nil {
-		n.sess.ops = append(n.sess.ops, map[string]any{"op": wire.OpSet, "id": n.id, "p": p})
+		n.sess.ops = append(n.sess.ops, setOp{Op: wire.OpSet, ID: n.id, P: p})
 	}
 	return n
 }
@@ -122,7 +139,7 @@ func (n *Node) dispatchTerm(ev wire.Event, value any) {
 	case wire.EvTermMouse:
 		if h.mouse != nil {
 			h.mouse(TermMouse{
-				Kind: s("kind"), X: toInt(v["x"]), Y: toInt(v["y"]),
+				Kind: MouseKind(s("kind")), X: toInt(v["x"]), Y: toInt(v["y"]),
 				Button: toInt(v["button"]), Dy: toInt(v["dy"]), Count: toInt(v["count"]),
 				Shift: b("shift"), Ctrl: b("ctrl"),
 			})

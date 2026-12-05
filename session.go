@@ -36,7 +36,7 @@ type Session struct {
 	root    *Node
 	nextID  int
 	seq     int
-	ops     []map[string]any
+	ops     []any
 	updates chan func()
 	done    chan struct{}
 	closing chan struct{}
@@ -311,33 +311,33 @@ func queryFloat(r *http.Request, key string) float64 {
 func (s *Session) SetTheme(tokens map[string]string) {
 	s.theme = tokens
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpTheme, "tokens": tokens})
+		s.ops = append(s.ops, tokensOp{Op: wire.OpTheme, Tokens: tokens})
 	}
 }
 
 func (s *Session) SetMetrics(tokens map[string]float64) {
 	s.metrics = tokens
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpMetrics, "metrics": tokens})
+		s.ops = append(s.ops, metricsOp{Op: wire.OpMetrics, Metrics: tokens})
 	}
 }
 
 func (s *Session) SaveFile(name string, data []byte) {
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpSave, "name": name, "data": base64.StdEncoding.EncodeToString(data)})
+		s.ops = append(s.ops, saveOp{Op: wire.OpSave, Name: name, Data: base64.StdEncoding.EncodeToString(data)})
 	}
 }
 
 func (s *Session) WriteClipboard(text string) {
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpClip, "text": text})
+		s.ops = append(s.ops, textOp{Op: wire.OpClip, Text: text})
 	}
 }
 
 func (s *Session) SetTitle(title string) {
 	s.title = title
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpTitle, "title": title})
+		s.ops = append(s.ops, titleOp{Op: wire.OpTitle, Title: title})
 	}
 }
 
@@ -352,7 +352,7 @@ const (
 func (s *Session) SetMotion(m Motion) {
 	s.motion = m
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpMotion, "motion": m})
+		s.ops = append(s.ops, motionOp{Op: wire.OpMotion, Motion: m})
 	}
 }
 
@@ -379,7 +379,7 @@ func (s *Session) Preload(srcs ...string) {
 		}
 	}
 	if s.mounted && len(fresh) > 0 {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpResource, "images": fresh})
+		s.ops = append(s.ops, resourceOp{Op: wire.OpResource, Images: fresh})
 	}
 }
 
@@ -402,21 +402,21 @@ func (s *Session) AddFont(family string, srcs ...string) {
 		}
 	}
 	if s.mounted && len(fresh) > 0 {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpResource, "fonts": []fontFamily{{Family: family, Srcs: fresh}}})
+		s.ops = append(s.ops, resourceOp{Op: wire.OpResource, Fonts: []fontFamily{{Family: family, Srcs: fresh}}})
 	}
 }
 
 func (s *Session) SetFonts(ui, mono string, fallback ...string) {
 	s.fontUI, s.fontMono, s.fontFallback = ui, mono, fallback
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpFonts, "ui": ui, "mono": mono, "fallback": fallback})
+		s.ops = append(s.ops, fontsOp{Op: wire.OpFonts, UI: ui, Mono: mono, Fallback: fallback})
 	}
 }
 
 func (s *Session) SetSounds(tokens map[string]string) {
 	s.sounds = tokens
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpSounds, "tokens": tokens})
+		s.ops = append(s.ops, tokensOp{Op: wire.OpSounds, Tokens: tokens})
 	}
 }
 
@@ -429,13 +429,13 @@ func (s *Session) PreloadSounds(srcs ...string) {
 		}
 	}
 	if s.mounted && len(fresh) > 0 {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpResource, "sounds": fresh})
+		s.ops = append(s.ops, resourceOp{Op: wire.OpResource, Sounds: fresh})
 	}
 }
 
 func (s *Session) Play(src string) {
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpPlay, "src": src})
+		s.ops = append(s.ops, srcOp{Op: wire.OpPlay, Src: src})
 	}
 }
 
@@ -445,21 +445,21 @@ func (s *Session) Loop(src string) {
 	}
 	s.loops = append(s.loops, src)
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpPlay, "src": src, "loop": true})
+		s.ops = append(s.ops, srcOp{Op: wire.OpPlay, Src: src, Loop: true})
 	}
 }
 
 func (s *Session) Stop(src string) {
 	s.loops = slices.DeleteFunc(s.loops, func(l string) bool { return l == src })
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpStop, "src": src})
+		s.ops = append(s.ops, srcOp{Op: wire.OpStop, Src: src})
 	}
 }
 
 func (s *Session) StopAll() {
 	s.loops = nil
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpStop})
+		s.ops = append(s.ops, bareOp{Op: wire.OpStop})
 	}
 }
 
@@ -471,7 +471,7 @@ func (s *Session) OnKey(combo string, fn func()) {
 	s.keys = append(s.keys, map[string]any{"id": id, "key": normalizeCombo(combo)})
 	s.keyHandlers[id] = fn
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpKeys, "keys": s.keys})
+		s.ops = append(s.ops, keysOp{Op: wire.OpKeys, Keys: s.keys})
 	}
 }
 
@@ -495,14 +495,19 @@ func (s *Session) OnIdle(after time.Duration, fn func(idle bool)) {
 		s.idleAfter = 0
 	}
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpIdle, "after": s.idleAfter.Milliseconds()})
+		s.ops = append(s.ops, idleOp{Op: wire.OpIdle, After: s.idleAfter.Milliseconds()})
 	}
 }
 
 func normalizeCombo(combo string) string {
+	parts := strings.Split(strings.ToLower(combo), "+")
+	// Splitting "cmd++" on "+" leaves two empty parts where the plus key was.
+	if n := len(parts); n >= 2 && parts[n-1] == "" && parts[n-2] == "" {
+		parts = append(parts[:n-2], "+")
+	}
 	var meta, ctrl, alt, shift bool
-	key := ""
-	for _, part := range strings.Split(strings.ToLower(combo), "+") {
+	var keys []string
+	for _, part := range parts {
 		switch part {
 		case "cmd", "meta", "super", "command":
 			meta = true
@@ -513,9 +518,13 @@ func normalizeCombo(combo string) string {
 		case "shift":
 			shift = true
 		default:
-			key = part
+			keys = append(keys, part)
 		}
 	}
+	if len(keys) != 1 || keys[0] == "" {
+		panic(fmt.Sprintf("caution: key combo %q must have exactly one key besides the modifiers cmd, ctrl, alt and shift; found %q", combo, keys))
+	}
+	key := keys[0]
 	out := ""
 	if meta {
 		out += "cmd+"
@@ -875,13 +884,13 @@ func (s *Session) dispatch(m clientMsg) {
 			break
 		}
 		checked, _ := m.Value.(bool)
-		n.echo("checked", checked)
+		n.echo(wire.PropChecked, checked)
 		if n.onToggle != nil {
 			n.onToggle(checked)
 		}
 	case wire.EvInput, wire.EvCommit:
 		if f, ok := m.Value.(float64); ok {
-			n.echo("value", f)
+			n.echo(wire.PropValue, f)
 			if m.Ev == wire.EvInput {
 				if n.onSlide != nil {
 					n.onSlide(f)
@@ -892,7 +901,7 @@ func (s *Session) dispatch(m clientMsg) {
 			break
 		}
 		v, _ := m.Value.(string)
-		n.echo("value", v)
+		n.echo(wire.PropValue, v)
 		if m.Ev == wire.EvInput {
 			if n.onInput != nil {
 				n.onInput(v)
@@ -902,7 +911,7 @@ func (s *Session) dispatch(m clientMsg) {
 		}
 	case wire.EvSubmit:
 		v, _ := m.Value.(string)
-		n.echo("value", v)
+		n.echo(wire.PropValue, v)
 		if n.onSubmit != nil {
 			n.onSubmit(v)
 		}
@@ -914,7 +923,7 @@ func (s *Session) dispatch(m clientMsg) {
 		v, _ := m.Value.(map[string]any)
 		text, _ := v["value"].(string)
 		shift, _ := v["shift"].(bool)
-		n.echo("value", text)
+		n.echo(wire.PropValue, text)
 		if n.onTab != nil && !n.onTab(shift, text, toInt(v["caret"])) {
 			dir := "1"
 			if shift {
@@ -935,11 +944,11 @@ func (s *Session) dispatch(m clientMsg) {
 		v, _ := m.Value.(map[string]any)
 		key, _ := v["key"].(string)
 		asc, _ := v["asc"].(bool)
-		n.echo("sortKey", key)
+		n.echo(wire.PropSortKey, key)
 		if asc {
-			n.echo("sortDir", "asc")
+			n.echo(wire.PropSortDir, "asc")
 		} else {
-			n.echo("sortDir", "desc")
+			n.echo(wire.PropSortDir, "desc")
 		}
 		if n.onSort != nil {
 			n.onSort(key, asc)
@@ -956,7 +965,7 @@ func (s *Session) dispatch(m clientMsg) {
 		if v, ok := m.Value.(map[string]any); ok {
 			idx := toInt(v["row"])
 			key, _ := v["key"].(string)
-			n.echo("selectedKey", key)
+			n.echo(wire.PropSelectedKey, key)
 			if n.onRowSelectKey != nil {
 				n.onRowSelectKey(key, idx)
 			}
@@ -966,7 +975,7 @@ func (s *Session) dispatch(m clientMsg) {
 			break
 		}
 		idx := toInt(m.Value)
-		n.echo("selected", idx)
+		n.echo(wire.PropSelected, idx)
 		if n.onRowSelect != nil {
 			n.onRowSelect(idx)
 		}
@@ -987,7 +996,7 @@ func (s *Session) dispatch(m clientMsg) {
 		}
 	case wire.EvSelect:
 		idx := toInt(m.Value)
-		n.echo("selected", idx)
+		n.echo(wire.PropSelected, idx)
 		if n.onSelect != nil {
 			n.onSelect(idx)
 		}
@@ -1020,7 +1029,7 @@ func (s *Session) dispatch(m clientMsg) {
 		}
 	case wire.EvSplitResize:
 		pos, _ := m.Value.(float64)
-		n.echo("pos", pos)
+		n.echo(wire.PropPos, pos)
 		if n.onSplitResize != nil {
 			n.onSplitResize(pos)
 		}
@@ -1084,7 +1093,7 @@ func (s *Session) flush() {
 		return
 	}
 	for _, c := range s.cookies {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpCookie, "cookie": c})
+		s.ops = append(s.ops, cookieOp{Op: wire.OpCookie, Cookie: c})
 	}
 	msg := map[string]any{"t": wire.MsgPatch, "seq": s.seq, "ops": s.ops}
 	s.ops = nil
@@ -1125,7 +1134,7 @@ func (s *Session) detach(n *Node) {
 }
 
 func (s *Session) queueSet(id int, k string, v any) {
-	s.ops = append(s.ops, map[string]any{"op": wire.OpSet, "id": id, "p": map[string]any{k: v}})
+	s.ops = append(s.ops, setOp{Op: wire.OpSet, ID: id, P: map[string]any{k: v}})
 }
 
 func (s *Session) queuePendingFocus() {
@@ -1139,31 +1148,27 @@ func (s *Session) queuePendingFocus() {
 }
 
 func (s *Session) queueCmd(id int, cmd wire.Cmd, value any) {
-	op := map[string]any{"op": wire.OpCmd, "id": id, "cmd": cmd}
-	if value != nil {
-		op["value"] = value
-	}
-	s.ops = append(s.ops, op)
+	s.ops = append(s.ops, cmdOp{Op: wire.OpCmd, ID: id, Cmd: cmd, Value: value})
 }
 
 func (s *Session) queueInsert(parent, index int, n *Node) {
-	s.ops = append(s.ops, map[string]any{"op": wire.OpInsert, "parent": parent, "index": index, "node": n.toJSON()})
+	s.ops = append(s.ops, insertOp{Op: wire.OpInsert, Parent: parent, Index: index, Node: n.toJSON()})
 }
 
 func (s *Session) queueMove(id, parent, index int) {
-	s.ops = append(s.ops, map[string]any{"op": wire.OpMove, "id": id, "parent": parent, "index": index})
+	s.ops = append(s.ops, moveOp{Op: wire.OpMove, ID: id, Parent: parent, Index: index})
 }
 
 func (s *Session) queueRemove(id int) {
-	s.ops = append(s.ops, map[string]any{"op": wire.OpRemove, "id": id})
+	s.ops = append(s.ops, idOp{Op: wire.OpRemove, ID: id})
 }
 
 func (s *Session) queueRows(id, start int, rows [][]string, meta []map[string]any, reset bool) {
-	op := map[string]any{"op": wire.OpRows, "id": id, "start": start, "reset": reset, "rows": rows}
 	if meta != nil {
-		op["meta"] = meta
+		s.ops = append(s.ops, treeRowsOp{Op: wire.OpRows, ID: id, Start: start, Reset: reset, Rows: rows, Meta: meta})
+		return
 	}
-	s.ops = append(s.ops, op)
+	s.ops = append(s.ops, rowsOp{Op: wire.OpRows, ID: id, Start: start, Reset: reset, Rows: rows})
 }
 
 func toInt(v any) int {

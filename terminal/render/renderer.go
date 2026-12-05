@@ -12,6 +12,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 	"github.com/nullentropy/caution/terminal/gpu"
 	"github.com/nullentropy/caution/terminal/text"
+	"github.com/nullentropy/caution/wire"
 )
 
 const floatsPerInstance = gpu.InstanceFloats
@@ -604,7 +605,7 @@ func (r *Renderer) drawShaderQuad(cmd *gfx.Cmd, t target) {
 	up.pipe.Set("u_res", cmd.Rect.W, cmd.Rect.H)
 	r.setCustomUniforms(up, cmd.Uniforms)
 	if cmd.Clock != nil {
-		up.pipe.Set("u_clock", cmd.Clock.Advance(r.time, cmd.Uniforms["u_rate"], cmd.Uniforms["u_rateEase"]))
+		up.pipe.Set("u_clock", cmd.Clock.Advance(r.time, cmd.Uniforms[wire.URate], cmd.Uniforms[wire.URateEase]))
 	}
 	r.dev.Draw(up.pipe, nil, nil, 1)
 }

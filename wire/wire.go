@@ -161,6 +161,20 @@ const (
 	CmdBounds Cmd = "bounds"
 )
 
+type Window string
+
+const (
+	WindowHide           Window = "hide"
+	WindowShow           Window = "show"
+	WindowQuit           Window = "quit"
+	WindowInterceptClose Window = "intercept-close"
+)
+
+const (
+	URate     = "u_rate"
+	URateEase = "u_rateEase"
+)
+
 type Msg string
 
 const (

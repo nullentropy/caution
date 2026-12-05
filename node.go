@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -75,14 +76,14 @@ func newNode(typ wire.Type) *Node {
 }
 
 func Panel() *Node              { return newNode(wire.Panel) }
-func Label(text string) *Node   { return newNode(wire.Label).set("text", text) }
-func Button(label string) *Node { return newNode(wire.Button).set("label", label) }
+func Label(text string) *Node   { return newNode(wire.Label).set(wire.PropText, text) }
+func Button(label string) *Node { return newNode(wire.Button).set(wire.PropLabel, label) }
 func VStack() *Node             { return newNode(wire.VStack) }
 func HStack() *Node             { return newNode(wire.HStack) }
 func DockPanel() *Node          { return newNode(wire.Dock) }
 func Scroll() *Node             { return newNode(wire.Scroll) }
 func Checkbox(label string, checked bool) *Node {
-	return newNode(wire.Checkbox).set("label", label).set("checked", checked)
+	return newNode(wire.Checkbox).set(wire.PropLabel, label).set(wire.PropChecked, checked)
 }
 
 type Icon string
@@ -90,36 +91,36 @@ type Icon string
 const IconTrash Icon = "trash"
 
 func IconButton(icon Icon, label string) *Node {
-	return Button(label).set("icon", string(icon)).Tip(label)
+	return Button(label).set(wire.PropIcon, string(icon)).Tip(label)
 }
 
-func TextField(value string) *Node { return newNode(wire.TextField).set("value", value) }
+func TextField(value string) *Node { return newNode(wire.TextField).set(wire.PropValue, value) }
 
-func Textarea(value string) *Node { return newNode(wire.TextArea).set("value", value) }
+func Textarea(value string) *Node { return newNode(wire.TextArea).set(wire.PropValue, value) }
 
-func Image(src string) *Node { return newNode(wire.Image).set("src", src) }
+func Image(src string) *Node { return newNode(wire.Image).set(wire.PropSrc, src) }
 
 func Select(options []string, selected int) *Node {
-	return newNode(wire.Select).set("options", options).set("selected", selected)
+	return newNode(wire.Select).set(wire.PropOptions, options).set(wire.PropSelected, selected)
 }
 
-func Progress(value float64) *Node { return newNode(wire.Progress).set("value", value) }
+func Progress(value float64) *Node { return newNode(wire.Progress).set(wire.PropValue, value) }
 
 func Slider(min, max, value float64) *Node {
-	return newNode(wire.Slider).set("min", min).set("max", max).set("value", value)
+	return newNode(wire.Slider).set(wire.PropMin, min).set(wire.PropMax, max).set(wire.PropValue, value)
 }
 
 func Radio(options []string, selected int) *Node {
-	return newNode(wire.Radio).set("options", options).set("selected", selected)
+	return newNode(wire.Radio).set(wire.PropOptions, options).set(wire.PropSelected, selected)
 }
 
 func TabBar(options []string, selected int) *Node {
-	return newNode(wire.Tabs).set("options", options).set("selected", selected)
+	return newNode(wire.Tabs).set(wire.PropOptions, options).set(wire.PropSelected, selected)
 }
 
-func (n *Node) Step(s float64) *Node { return n.set("step", s) }
+func (n *Node) Step(s float64) *Node { return n.set(wire.PropStep, s) }
 
-func (n *Node) SetProgress(v float64) *Node { return n.set("value", v) }
+func (n *Node) SetProgress(v float64) *Node { return n.set(wire.PropValue, v) }
 
 func (n *Node) OnSlide(fn func(v float64)) *Node {
 	n.onSlide = fn
@@ -132,12 +133,12 @@ func (n *Node) OnSlideEnd(fn func(v float64)) *Node {
 }
 
 func Dialog(title string) *Node {
-	return newNode(wire.Dialog).set("title", title).
+	return newNode(wire.Dialog).set(wire.PropTitle, title).
 		Anchor(A{Left: Px(0), Right: Px(0), Top: Px(0), Bottom: Px(0)})
 }
 
-func HSplit() *Node { return newNode(wire.Split).set("axis", "h") }
-func VSplit() *Node { return newNode(wire.Split).set("axis", "v") }
+func HSplit() *Node { return newNode(wire.Split).set(wire.PropAxis, "h") }
+func VSplit() *Node { return newNode(wire.Split).set(wire.PropAxis, "v") }
 
 type FX struct {
 	Frag     string
@@ -156,15 +157,15 @@ func fxProps(fx FX) map[string]any {
 	return m
 }
 
-func (n *Node) Effect(fx FX) *Node { return n.set("effect", fxProps(fx)) }
+func (n *Node) Effect(fx FX) *Node { return n.set(wire.PropEffect, fxProps(fx)) }
 
 func Shader(fx FX) *Node {
-	sh := newNode(wire.Shader).set("frag", fx.Frag)
+	sh := newNode(wire.Shader).set(wire.PropFrag, fx.Frag)
 	if fx.Animate {
-		sh.set("animate", true)
+		sh.set(wire.PropAnimate, true)
 	}
 	if len(fx.Uniforms) > 0 {
-		sh.set("uniforms", fx.Uniforms)
+		sh.set(wire.PropUniforms, fx.Uniforms)
 	}
 	return sh
 }
@@ -175,7 +176,7 @@ func Veil() *Node {
 	return newNode(wire.Veil).Anchor(A{Left: Px(0), Right: Px(0), Top: Px(0), Bottom: Px(0)})
 }
 
-func (n *Node) HoverFill(c string) *Node { return n.set("hoverFill", c) }
+func (n *Node) HoverFill(c string) *Node { return n.set(wire.PropHoverFill, c) }
 
 func (n *Node) OnPick(fn func(x, y float64, target *Node)) *Node {
 	n.onPick = fn
@@ -212,10 +213,15 @@ func (n *Node) OnDrop(fn func(x, y float64)) *Node {
 	return n.subscribe(wire.EvDrop)
 }
 
+const (
+	URate     = wire.URate
+	URateEase = wire.URateEase
+)
+
 func (n *Node) SetUniforms(u map[string]float64) *Node {
-	n.props["uniforms"] = mergedUniforms(n.props["uniforms"], u)
+	n.props[wire.PropUniforms] = mergedUniforms(n.props[wire.PropUniforms], u)
 	if n.sess != nil {
-		n.sess.queueSet(n.id, "uniforms", u)
+		n.sess.queueSet(n.id, wire.PropUniforms, u)
 	}
 	return n
 }
@@ -245,6 +251,8 @@ const (
 	AlignStretch Align = "stretch"
 )
 
+var aligns = []Align{AlignStart, AlignCenter, AlignEnd, AlignStretch}
+
 type GridCol struct {
 	Px     float64
 	Weight float64
@@ -266,11 +274,12 @@ func Grid(cols []GridCol) *Node {
 			m["kind"] = "content"
 		}
 		if c.Align != "" {
+			mustBeOneOf("grid column align", c.Align, aligns...)
 			m["align"] = string(c.Align)
 		}
 		arr = append(arr, m)
 	}
-	return newNode(wire.Grid).set("columns", arr)
+	return newNode(wire.Grid).set(wire.PropColumns, arr)
 }
 
 type ColKind string
@@ -289,7 +298,7 @@ type Col struct {
 }
 
 func Table(cols []Col, rowCount int) *Node {
-	n := newNode(wire.Table).set("columns", colSpecs(cols)).set("rowCount", rowCount)
+	n := newNode(wire.Table).set(wire.PropColumns, colSpecs(cols)).set(wire.PropRowCount, rowCount)
 	return n.subscribe(wire.EvVisibleRange)
 }
 
@@ -303,6 +312,7 @@ func colSpecs(cols []Col) []map[string]any {
 			m["weight"] = c.Weight
 		}
 		if c.Kind != "" {
+			mustBeOneOf("column kind", c.Kind, ColButton, ColCheckbox, ColProgress)
 			m["kind"] = string(c.Kind)
 		}
 		arr = append(arr, m)
@@ -406,7 +416,7 @@ type Span struct {
 	Font   string `json:"font,omitempty"`
 }
 
-func RichText(spans ...Span) *Node { return newNode(wire.RichText).set("spans", spans) }
+func RichText(spans ...Span) *Node { return newNode(wire.RichText).set(wire.PropSpans, spans) }
 
 func (n *Node) OnClick(fn func()) *Node { n.onClick = fn; return n.subscribe(wire.EvClick) }
 
@@ -455,15 +465,15 @@ func (n *Node) OnDismiss(fn func()) *Node {
 }
 
 func (n *Node) CardSize(w, h float64) *Node {
-	return n.set("cardWidth", w).set("cardHeight", h)
+	return n.set(wire.PropCardWidth, w).set(wire.PropCardHeight, h)
 }
 
-func (n *Node) SplitPos(px float64) *Node { return n.set("pos", px) }
+func (n *Node) SplitPos(px float64) *Node { return n.set(wire.PropPos, px) }
 
-func (n *Node) SplitPinEnd() *Node { return n.set("pinEnd", true) }
+func (n *Node) SplitPinEnd() *Node { return n.set(wire.PropPinEnd, true) }
 
 func (n *Node) SplitMin(first, second float64) *Node {
-	return n.set("minA", first).set("minB", second)
+	return n.set(wire.PropMinA, first).set(wire.PropMinB, second)
 }
 
 func (n *Node) OnSplitResize(fn func(pos float64)) *Node {
@@ -472,13 +482,13 @@ func (n *Node) OnSplitResize(fn func(pos float64)) *Node {
 }
 
 func (n *Node) subscribe(ev wire.Event) *Node {
-	on, _ := n.props["on"].([]wire.Event)
+	on, _ := n.props[wire.PropOn].([]wire.Event)
 	for _, e := range on {
 		if e == ev {
 			return n
 		}
 	}
-	return n.set("on", append(on, ev))
+	return n.set(wire.PropOn, append(on, ev))
 }
 
 type A struct {
@@ -500,69 +510,86 @@ func (n *Node) Anchor(a A) *Node {
 	put("bottom", a.Bottom)
 	put("centerX", a.CenterX)
 	put("centerY", a.CenterY)
-	return n.set("anchors", m)
+	return n.set(wire.PropAnchors, m)
 }
 
-func (n *Node) Frame(x, y, w, h float64) *Node { return n.set("frame", []float64{x, y, w, h}) }
-func (n *Node) Dock(side string) *Node         { return n.set("dock", side) }
+func (n *Node) Frame(x, y, w, h float64) *Node { return n.set(wire.PropFrame, []float64{x, y, w, h}) }
 
-func (n *Node) WindowDrag() *Node { return n.set("windowDrag", true) }
-func (n *Node) W(w float64) *Node { return n.set("width", w) }
-func (n *Node) H(h float64) *Node { return n.set("height", h) }
+type Dock string
+
+const (
+	DockTop    Dock = "top"
+	DockBottom Dock = "bottom"
+	DockLeft   Dock = "left"
+	DockRight  Dock = "right"
+	DockFill   Dock = "fill"
+)
+
+func (n *Node) Dock(side Dock) *Node {
+	mustBeOneOf("dock side", side, DockTop, DockBottom, DockLeft, DockRight, DockFill)
+	return n.set(wire.PropDock, string(side))
+}
+
+func (n *Node) WindowDrag() *Node { return n.set(wire.PropWindowDrag, true) }
+func (n *Node) W(w float64) *Node { return n.set(wire.PropWidth, w) }
+func (n *Node) H(h float64) *Node { return n.set(wire.PropHeight, h) }
 func (n *Node) Fill(weight float64) *Node {
-	return n.set("stack", map[string]any{"kind": "fill", "weight": weight})
+	return n.set(wire.PropStack, map[string]any{"kind": "fill", "weight": weight})
 }
 func (n *Node) Fixed(px float64) *Node {
-	return n.set("stack", map[string]any{"kind": "fixed", "px": px})
+	return n.set(wire.PropStack, map[string]any{"kind": "fixed", "px": px})
 }
-func (n *Node) Clips() *Node { return n.set("clips", true) }
+func (n *Node) Clips() *Node { return n.set(wire.PropClips, true) }
 
-func (n *Node) NoFade() *Node { return n.set("noFade", true) }
+func (n *Node) NoFade() *Node { return n.set(wire.PropNoFade, true) }
 
-func (n *Node) FadeIn(d time.Duration) *Node { return n.set("fadeIn", d.Milliseconds()) }
+func (n *Node) FadeIn(d time.Duration) *Node { return n.set(wire.PropFadeIn, d.Milliseconds()) }
 
-func (n *Node) FadeOut(d time.Duration) *Node { return n.set("fadeOut", d.Milliseconds()) }
+func (n *Node) FadeOut(d time.Duration) *Node { return n.set(wire.PropFadeOut, d.Milliseconds()) }
 
-func (n *Node) Pad(p float64) *Node         { return n.set("padding", p) }
-func (n *Node) Gap(g float64) *Node         { return n.set("spacing", g) }
-func (n *Node) DockGap(g float64) *Node     { return n.set("gap", g) }
-func (n *Node) Align(a Align) *Node         { return n.set("align", string(a)) }
-func (n *Node) InsetBottom(v float64) *Node { return n.set("insetBottom", v) }
-func (n *Node) ColGap(g float64) *Node      { return n.set("colGap", g) }
-func (n *Node) RowGap(g float64) *Node      { return n.set("rowGap", g) }
+func (n *Node) Pad(p float64) *Node     { return n.set(wire.PropPadding, p) }
+func (n *Node) Gap(g float64) *Node     { return n.set(wire.PropSpacing, g) }
+func (n *Node) DockGap(g float64) *Node { return n.set(wire.PropGap, g) }
+func (n *Node) Align(a Align) *Node {
+	mustBeOneOf("align", a, aligns...)
+	return n.set(wire.PropAlign, string(a))
+}
+func (n *Node) InsetBottom(v float64) *Node { return n.set(wire.PropInsetBottom, v) }
+func (n *Node) ColGap(g float64) *Node      { return n.set(wire.PropColGap, g) }
+func (n *Node) RowGap(g float64) *Node      { return n.set(wire.PropRowGap, g) }
 
-func (n *Node) StickBottom() *Node { return n.set("stickBottom", true) }
+func (n *Node) StickBottom() *Node { return n.set(wire.PropStickBottom, true) }
 
-func (n *Node) Span(cols int) *Node { return n.set("span", cols) }
+func (n *Node) Span(cols int) *Node { return n.set(wire.PropSpan, cols) }
 
-func (n *Node) Bg(c string) *Node    { return n.set("bg", c) }
-func (n *Node) Color(c string) *Node { return n.set("color", c) }
+func (n *Node) Bg(c string) *Node    { return n.set(wire.PropBg, c) }
+func (n *Node) Color(c string) *Node { return n.set(wire.PropColor, c) }
 func (n *Node) Border(c string, width float64) *Node {
-	return n.set("borderColor", c).set("borderWidth", width)
+	return n.set(wire.PropBorderColor, c).set(wire.PropBorderWidth, width)
 }
-func (n *Node) Radius(r float64) *Node { return n.set("radius", r) }
+func (n *Node) Radius(r float64) *Node { return n.set(wire.PropRadius, r) }
 func (n *Node) RadiusCorners(tl, tr, br, bl float64) *Node {
-	return n.set("radius", map[string]any{"tl": tl, "tr": tr, "br": br, "bl": bl})
+	return n.set(wire.PropRadius, map[string]any{"tl": tl, "tr": tr, "br": br, "bl": bl})
 }
 func (n *Node) Shadow(blur, dx, dy float64, c string) *Node {
-	return n.set("shadow", map[string]any{"blur": blur, "dx": dx, "dy": dy, "color": c})
+	return n.set(wire.PropShadow, map[string]any{"blur": blur, "dx": dx, "dy": dy, "color": c})
 }
 
-func (n *Node) FontSize(s float64) *Node { return n.set("size", s) }
-func (n *Node) Weight(w int) *Node       { return n.set("weight", w) }
-func (n *Node) Italic() *Node            { return n.set("italic", true) }
-func (n *Node) Mono() *Node              { return n.set("mono", true) }
+func (n *Node) FontSize(s float64) *Node { return n.set(wire.PropSize, s) }
+func (n *Node) Weight(w int) *Node       { return n.set(wire.PropWeight, w) }
+func (n *Node) Italic() *Node            { return n.set(wire.PropItalic, true) }
+func (n *Node) Mono() *Node              { return n.set(wire.PropMono, true) }
 
-func (n *Node) Font(family string) *Node { return n.set("font", family) }
-func (n *Node) Sensitive() *Node         { return n.set("sensitive", true) }
-func (n *Node) Selectable() *Node        { return n.set("selectable", true) }
-func (n *Node) Primary() *Node           { return n.set("primary", true) }
+func (n *Node) Font(family string) *Node { return n.set(wire.PropFont, family) }
+func (n *Node) Sensitive() *Node         { return n.set(wire.PropSensitive, true) }
+func (n *Node) Selectable() *Node        { return n.set(wire.PropSelectable, true) }
+func (n *Node) Primary() *Node           { return n.set(wire.PropPrimary, true) }
 
-func (n *Node) Wrap() *Node { return n.set("wrap", true) }
+func (n *Node) Wrap() *Node { return n.set(wire.PropWrap, true) }
 
-func (n *Node) Tip(s string) *Node { return n.set("tip", s) }
+func (n *Node) Tip(s string) *Node { return n.set(wire.PropTip, s) }
 
-func (n *Node) Sound(token string) *Node { return n.set("sound", token) }
+func (n *Node) Sound(token string) *Node { return n.set(wire.PropSound, token) }
 
 type ContextItem struct {
 	Title  string
@@ -583,7 +610,7 @@ func (n *Node) Context(items ...ContextItem) *Node {
 		specs = append(specs, map[string]any{"id": id, "title": it.Title})
 		n.contextHandlers[id] = it.OnPick
 	}
-	n.set("context", specs)
+	n.set(wire.PropContext, specs)
 	return n.subscribe(wire.EvContext)
 }
 
@@ -606,23 +633,23 @@ func (n *Node) SelectionContext(items ...SelectionItem) *Node {
 		specs = append(specs, map[string]any{"id": id, "title": it.Title})
 		n.selectionHandlers[id] = it.OnPick
 	}
-	n.set("selectionContext", specs)
+	n.set(wire.PropSelectionContext, specs)
 	return n.subscribe(wire.EvSelContext)
 }
 
-func (n *Node) Rows(lines int) *Node { return n.set("rows", lines) }
-func (n *Node) EnterSends() *Node    { return n.set("enterSends", true) }
+func (n *Node) Rows(lines int) *Node { return n.set(wire.PropRows, lines) }
+func (n *Node) EnterSends() *Node    { return n.set(wire.PropEnterSends, true) }
 
-func (n *Node) NavKeys(on bool) *Node { return n.set("navKeys", on) }
+func (n *Node) NavKeys(on bool) *Node { return n.set(wire.PropNavKeys, on) }
 
-func (n *Node) SetText(s string) *Node       { return n.set("text", s) }
-func (n *Node) SetSpans(spans ...Span) *Node { return n.set("spans", spans) }
-func (n *Node) SetLabel(s string) *Node      { return n.set("label", s) }
-func (n *Node) SetChecked(b bool) *Node      { return n.set("checked", b) }
-func (n *Node) SetColor(c string) *Node      { return n.set("color", c) }
-func (n *Node) Placeholder(s string) *Node   { return n.set("placeholder", s) }
+func (n *Node) SetText(s string) *Node       { return n.set(wire.PropText, s) }
+func (n *Node) SetSpans(spans ...Span) *Node { return n.set(wire.PropSpans, spans) }
+func (n *Node) SetLabel(s string) *Node      { return n.set(wire.PropLabel, s) }
+func (n *Node) SetChecked(b bool) *Node      { return n.set(wire.PropChecked, b) }
+func (n *Node) SetColor(c string) *Node      { return n.set(wire.PropColor, c) }
+func (n *Node) Placeholder(s string) *Node   { return n.set(wire.PropPlaceholder, s) }
 
-func (n *Node) SetValue(s string) *Node { return n.set("value", s) }
+func (n *Node) SetValue(s string) *Node { return n.set(wire.PropValue, s) }
 
 type Fit string
 
@@ -632,11 +659,14 @@ const (
 	FitFill    Fit = "fill"
 )
 
-func (n *Node) Fit(mode Fit) *Node { return n.set("fit", string(mode)) }
+func (n *Node) Fit(mode Fit) *Node {
+	mustBeOneOf("fit", mode, FitContain, FitCover, FitFill)
+	return n.set(wire.PropFit, string(mode))
+}
 
-func (n *Node) Alt(s string) *Node { return n.set("alt", s) }
+func (n *Node) Alt(s string) *Node { return n.set(wire.PropAlt, s) }
 
-func (n *Node) SetSrc(s string) *Node { return n.set("src", s) }
+func (n *Node) SetSrc(s string) *Node { return n.set(wire.PropSrc, s) }
 
 func (n *Node) Focus() *Node {
 	if n.sess == nil {
@@ -663,7 +693,7 @@ func (n *Node) Reveal() *Node {
 }
 
 func (n *Node) ClearValue() *Node {
-	n.props["value"] = ""
+	n.props[wire.PropValue] = ""
 	if n.sess != nil {
 		n.sess.queueCmd(n.id, wire.CmdClear, nil)
 	}
@@ -671,7 +701,7 @@ func (n *Node) ClearValue() *Node {
 }
 
 func (n *Node) SetValueNow(v string) *Node {
-	n.props["value"] = v
+	n.props[wire.PropValue] = v
 	if n.sess != nil {
 		n.sess.queueCmd(n.id, wire.CmdValue, v)
 	}
@@ -693,7 +723,7 @@ func (n *Node) OnRowSelect(fn func(row int)) *Node {
 	return n.subscribe(wire.EvRowSelect)
 }
 
-func (n *Node) RowKey(col int) *Node { return n.set("rowKey", col) }
+func (n *Node) RowKey(col int) *Node { return n.set(wire.PropRowKey, col) }
 
 func (n *Node) OnRowSelectKey(fn func(key string, row int)) *Node {
 	n.onRowSelectKey = fn
@@ -715,16 +745,16 @@ func (n *Node) OnColResize(fn func(key string, width float64)) *Node {
 	return n.subscribe(wire.EvColResize)
 }
 
-func (n *Node) RowHeight(h float64) *Node { return n.set("rowHeight", h) }
+func (n *Node) RowHeight(h float64) *Node { return n.set(wire.PropRowHeight, h) }
 
 func (n *Node) SetRowCount(c int) *Node {
-	n.set("rowCount", c)
+	n.set(wire.PropRowCount, c)
 	return n.RefreshRows()
 }
 
-func (n *Node) SetSelected(row int) *Node { return n.set("selected", row) }
+func (n *Node) SetSelected(row int) *Node { return n.set(wire.PropSelected, row) }
 
-func (n *Node) SetSelectedKey(key string) *Node { return n.set("selectedKey", key) }
+func (n *Node) SetSelectedKey(key string) *Node { return n.set(wire.PropSelectedKey, key) }
 
 func (n *Node) RefreshRows() *Node {
 	if n.sess != nil && n.hasRange {
@@ -743,7 +773,7 @@ func rowWindow(start, end int) (int, int) {
 }
 
 func (n *Node) rowsWindow(start, end int) ([][]string, []map[string]any) {
-	if count, ok := n.props["rowCount"].(int); ok {
+	if count, ok := n.props[wire.PropRowCount].(int); ok {
 		end = max(min(end, count-1), start-1)
 	}
 	if n.typ == wire.Tree {
@@ -770,7 +800,7 @@ type flatRow struct {
 }
 
 func Tree(cols []Col, items []TreeItem) *Node {
-	n := newNode(wire.Tree).set("columns", colSpecs(cols))
+	n := newNode(wire.Tree).set(wire.PropColumns, colSpecs(cols))
 	n.treeOpen = map[string]bool{}
 	n.SetTreeItems(items)
 	n.subscribe(wire.EvVisibleRange)
@@ -841,7 +871,7 @@ func (n *Node) reflatten() {
 		}
 	}
 	walk(n.treeItems, 0)
-	n.set("rowCount", len(n.treeFlat))
+	n.set(wire.PropRowCount, len(n.treeFlat))
 }
 
 func (n *Node) treeRowsWindow(start, end int) ([][]string, []map[string]any) {
@@ -878,4 +908,10 @@ func (n *Node) toJSON() nodeJSON {
 		j.Kids = append(j.Kids, k.toJSON())
 	}
 	return j
+}
+
+func mustBeOneOf[T ~string](what string, v T, allowed ...T) {
+	if !slices.Contains(allowed, v) {
+		panic(fmt.Sprintf("caution: %s %q is not one of %q", what, v, allowed))
+	}
 }

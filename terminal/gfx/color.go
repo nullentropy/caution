@@ -1,6 +1,9 @@
 package gfx
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 type Color struct {
 	R, G, B, A float32
@@ -35,6 +38,22 @@ func Hex(s string) Color {
 		float32(n&0xff) / 255,
 		a,
 	}
+}
+
+func ValidHex(s string) bool {
+	h := strings.TrimPrefix(s, "#")
+	switch len(h) {
+	case 3, 6, 8:
+	default:
+		return false
+	}
+	for i := 0; i < len(h); i++ {
+		c := h[i]
+		if !('0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 func WithAlpha(c Color, a float32) Color { return Color{c.R, c.G, c.B, a} }
