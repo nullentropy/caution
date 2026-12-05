@@ -421,6 +421,8 @@ func Run(o Options) error {
 	var sess *proto.Session
 	sess = proto.NewSession(u, proto.Config{
 		URL:      wsURL,
+		Title:    o.Title,
+		Local:    o.NetDial != nil || strings.HasPrefix(o.URL, "unix:"),
 		Dialer:   dialer,
 		Wake:     gate.wake,
 		ViewSize: func() (int, int) { return win.GetSize() },

@@ -164,6 +164,8 @@ type Conn interface {
 
 type Config struct {
 	URL          string
+	Title        string
+	Local        bool
 	Dialer       *websocket.Dialer
 	Dial         func(url string) (Conn, error)
 	SID          string
@@ -183,11 +185,16 @@ type Config struct {
 	Fetch        func(src string) ([]byte, error)
 }
 
-const fontWait = 3 * time.Second
+const (
+	fontWait  = 3 * time.Second
+	startWait = 2 * time.Second
+)
 
 type Session struct {
 	ui           *ui.UI
 	url          string
+	title        string
+	local        bool
 	dial         func(url string) (Conn, error)
 	Wake         func()
 	ViewSize     func() (int, int)
@@ -232,6 +239,10 @@ type Session struct {
 	denied      bool
 	everMounted bool
 	retry       time.Duration
+	startTimer  *time.Timer
+	startDone   bool
+	slowStart   bool
+	dialErr     string
 
 	resizeAt  time.Time
 	resizeW   int
@@ -259,6 +270,8 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 	s := &Session{
 		ui:           u,
 		url:          cfg.URL,
+		title:        cfg.Title,
+		local:        cfg.Local,
 		dial:         dial,
 		Wake:         cfg.Wake,
 		ViewSize:     cfg.ViewSize,
@@ -284,7 +297,15 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 	if cfg.Play != nil {
 		u.PlaySound = func(src string) { cfg.Play(src, false) }
 	}
-	s.showStatus(fmt.Sprintf("connecting to %s …", cfg.URL))
+	s.startTimer = time.AfterFunc(startWait, func() {
+		s.post(func() {
+			if s.startDone {
+				return
+			}
+			s.slowStart = true
+			s.showStatus(s.startLine())
+		})
+	})
 	go s.connect()
 	return s
 }
@@ -311,7 +332,10 @@ func (s *Session) post(fn func()) {
 func (s *Session) connect() {
 	u, err := url.Parse(s.url)
 	if err != nil {
-		s.post(func() { s.showStatus("bad url: " + s.url) })
+		s.post(func() {
+			s.endStart()
+			s.showStatus("bad url: " + s.url)
+		})
 		return
 	}
 	q := u.Query()
@@ -349,9 +373,12 @@ func (s *Session) scheduleRetry() {
 	s.post(func() {
 		s.mounted = false
 		if s.everMounted {
-			s.showBanner("connection lost - reconnecting…")
+			s.showBanner("Connection lost. Reconnecting…")
 		} else {
-			s.showStatus(fmt.Sprintf("server unreachable at %s - retrying", s.url))
+			s.dialErr = fmt.Sprintf("server unreachable at %s - retrying", s.url)
+			if s.slowStart {
+				s.showStatus(s.startLine())
+			}
 		}
 	})
 	time.AfterFunc(d, s.connect)
@@ -383,6 +410,7 @@ func (s *Session) readLoop(conn Conn) {
 			s.denied = true
 			s.mu.Unlock()
 			s.post(func() {
+				s.endStart()
 				s.mounted = false
 				s.hideBanner()
 				s.showStatus("access denied")
@@ -470,6 +498,7 @@ func (s *Session) handle(msg *serverMsg) {
 			root := s.store.Build(*msg.Root)
 			s.mounted = true
 			s.everMounted = true
+			s.endStart()
 			s.ui.SetRoot(root)
 			if w, ok := s.store.ByID[msg.Focus]; ok {
 				w.Base().RequestFocus()
@@ -494,6 +523,7 @@ func (s *Session) handle(msg *serverMsg) {
 	case wire.MsgResume:
 		s.mounted = true
 		s.everMounted = true
+		s.endStart()
 		s.hideBanner()
 	case wire.MsgPatch:
 		if !s.mounted {
@@ -959,6 +989,25 @@ func (s *Session) hideBanner() {
 	}
 }
 
+func (s *Session) endStart() {
+	s.startDone = true
+	s.startTimer.Stop()
+}
+
+func (s *Session) startLine() string {
+	if s.dialErr != "" {
+		return s.dialErr
+	}
+	if s.local {
+		return "Starting…"
+	}
+	host := s.url
+	if u, err := url.Parse(s.url); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	return "Connecting to " + host + "…"
+}
+
 func (s *Session) showStatus(text string) {
 	root := ui.NewPanel()
 	card := ui.NewPanel()
@@ -969,7 +1018,11 @@ func (s *Session) showStatus(text string) {
 	card.Bg = ui.Tok("panelAlt")
 	card.BorderColor = ui.Tok("edgeSoft")
 	card.Radius = gfx.CornerRadius(12)
-	title := ui.NewLabel("caution", gfx.NewFont(18, gfx.FontOpts{Weight: 600}), nil)
+	name := s.title
+	if name == "" {
+		name = "caution"
+	}
+	title := ui.NewLabel(name, gfx.NewFont(18, gfx.FontOpts{Weight: 600}), nil)
 	title.Anchors = &ui.Anchors{Left: f32p(24), Top: f32p(24)}
 	card.Add(title)
 	detail := ui.NewLabel(text, gfx.NewFont(13, gfx.FontOpts{}), ui.Tok("inkDim"))
