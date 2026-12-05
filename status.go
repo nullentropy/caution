@@ -14,8 +14,17 @@ type StatusItem struct {
 
 type StatusSpan struct {
 	Text string
-	Tone string
+	Tone Tone
 }
+
+type Tone string
+
+const (
+	TonePlain Tone = ""
+	ToneDim   Tone = "dim"
+	ToneWarn  Tone = "warn"
+	ToneCrit  Tone = "crit"
+)
 
 func (s *Session) SetStatusItem(si *StatusItem) {
 	s.statusHandlers = map[int]func(){}
@@ -53,29 +62,30 @@ func (s *Session) SetStatusItem(si *StatusItem) {
 		if len(si.Spans) > 0 {
 			spans := make([]any, 0, len(si.Spans))
 			for _, sp := range si.Spans {
-				spans = append(spans, map[string]any{"text": sp.Text, "tone": sp.Tone})
+				mustBeOneOf("status tone", sp.Tone, TonePlain, ToneDim, ToneWarn, ToneCrit)
+				spans = append(spans, map[string]any{"text": sp.Text, "tone": string(sp.Tone)})
 			}
 			s.status["spans"] = spans
 		}
 	}
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpStatus, "status": s.status})
+		s.ops = append(s.ops, statusOp{Op: wire.OpStatus, Status: s.status})
 	}
 }
 
-func (s *Session) HideWindow() { s.window("hide") }
+func (s *Session) HideWindow() { s.window(wire.WindowHide) }
 
-func (s *Session) ShowWindow() { s.window("show") }
+func (s *Session) ShowWindow() { s.window(wire.WindowShow) }
 
-func (s *Session) Quit() { s.window("quit") }
+func (s *Session) Quit() { s.window(wire.WindowQuit) }
 
 func (s *Session) OnCloseRequest(fn func() bool) {
 	s.onClose = fn
-	s.window("intercept-close")
+	s.window(wire.WindowInterceptClose)
 }
 
-func (s *Session) window(cmd string) {
+func (s *Session) window(cmd wire.Window) {
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpWindow, "value": cmd})
+		s.ops = append(s.ops, windowOp{Op: wire.OpWindow, Value: cmd})
 	}
 }

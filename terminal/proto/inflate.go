@@ -87,7 +87,7 @@ type propType interface {
 }
 
 func setOptions(p props, dst *[]string) {
-	v, ok := p["options"].([]any)
+	v, ok := p[wire.PropOptions].([]any)
 	if !ok {
 		return
 	}
@@ -109,7 +109,14 @@ func color(v any) *gfx.Color {
 		return nil
 	}
 	if s[0] == '$' {
-		return ui.Tok(s[1:])
+		c := ui.Tok(s[1:])
+		if c == nil {
+			ui.WarnOnce("unknown theme token", s)
+		}
+		return c
+	}
+	if !gfx.ValidHex(s) {
+		ui.WarnOnce("malformed hex color", s)
 	}
 	c := gfx.Hex(s)
 	return &c
@@ -207,40 +214,40 @@ func stackSize(v any) (ui.StackSize, bool) {
 
 func applyCommon(w ui.Widget, p props) {
 	b := w.Base()
-	if v, ok := p["frame"]; ok {
+	if v, ok := p[wire.PropFrame]; ok {
 		b.Frame = frame(v)
 	}
-	if v, ok := p["anchors"]; ok {
+	if v, ok := p[wire.PropAnchors]; ok {
 		b.Anchors = anchors(v)
 	}
-	if v, ok := p["dock"]; ok {
+	if v, ok := p[wire.PropDock]; ok {
 		s, _ := str(v)
 		b.Dock = s
 	}
-	if v, ok := p["stack"]; ok {
+	if v, ok := p[wire.PropStack]; ok {
 		ss, valid := stackSize(v)
 		if !valid {
 			ss = ui.StackSize{Kind: ui.SizeContent}
 		}
 		b.StackSize = ss
 	}
-	if v, ok := p["effect"]; ok {
+	if v, ok := p[wire.PropEffect]; ok {
 		b.Effect = effectSpec(v)
 	}
-	set(p, "windowDrag", &b.WindowDrag)
-	setOr(p, "span", &b.GridSpan, 1)
-	set(p, "width", &b.Width)
-	set(p, "height", &b.Height)
-	set(p, "clips", &b.Clips)
-	set(p, "noFade", &b.NoFade)
-	if f, ok := num(p["fadeIn"]); ok {
+	set(p, wire.PropWindowDrag, &b.WindowDrag)
+	setOr(p, wire.PropSpan, &b.GridSpan, 1)
+	set(p, wire.PropWidth, &b.Width)
+	set(p, wire.PropHeight, &b.Height)
+	set(p, wire.PropClips, &b.Clips)
+	set(p, wire.PropNoFade, &b.NoFade)
+	if f, ok := num(p[wire.PropFadeIn]); ok {
 		b.FadeIn = time.Duration(f) * time.Millisecond
 	}
-	if f, ok := num(p["fadeOut"]); ok {
+	if f, ok := num(p[wire.PropFadeOut]); ok {
 		b.StartFadeOut(time.Duration(f) * time.Millisecond)
 	}
-	set(p, "tip", &b.Tip)
-	set(p, "sound", &b.SoundToken)
+	set(p, wire.PropTip, &b.Tip)
+	set(p, wire.PropSound, &b.SoundToken)
 }
 
 func contextItems(v any) []ui.ContextItem {
@@ -287,23 +294,23 @@ func spans(v any) []ui.Span {
 func applyLabelFont(l *ui.Label, p props) {
 	prev := l.Font
 	size := prev.Size
-	if f, ok := num(p["size"]); ok {
+	if f, ok := num(p[wire.PropSize]); ok {
 		size = f
 	}
 	weight := prev.Weight
-	if f, ok := num(p["weight"]); ok {
+	if f, ok := num(p[wire.PropWeight]); ok {
 		weight = int(f)
 	}
 	italic := prev.Italic
-	if b, ok := boolean(p["italic"]); ok {
+	if b, ok := boolean(p[wire.PropItalic]); ok {
 		italic = b
 	}
 	mono := prev.Mono
-	if b, ok := boolean(p["mono"]); ok {
+	if b, ok := boolean(p[wire.PropMono]); ok {
 		mono = b
 	}
 	family := prev.Family
-	if v, ok := str(p["font"]); ok {
+	if v, ok := str(p[wire.PropFont]); ok {
 		family = v
 	}
 	l.Font = gfx.NewFont(size, gfx.FontOpts{Weight: weight, Italic: italic, Mono: mono, Family: family})
@@ -338,7 +345,7 @@ func (ns *NodeStore) Build(json nodeJSON) ui.Widget {
 }
 
 func subscribed(p props, ev wire.Event) bool {
-	arr, ok := p["on"].([]any)
+	arr, ok := p[wire.PropOn].([]any)
 	if !ok {
 		return false
 	}
@@ -355,13 +362,13 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		return
 	}
 	applyCommon(w, p)
-	if v, ok := p["context"]; ok {
+	if v, ok := p[wire.PropContext]; ok {
 		w.Base().ContextItems = contextItems(v)
 	}
 	if subscribed(p, wire.EvContext) {
 		w.Base().OnContextPick = func(cid int) { ns.sink.Event(id, wire.EvContext, cid) }
 	}
-	if v, ok := p["selectionContext"]; ok {
+	if v, ok := p[wire.PropSelectionContext]; ok {
 		w.Base().SelectionItems = contextItems(v)
 	}
 	if subscribed(p, wire.EvSelContext) {
@@ -371,17 +378,17 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	}
 	switch t := w.(type) {
 	case *ui.Panel:
-		if v, ok := p["bg"]; ok {
+		if v, ok := p[wire.PropBg]; ok {
 			t.Bg = color(v)
 		}
-		if v, ok := p["borderColor"]; ok {
+		if v, ok := p[wire.PropBorderColor]; ok {
 			t.BorderColor = color(v)
 		}
-		setOr(p, "borderWidth", &t.BorderWidth, 1)
-		if v, ok := p["radius"]; ok {
+		setOr(p, wire.PropBorderWidth, &t.BorderWidth, 1)
+		if v, ok := p[wire.PropRadius]; ok {
 			t.Radius, _ = radius(v)
 		}
-		if v, ok := p["shadow"]; ok {
+		if v, ok := p[wire.PropShadow]; ok {
 			t.DropShadow = nil
 			if o, ok := v.(props); ok {
 				blur := float32(10)
@@ -398,54 +405,54 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			}
 		}
 	case *ui.Label:
-		set(p, "text", &t.Text)
+		set(p, wire.PropText, &t.Text)
 		applyLabelFont(t, p)
-		if v, ok := p["color"]; ok {
+		if v, ok := p[wire.PropColor]; ok {
 			if c := color(v); c != nil {
 				t.Color = c
 			} else {
 				t.Color = ui.Tok("ink")
 			}
 		}
-		set(p, "selectable", &t.Selectable)
-		set(p, "wrap", &t.Wrap)
+		set(p, wire.PropSelectable, &t.Selectable)
+		set(p, wire.PropWrap, &t.Wrap)
 	case *ui.RichText:
-		if v, ok := p["spans"]; ok {
+		if v, ok := p[wire.PropSpans]; ok {
 			t.SetSpans(spans(v))
 		}
 		size, family := t.Font.Size, t.Font.Family
-		if f, ok := num(p["size"]); ok {
+		if f, ok := num(p[wire.PropSize]); ok {
 			size = f
 		}
-		if v, ok := str(p["font"]); ok {
+		if v, ok := str(p[wire.PropFont]); ok {
 			family = v
 		}
 		t.Font = gfx.NewFont(size, gfx.FontOpts{Family: family})
-		if v, ok := p["color"]; ok {
+		if v, ok := p[wire.PropColor]; ok {
 			if c := color(v); c != nil {
 				t.Color = c
 			} else {
 				t.Color = ui.Tok("ink")
 			}
 		}
-		set(p, "selectable", &t.Selectable)
+		set(p, wire.PropSelectable, &t.Selectable)
 		if subscribed(p, wire.EvSpanClick) {
 			t.OnSpanClick = func(action string) { ns.sink.Event(id, wire.EvSpanClick, action) }
 		}
 	case *ui.Button:
-		set(p, "label", &t.Label)
-		set(p, "primary", &t.Primary)
-		set(p, "radius", &t.Radius)
-		set(p, "icon", &t.Icon)
-		if v, ok := p["color"]; ok {
+		set(p, wire.PropLabel, &t.Label)
+		set(p, wire.PropPrimary, &t.Primary)
+		set(p, wire.PropRadius, &t.Radius)
+		set(p, wire.PropIcon, &t.Icon)
+		if v, ok := p[wire.PropColor]; ok {
 			t.Color = color(v)
 		}
 		if subscribed(p, wire.EvClick) {
 			t.OnClick = func() { ns.sink.Event(id, wire.EvClick, nil) }
 		}
 	case *ui.Checkbox:
-		set(p, "label", &t.Label)
-		set(p, "checked", &t.Checked)
+		set(p, wire.PropLabel, &t.Label)
+		set(p, wire.PropChecked, &t.Checked)
 		if subscribed(p, wire.EvToggle) {
 			t.OnToggle = func(checked bool) { ns.sink.Event(id, wire.EvToggle, checked) }
 		}
@@ -453,23 +460,23 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		ns.applyText(t, id, p)
 	case *ui.TextArea:
 		ns.applyText(&t.TextField, id, p)
-		setOr(p, "rows", &t.Rows, 4)
-		set(p, "enterSends", &t.EnterSends)
+		setOr(p, wire.PropRows, &t.Rows, 4)
+		set(p, wire.PropEnterSends, &t.EnterSends)
 	case *ui.Stack:
-		set(p, "padding", &t.Padding)
-		setOr(p, "spacing", &t.Spacing, 8)
-		if v, ok := p["align"]; ok {
+		set(p, wire.PropPadding, &t.Padding)
+		setOr(p, wire.PropSpacing, &t.Spacing, 8)
+		if v, ok := p[wire.PropAlign]; ok {
 			s, _ := str(v)
 			t.Align = ui.Align(s)
 		}
 	case *ui.Dock:
-		set(p, "padding", &t.Padding)
-		set(p, "gap", &t.Gap)
+		set(p, wire.PropPadding, &t.Padding)
+		set(p, wire.PropGap, &t.Gap)
 	case *ui.ScrollView:
-		set(p, "insetBottom", &t.ContentInsetBottom)
-		set(p, "stickBottom", &t.StickBottom)
+		set(p, wire.PropInsetBottom, &t.ContentInsetBottom)
+		set(p, wire.PropStickBottom, &t.StickBottom)
 	case *ui.TableView:
-		if v, ok := p["columns"].([]any); ok {
+		if v, ok := p[wire.PropColumns].([]any); ok {
 			t.Columns = t.Columns[:0]
 			for _, cv := range v {
 				o, _ := cv.(props)
@@ -483,19 +490,19 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 				t.Columns = append(t.Columns, col)
 			}
 		}
-		set(p, "rowCount", &t.RowCount)
-		set(p, "rowHeight", &t.RowHeight)
-		set(p, "sortKey", &t.SortKey)
-		if v, ok := p["sortDir"]; ok {
+		set(p, wire.PropRowCount, &t.RowCount)
+		set(p, wire.PropRowHeight, &t.RowHeight)
+		set(p, wire.PropSortKey, &t.SortKey)
+		if v, ok := p[wire.PropSortDir]; ok {
 			s, _ := str(v)
 			t.SortDir = "asc"
 			if s == "desc" {
 				t.SortDir = "desc"
 			}
 		}
-		setOr(p, "selected", &t.Selected, -1)
-		setOr(p, "rowKey", &t.KeyCol, -1)
-		set(p, "selectedKey", &t.SelectedKey)
+		setOr(p, wire.PropSelected, &t.Selected, -1)
+		setOr(p, wire.PropRowKey, &t.KeyCol, -1)
+		set(p, wire.PropSelectedKey, &t.SelectedKey)
 		if subscribed(p, wire.EvVisibleRange) {
 			t.OnVisibleRange = func(start, end int) {
 				ns.sink.Event(id, wire.EvVisibleRange, map[string]any{"start": start, "end": end})
@@ -532,22 +539,22 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		if subscribed(p, wire.EvCellActivate) {
 			t.OnCellActivate = func(row int, key, col, value string) {
 				ns.sink.Event(id, wire.EvCellActivate,
-					map[string]any{"row": row, "key": key, "col": col, "value": value})
+					map[string]any{"row": row, "key": key, "col": col, wire.PropValue: value})
 			}
 		}
 		if subscribed(p, wire.EvColResize) {
 			t.OnColResize = func(key string, width float32) {
-				ns.sink.Event(id, wire.EvColResize, map[string]any{"key": key, "width": width})
+				ns.sink.Event(id, wire.EvColResize, map[string]any{"key": key, wire.PropWidth: width})
 			}
 		}
 	case *ui.Progress:
-		set(p, "value", &t.Value)
+		set(p, wire.PropValue, &t.Value)
 	case *ui.Slider:
-		set(p, "min", &t.Min)
-		setOr(p, "max", &t.Max, 1)
-		set(p, "step", &t.Step)
+		set(p, wire.PropMin, &t.Min)
+		setOr(p, wire.PropMax, &t.Max, 1)
+		set(p, wire.PropStep, &t.Step)
 		if !t.Dragging {
-			set(p, "value", &t.Value)
+			set(p, wire.PropValue, &t.Value)
 		}
 		if subscribed(p, wire.EvInput) {
 			t.OnInput = func(v float32) { ns.sink.Debounce(id, wire.EvInput, v, 100*time.Millisecond) }
@@ -557,60 +564,60 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		}
 	case *ui.RadioGroup:
 		setOptions(p, &t.Options)
-		setOr(p, "selected", &t.Selected, -1)
+		setOr(p, wire.PropSelected, &t.Selected, -1)
 		if subscribed(p, wire.EvSelect) {
 			t.OnSelect = func(i int) { ns.sink.Event(id, wire.EvSelect, i) }
 		}
 	case *ui.Tabs:
 		setOptions(p, &t.Options)
-		set(p, "selected", &t.Selected)
+		set(p, wire.PropSelected, &t.Selected)
 		if subscribed(p, wire.EvSelect) {
 			t.OnSelect = func(i int) { ns.sink.Event(id, wire.EvSelect, i) }
 		}
 	case *ui.Select:
 		setOptions(p, &t.Options)
-		setOr(p, "selected", &t.Selected, -1)
+		setOr(p, wire.PropSelected, &t.Selected, -1)
 		if subscribed(p, wire.EvSelect) {
 			t.OnSelect = func(i int) { ns.sink.Event(id, wire.EvSelect, i) }
 		}
 	case *ui.Dialog:
-		set(p, "title", &t.Title)
-		setOr(p, "cardWidth", &t.CardW, 420)
-		setOr(p, "cardHeight", &t.CardH, 200)
+		set(p, wire.PropTitle, &t.Title)
+		setOr(p, wire.PropCardWidth, &t.CardW, 420)
+		setOr(p, wire.PropCardHeight, &t.CardH, 200)
 		if subscribed(p, wire.EvDismiss) {
 			t.OnDismiss = func() { ns.sink.Event(id, wire.EvDismiss, nil) }
 		}
 	case *ui.SplitView:
-		if v, ok := p["axis"]; ok {
+		if v, ok := p[wire.PropAxis]; ok {
 			s, _ := str(v)
 			t.Axis = ui.AxisH
 			if s == "v" {
 				t.Axis = ui.AxisV
 			}
 		}
-		setOr(p, "pos", &t.Pos, 300)
-		set(p, "pinEnd", &t.PinEnd)
-		setOr(p, "minA", &t.MinA, 80)
-		setOr(p, "minB", &t.MinB, 80)
+		setOr(p, wire.PropPos, &t.Pos, 300)
+		set(p, wire.PropPinEnd, &t.PinEnd)
+		setOr(p, wire.PropMinA, &t.MinA, 80)
+		setOr(p, wire.PropMinB, &t.MinB, 80)
 		if subscribed(p, wire.EvSplitResize) {
 			t.OnResize = func(pos float32) { ns.sink.Event(id, wire.EvSplitResize, pos) }
 		}
 	case *ui.ImageView:
-		set(p, "src", &t.Src)
-		if v, ok := p["fit"]; ok {
+		set(p, wire.PropSrc, &t.Src)
+		if v, ok := p[wire.PropFit]; ok {
 			s, _ := str(v)
 			t.Fit = gfx.FitContain
 			if s == "cover" || s == "fill" {
 				t.Fit = gfx.Fit(s)
 			}
 		}
-		if v, ok := p["radius"]; ok {
+		if v, ok := p[wire.PropRadius]; ok {
 			t.Radius, _ = radius(v)
 		}
-		set(p, "alt", &t.Alt)
+		set(p, wire.PropAlt, &t.Alt)
 	case *ui.ShaderPane:
-		set(p, "frag", &t.Frag)
-		if v, ok := p["uniforms"]; ok {
+		set(p, wire.PropFrag, &t.Frag)
+		if v, ok := p[wire.PropUniforms]; ok {
 			next := floatMap(v)
 			for k, f := range t.Uniforms {
 				if _, ok := next[k]; !ok {
@@ -619,14 +626,14 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			}
 			t.Uniforms = next
 		}
-		set(p, "animate", &t.Animate)
+		set(p, wire.PropAnimate, &t.Animate)
 	case *ui.Veil:
 		if subscribed(p, wire.EvDismiss) {
 			t.OnDismiss = func() { ns.sink.Event(id, wire.EvDismiss, nil) }
 		}
 	case *ui.Glass:
 		t.IdOf = func(w ui.Widget) int { return ns.idOf[w] }
-		if v, ok := p["hoverFill"]; ok {
+		if v, ok := p[wire.PropHoverFill]; ok {
 			t.HoverFill = color(v)
 		}
 		if subscribed(p, wire.EvPick) {
@@ -667,7 +674,7 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	case *ui.TermGrid:
 		applyTermGrid(t, id, p, ns.sink)
 	case *ui.Grid:
-		if v, ok := p["columns"].([]any); ok {
+		if v, ok := p[wire.PropColumns].([]any); ok {
 			t.Columns = t.Columns[:0]
 			for _, cv := range v {
 				o, _ := cv.(props)
@@ -681,22 +688,22 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 				t.Columns = append(t.Columns, track)
 			}
 		}
-		setOr(p, "colGap", &t.ColGap, 12)
-		setOr(p, "rowGap", &t.RowGap, 10)
+		setOr(p, wire.PropColGap, &t.ColGap, 12)
+		setOr(p, wire.PropRowGap, &t.RowGap, 10)
 	}
 }
 
 func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
-	set(p, "radius", &t.Radius)
+	set(p, wire.PropRadius, &t.Radius)
 	if !t.Focused {
-		set(p, "value", &t.Value)
+		set(p, wire.PropValue, &t.Value)
 	}
-	set(p, "placeholder", &t.Placeholder)
-	setOr(p, "size", &t.FontSize, 14)
-	set(p, "mono", &t.Mono)
-	set(p, "font", &t.Family)
-	set(p, "sensitive", &t.Sensitive)
-	set(p, "navKeys", &t.NavKeys)
+	set(p, wire.PropPlaceholder, &t.Placeholder)
+	setOr(p, wire.PropSize, &t.FontSize, 14)
+	set(p, wire.PropMono, &t.Mono)
+	set(p, wire.PropFont, &t.Family)
+	set(p, wire.PropSensitive, &t.Sensitive)
+	set(p, wire.PropNavKeys, &t.NavKeys)
 	if subscribed(p, wire.EvInput) {
 		t.OnInput = func(v string) { ns.sink.Debounce(id, wire.EvInput, v, 150*time.Millisecond) }
 	}
@@ -714,7 +721,7 @@ func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
 	}
 	if subscribed(p, wire.EvTab) {
 		t.OnTab = func(shift bool, v string, caret int) {
-			ns.sink.Event(id, wire.EvTab, map[string]any{"shift": shift, "value": v, "caret": caret})
+			ns.sink.Event(id, wire.EvTab, map[string]any{"shift": shift, wire.PropValue: v, "caret": caret})
 		}
 	}
 }

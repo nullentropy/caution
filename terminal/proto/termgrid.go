@@ -9,16 +9,16 @@ import (
 )
 
 func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
-	setOr(p, "size", &t.FontSize, 14)
-	set(p, "font", &t.Family)
-	set(p, "pad", &t.Pad)
-	if c := color(p["fg"]); c != nil {
+	setOr(p, wire.PropSize, &t.FontSize, 14)
+	set(p, wire.PropFont, &t.Family)
+	set(p, wire.PropPad, &t.Pad)
+	if c := color(p[wire.PropFg]); c != nil {
 		t.Fg = *c
 	}
-	if c := color(p["bg"]); c != nil {
+	if c := color(p[wire.PropBg]); c != nil {
 		t.Bg = *c
 	}
-	if o, ok := p["cursor"].(props); ok {
+	if o, ok := p[wire.PropCursor].(props); ok {
 		f := func(k string) int { n, _ := num(o[k]); return int(n) }
 		t.Caret.X, t.Caret.Y = f("x"), f("y")
 		x, y := t.Caret.X, t.Caret.Y
@@ -32,7 +32,7 @@ func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
 		}
 	}
 	for k, v := range p {
-		row, ok := strings.CutPrefix(k, "line:")
+		row, ok := strings.CutPrefix(k, wire.PropLinePrefix)
 		if !ok {
 			continue
 		}
@@ -64,6 +64,6 @@ func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
 		t.OnMouse = func(v map[string]any) { sink.Event(id, wire.EvTermMouse, v) }
 	}
 	if subscribed(p, wire.EvGridSize) {
-		t.OnGridSize = func(c, r int) { sink.Event(id, wire.EvGridSize, map[string]any{"cols": c, "rows": r}) }
+		t.OnGridSize = func(c, r int) { sink.Event(id, wire.EvGridSize, map[string]any{"cols": c, wire.PropRows: r}) }
 	}
 }

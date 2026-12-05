@@ -52,6 +52,6 @@ func (s *Session) SetMenu(menus ...Menu) {
 	}
 	s.menu = specs
 	if s.mounted {
-		s.ops = append(s.ops, map[string]any{"op": wire.OpMenu, "menu": specs})
+		s.ops = append(s.ops, menuOp{Op: wire.OpMenu, Menu: specs})
 	}
 }

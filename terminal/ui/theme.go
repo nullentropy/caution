@@ -25,9 +25,16 @@ func hexP(s string) *gfx.Color {
 
 func Tok(name string) *gfx.Color { return Theme[name] }
 
+func themeColor(hex string) gfx.Color {
+	if !gfx.ValidHex(hex) {
+		WarnOnce("malformed hex color", hex)
+	}
+	return gfx.Hex(hex)
+}
+
 func ApplyTheme(tokens map[string]string) {
 	for k, v := range tokens {
-		c := gfx.Hex(v)
+		c := themeColor(v)
 		if existing := Theme[k]; existing != nil {
 			*existing = c
 		} else {

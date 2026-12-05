@@ -52,6 +52,8 @@ func applyMetricTokens(tokens map[string]float64) {
 	for name, v := range tokens {
 		if p := metricSlot(name); p != nil {
 			*p = float32(v)
+		} else {
+			WarnOnce("unknown metric", name)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -12,6 +13,15 @@ import (
 
 	"github.com/rs/zerolog/log"
 )
+
+var warned sync.Map
+
+func WarnOnce(what, value string) {
+	if _, seen := warned.LoadOrStore([2]string{what, value}, struct{}{}); seen {
+		return
+	}
+	log.Warn().Msgf("caution: %s %q", what, value)
+}
 
 type TextSelection struct {
 	Owner      selectionOwner
@@ -184,7 +194,7 @@ func (u *UI) AnimateTheme(tokens map[string]string) {
 	}
 	tw := &themeTween{start: time.Now()}
 	for k, v := range tokens {
-		c := gfx.Hex(v)
+		c := themeColor(v)
 		if existing := Theme[k]; existing != nil {
 			tw.targets = append(tw.targets, existing)
 			tw.from = append(tw.from, *existing)
@@ -559,11 +569,19 @@ func (u *UI) AuxDown(button int) {
 
 func (u *UI) SetSounds(tokens map[string]string) { u.Sounds = tokens }
 
+var builtinSounds = map[string]bool{
+	"press": true, "toggle": true, "select": true, "open": true, "close": true, "type": true,
+}
+
 func (u *UI) Sound(token string) {
-	if u.PlaySound == nil || token == "" {
+	if token == "" {
 		return
 	}
-	if src := u.Sounds[token]; src != "" {
+	src, ok := u.Sounds[token]
+	if !ok && !builtinSounds[token] {
+		WarnOnce("unknown sound token", token)
+	}
+	if u.PlaySound != nil && src != "" {
 		u.PlaySound(src)
 	}
 }

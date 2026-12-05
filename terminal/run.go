@@ -435,17 +435,17 @@ func Run(o Options) error {
 		SetStatus: func(st *proto.StatusSpec) {
 			installStatus(st, func(id int) { sess.Event(0, wire.EvStatus, id) })
 		},
-		Window: func(cmd string) {
+		Window: func(cmd wire.Window) {
 			switch cmd {
-			case "hide":
+			case wire.WindowHide:
 				hideWindow(win)
-			case "show":
+			case wire.WindowShow:
 				showWindow(win)
-			case "quit":
+			case wire.WindowQuit:
 				markQuitting()
 				win.SetShouldClose(true)
 				gate.wake()
-			case "intercept-close":
+			case wire.WindowInterceptClose:
 				interceptClose = canHideToStatus
 			}
 		},
