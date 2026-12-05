@@ -46,6 +46,7 @@ type UI struct {
 	SaveFile       func(name string, data []byte)
 	ReadClipboard  func() string
 	PasteImage     func(x, y float32) bool
+	ImageReady     func(src string) bool
 	HostText       bool
 
 	hovered        Widget

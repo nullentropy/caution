@@ -378,6 +378,7 @@ func Run(o Options) error {
 
 	r.Images.Fetch = fetch
 	r.Images.OnLoad = u.InvalidateAll
+	u.ImageReady = r.Images.Ready
 	var playSound func(string, bool)
 	var stopSound, preloadSound func(string)
 	if o.Shot == "" {

@@ -78,6 +78,8 @@ type Renderer struct {
 	oversized bool
 	failed    bool
 
+	liveImages map[string]bool
+
 	data                 []float32
 	count                int
 	lastDPR              float32
@@ -172,6 +174,7 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 	}
 	r.time = fr.Time
 	imagesChanged := r.Images.drainUploads()
+	r.sweepImages(dl)
 	dpr := float32(fr.DevW) / fr.ViewW
 	dprChanged := dpr != r.lastDPR
 	if dprChanged {
@@ -453,11 +456,24 @@ func (r *Renderer) flushLayerCache() {
 	clear(r.layerCache)
 }
 
+func (r *Renderer) sweepImages(dl *gfx.DisplayList) {
+	clear(r.liveImages)
+	if r.liveImages == nil {
+		r.liveImages = map[string]bool{}
+	}
+	for i := range dl.Cmds {
+		if dl.Cmds[i].Kind == gfx.CmdImage {
+			r.liveImages[dl.Cmds[i].Src] = true
+		}
+	}
+	r.Images.Sweep(r.liveImages)
+}
+
 func (r *Renderer) drawImage(cmd *gfx.Cmd, t target) {
 	if cmd.Rect.W <= 0 || cmd.Rect.H <= 0 || cmd.Clip.W <= 0 || cmd.Clip.H <= 0 {
 		return
 	}
-	img := r.Images.get(cmd.Src)
+	img := r.Images.get(cmd.Src, false)
 	if img.state != imgReady {
 		tint := imgPlaceholder
 		if img.state == imgError {

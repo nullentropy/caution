@@ -1,7 +1,9 @@
 package render
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/nullentropy/caution/terminal/gfx"
@@ -28,10 +30,15 @@ const (
 )
 
 type imageEntry struct {
-	state imgState
-	tex   gpu.Texture
-	w, h  int
+	state   imgState
+	tex     gpu.Texture
+	w, h    int
+	used    uint64
+	preload bool
 }
+
+// max bytes of cached textures that aren't on screen
+const idleImageBytes = 64 << 20
 
 type decodedImage struct {
 	src  string
@@ -48,21 +55,68 @@ type ImageStore struct {
 	entries map[string]*imageEntry
 	done    []decodedImage
 	dev     gpu.Device
+	frame   uint64
 }
 
 func newImageStore(dev gpu.Device) *ImageStore {
 	return &ImageStore{entries: map[string]*imageEntry{}, dev: dev}
 }
 
-func (s *ImageStore) Preload(src string) { s.get(src) }
+// preloaded images stay until the app quits
+func (s *ImageStore) Preload(src string) { s.get(src, true) }
 
-func (s *ImageStore) get(src string) *imageEntry {
+func (s *ImageStore) Ready(src string) bool {
+	e := s.get(src, false)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e.used = max(s.frame, 1)
+	return e.state == imgReady
+}
+
+func (s *ImageStore) Sweep(live map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.frame++
+	type idle struct {
+		src  string
+		e    *imageEntry
+		size int
+	}
+	var spare []idle
+	total := 0
+	for src, e := range s.entries {
+		if live[src] {
+			e.used = s.frame
+			continue
+		}
+		if e.state != imgReady || e.preload {
+			continue
+		}
+		spare = append(spare, idle{src, e, e.w * e.h * 4})
+		total += e.w * e.h * 4
+	}
+	if total <= idleImageBytes {
+		return
+	}
+	slices.SortFunc(spare, func(a, b idle) int { return cmp.Compare(a.e.used, b.e.used) })
+	for _, x := range spare {
+		if total <= idleImageBytes {
+			break
+		}
+		s.dev.DeleteTexture(x.e.tex)
+		delete(s.entries, x.src)
+		total -= x.size
+	}
+}
+
+func (s *ImageStore) get(src string, preload bool) *imageEntry {
 	s.mu.Lock()
 	if e, ok := s.entries[src]; ok {
+		e.preload = e.preload || preload
 		s.mu.Unlock()
 		return e
 	}
-	e := &imageEntry{state: imgLoading}
+	e := &imageEntry{state: imgLoading, preload: preload}
 	s.entries[src] = e
 	s.mu.Unlock()
 	go s.load(src)
