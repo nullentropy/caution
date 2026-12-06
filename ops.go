@@ -135,3 +135,8 @@ type windowOp struct {
 	Op    wire.Op     `json:"op"`
 	Value wire.Window `json:"value"`
 }
+
+type requestOp struct {
+	Op  wire.Op             `json:"op"`
+	Req *wire.ClientRequest `json:"req"`
+}

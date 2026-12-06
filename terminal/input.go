@@ -42,6 +42,9 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		if inputExits() {
 			return
 		}
+		if a == glfw.Press {
+			noteGesture()
+		}
 		x, y := p.x, p.y
 		bk := modKey(mods)
 		switch {
@@ -117,6 +120,7 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		if inputExits() {
 			return
 		}
+		noteGesture()
 		if k, ok := uiKey(key, scancode, mods); ok {
 			u.KeyDown(k)
 		}

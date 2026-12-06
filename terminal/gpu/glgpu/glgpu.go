@@ -5,6 +5,7 @@ package glgpu
 import (
 	"fmt"
 	"strings"
+	"syscall/js"
 
 	"github.com/nullentropy/caution/terminal/glx"
 	"github.com/nullentropy/caution/terminal/gpu"
@@ -51,10 +52,32 @@ type Device struct {
 	targetH          int32
 	scissor          *[4]int32
 	maxTex           int
+	restored         bool
 }
 
 func New() *Device {
-	d := &Device{maxTex: glx.GetInteger(glx.MAX_TEXTURE_SIZE)}
+	d := &Device{}
+	glx.Canvas().Call("addEventListener", "webglcontextrestored", js.FuncOf(func(js.Value, []js.Value) any {
+		d.restored = true
+		return nil
+	}))
+	d.init()
+	return d
+}
+
+func (d *Device) Restore() bool {
+	if !d.restored || glx.IsContextLost() {
+		return false
+	}
+	d.restored = false
+	glx.ResetNames()
+	*d = Device{}
+	d.init()
+	return true
+}
+
+func (d *Device) init() {
+	d.maxTex = glx.GetInteger(glx.MAX_TEXTURE_SIZE)
 	glx.GenVertexArrays(1, &d.vao)
 	glx.BindVertexArray(d.vao)
 	glx.GenBuffers(1, &d.quadBuf)
@@ -84,7 +107,6 @@ func New() *Device {
 	glx.Disable(glx.DEPTH_TEST)
 	glx.Enable(glx.BLEND)
 	glx.BlendFunc(glx.ONE, glx.ONE_MINUS_SRC_ALPHA)
-	return d
 }
 
 func (d *Device) MaxTextureSize() int { return d.maxTex }
@@ -293,4 +315,4 @@ func (d *Device) ReadPixels(t gpu.Texture) ([]byte, error) {
 // the browser presents when the frame callback returns
 func (d *Device) Present() bool { return true }
 
-func (d *Device) Lost() bool { return false }
+func (d *Device) Lost() bool { return glx.IsContextLost() }

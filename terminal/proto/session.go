@@ -39,6 +39,7 @@ type serverMsg struct {
 	Resources *resourceSpec      `json:"resources"`
 	Fonts     *fontDefaults      `json:"fonts"`
 	Motion    wire.Motion        `json:"motion"`
+	Badge     string             `json:"badge"`
 	Idle      int64              `json:"idle"`
 	Cookies   []string           `json:"cookies"`
 	FileCap   int64              `json:"fileCap"`
@@ -99,38 +100,39 @@ type MenuItem struct {
 }
 
 type patchOp struct {
-	Op       wire.Op            `json:"op"`
-	Parent   int                `json:"parent"`
-	Index    int                `json:"index"`
-	Node     *nodeJSON          `json:"node"`
-	ID       int                `json:"id"`
-	P        props              `json:"p"`
-	Start    int                `json:"start"`
-	Reset    bool               `json:"reset"`
-	Rows     [][]string         `json:"rows"`
-	Tokens   map[string]string  `json:"tokens"`
-	Metrics  map[string]float64 `json:"metrics"`
-	Menu     []MenuSpec         `json:"menu"`
-	Status   *StatusSpec        `json:"status"`
-	Title    string             `json:"title"`
-	Keys     []keySpec          `json:"keys"`
-	Images   []string           `json:"images"`
-	Sounds   []string           `json:"sounds"`
-	Fonts    []fontSpec         `json:"fonts"`
-	UI       string             `json:"ui"`
-	Mono     string             `json:"mono"`
-	Fallback []string           `json:"fallback"`
-	Src      string             `json:"src"`
-	Loop     bool               `json:"loop"`
-	Meta     []metaSpec         `json:"meta"`
-	Cmd      wire.Cmd           `json:"cmd"`
-	Value    string             `json:"value"`
-	Motion   wire.Motion        `json:"motion"`
-	After    int64              `json:"after"`
-	Cookie   string             `json:"cookie"`
-	Text     string             `json:"text"`
-	Name     string             `json:"name"`
-	Data     string             `json:"data"`
+	Op       wire.Op             `json:"op"`
+	Parent   int                 `json:"parent"`
+	Index    int                 `json:"index"`
+	Node     *nodeJSON           `json:"node"`
+	ID       int                 `json:"id"`
+	P        props               `json:"p"`
+	Start    int                 `json:"start"`
+	Reset    bool                `json:"reset"`
+	Rows     [][]string          `json:"rows"`
+	Tokens   map[string]string   `json:"tokens"`
+	Metrics  map[string]float64  `json:"metrics"`
+	Menu     []MenuSpec          `json:"menu"`
+	Status   *StatusSpec         `json:"status"`
+	Title    string              `json:"title"`
+	Keys     []keySpec           `json:"keys"`
+	Images   []string            `json:"images"`
+	Sounds   []string            `json:"sounds"`
+	Fonts    []fontSpec          `json:"fonts"`
+	UI       string              `json:"ui"`
+	Mono     string              `json:"mono"`
+	Fallback []string            `json:"fallback"`
+	Src      string              `json:"src"`
+	Loop     bool                `json:"loop"`
+	Meta     []metaSpec          `json:"meta"`
+	Cmd      wire.Cmd            `json:"cmd"`
+	Value    string              `json:"value"`
+	Motion   wire.Motion         `json:"motion"`
+	After    int64               `json:"after"`
+	Cookie   string              `json:"cookie"`
+	Text     string              `json:"text"`
+	Name     string              `json:"name"`
+	Data     string              `json:"data"`
+	Req      *wire.ClientRequest `json:"req"`
 }
 
 type metaSpec struct {
@@ -176,6 +178,7 @@ type Config struct {
 	OnBundle     func(hash string)
 	Wake         func()
 	ViewSize     func() (int, int)
+	DPR          float32
 	SetMenu      func(menus []MenuSpec)
 	SetStatus    func(status *StatusSpec)
 	Window       func(cmd wire.Window)
@@ -187,6 +190,13 @@ type Config struct {
 	SetCookie    func(raw string)
 	Fonts        *text.Registry
 	Fetch        func(src string) ([]byte, error)
+	Request      func(req wire.ClientRequest, reply func(value any, err string))
+	System       System
+}
+
+type System struct {
+	ReducedMotion bool
+	ColorScheme   wire.ColorScheme
 }
 
 const (
@@ -215,6 +225,7 @@ type Session struct {
 	onBundle     func(hash string)
 	fonts        *text.Registry
 	fetch        func(src string) ([]byte, error)
+	request      func(req wire.ClientRequest, reply func(value any, err string))
 
 	queue chan func()
 
@@ -228,6 +239,9 @@ type Session struct {
 	conn    Conn
 	lastSeq int
 	sid     string
+	system  System
+	dpr     float32
+	sentDPR float32
 
 	fullscreen bool
 	unfocused  bool
@@ -294,6 +308,9 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		onBundle:     cfg.OnBundle,
 		fonts:        cfg.Fonts,
 		fetch:        cfg.Fetch,
+		request:      cfg.Request,
+		system:       cfg.System,
+		dpr:          cfg.DPR,
 		sid:          cfg.SID,
 		queue:        make(chan func(), 256),
 		retry:        500 * time.Millisecond,
@@ -358,11 +375,23 @@ func (s *Session) connect() {
 		q.Set("vh", fmt.Sprint(h))
 	}
 	s.mu.Lock()
+	if s.dpr > 0 {
+		q.Set("dpr", fmt.Sprint(s.dpr))
+		s.sentDPR = s.dpr
+	}
 	if s.sid != "" {
 		q.Set("resume", s.sid)
 		q.Set("seq", fmt.Sprint(s.lastSeq))
 	}
+	sys := s.system
 	s.mu.Unlock()
+	if sys.ColorScheme != "" {
+		q.Set("scheme", string(sys.ColorScheme))
+		q.Set("rm", "0")
+		if sys.ReducedMotion {
+			q.Set("rm", "1")
+		}
+	}
 	u.RawQuery = q.Encode()
 
 	conn, err := s.dial(u.String())
@@ -492,6 +521,7 @@ func (s *Session) handle(msg *serverMsg) {
 			s.applyKeys(msg.Keys)
 		}
 		s.ui.SetMotion(motion(msg.Motion))
+		s.applyRequest(&wire.ClientRequest{Kind: wire.ReqBadge, Text: msg.Badge})
 		s.setIdle(time.Duration(msg.Idle) * time.Millisecond)
 		if s.setCookie != nil {
 			for _, c := range msg.Cookies {
@@ -629,6 +659,10 @@ func (s *Session) applyOp(op *patchOp) bool {
 	case wire.OpSave:
 		if data, err := base64.StdEncoding.DecodeString(op.Data); err == nil && s.ui.SaveFile != nil {
 			s.ui.SaveFile(op.Name, data)
+		}
+	case wire.OpRequest:
+		if op.Req != nil {
+			s.applyRequest(op.Req)
 		}
 	case wire.OpResource:
 		s.applyResources(&resourceSpec{Images: op.Images, Sounds: op.Sounds, Fonts: op.Fonts})
@@ -944,11 +978,29 @@ func (s *Session) NoteResize(w, h int) {
 	s.hasResize = true
 }
 
+// the server measures text at the client's scale, so a dpr change must resize too
+func (s *Session) NoteDPR(d float32) {
+	s.mu.Lock()
+	s.dpr = d
+	changed := d != s.sentDPR
+	s.mu.Unlock()
+	if changed && s.ViewSize != nil {
+		s.NoteResize(s.ViewSize())
+	}
+}
+
 func (s *Session) flushResize() {
 	if s.hasResize && time.Now().After(s.resizeAt) {
 		s.hasResize = false
 		w, h := viewport(s.resizeW, s.resizeH, s.noteBar())
-		s.Event(0, wire.EvResize, map[string]any{"w": w, "h": h})
+		ev := map[string]any{"w": w, "h": h}
+		s.mu.Lock()
+		if s.dpr > 0 {
+			ev["dpr"] = s.dpr
+			s.sentDPR = s.dpr
+		}
+		s.mu.Unlock()
+		s.Event(0, wire.EvResize, ev)
 	}
 }
 

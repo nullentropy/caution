@@ -85,14 +85,24 @@ type Session struct {
 
 	cookies []string
 
+	reqID         int
+	pending       map[int]pendingRequest
+	ended         bool
+	failingLate   bool
+	badge         string
+	reducedMotion bool
+	scheme        ColorScheme
+	onScheme      func(scheme ColorScheme)
+
 	focus        *Node
 	focusPending bool
 
 	vw, vh   float64
+	dpr      float64
 	onResize func(w, h float64)
 
-	evTokens float64
-	evLast   time.Time
+	events  eventBucket
+	pointer eventBucket
 
 	identity any
 	req      *http.Request
@@ -114,7 +124,9 @@ type Options struct {
 type adoptedConn struct {
 	conn   *websocket.Conn
 	vw, vh float64
+	dpr    float64
 	seq    int
+	system map[string]any
 }
 
 type clientMsg struct {
@@ -123,6 +135,7 @@ type clientMsg struct {
 	Ev    wire.Event `json:"ev"`
 	Value any        `json:"value"`
 	Seq   int        `json:"seq"`
+	Err   string     `json:"err"`
 	from  *websocket.Conn
 }
 
@@ -212,7 +225,9 @@ func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
 		}
 		vw := queryFloat(r, "vw")
 		vh := queryFloat(r, "vh")
-		if tryResume(r, identity, adoptedConn{conn: conn, vw: vw, vh: vh, seq: -1}) {
+		dpr := queryFloat(r, "dpr")
+		system := querySystem(r)
+		if tryResume(r, identity, adoptedConn{conn: conn, vw: vw, vh: vh, dpr: dpr, seq: -1, system: system}) {
 			return
 		}
 		s := &Session{
@@ -227,8 +242,12 @@ func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
 			maxDropBytes: maxDrop,
 			vw:           vw,
 			vh:           vh,
+			dpr:          dpr,
 			identity:     identity,
 			req:          r,
+		}
+		if system != nil {
+			s.noteSystem(system)
 		}
 		registry.Store(s.token, s)
 		log.Info().Msgf("caution: session %d connected (%s)", s.sid, r.RemoteAddr)
@@ -314,6 +333,14 @@ func (s *Session) Close() { s.closed.Do(func() { close(s.closing) }) }
 func (s *Session) Viewport() (w, h float64) { return s.vw, s.vh }
 
 func (s *Session) OnResize(fn func(w, h float64)) { s.onResize = fn }
+
+func querySystem(r *http.Request) map[string]any {
+	q := r.URL.Query()
+	if !q.Has("scheme") {
+		return nil
+	}
+	return map[string]any{"rm": q.Get("rm") == "1", "scheme": q.Get("scheme")}
+}
 
 func queryFloat(r *http.Request, key string) float64 {
 	f, _ := strconv.ParseFloat(r.URL.Query().Get(key), 64)
@@ -401,6 +428,7 @@ type fontFamily struct {
 }
 
 func (s *Session) AddFont(family string, srcs ...string) {
+	noteMeasureFont(family, srcs)
 	i := slices.IndexFunc(s.fonts, func(f fontFamily) bool { return f.Family == family })
 	if i < 0 {
 		i = len(s.fonts)
@@ -549,7 +577,13 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 	defer close(s.done)
 	defer registry.Delete(s.token)
 	defer log.Info().Msgf("caution: session %d closed", s.sid)
+	defer func() {
+		s.ended = true
+		s.dropPending()
+	}()
 
+	// requests made in mount go to the first connection
+	s.conn = first
 	s.safely("mount", func() { s.root = mount(s) })
 	if s.root == nil {
 		s.root = crashTree("the app's mount function panicked - see the server log")
@@ -573,11 +607,16 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 		}()
 	}
 	adopt := func(c *websocket.Conn, resumeSeq int) {
-		if s.conn != nil {
-			_ = s.conn.Close()
+		old := s.conn
+		if old != nil && old != c {
+			_ = old.Close()
 		}
 		c.SetReadLimit(1 << 20)
+		// a callback that retries from dropPending has to land on the new connection
 		s.conn = c
+		if old != c {
+			s.dropPending()
+		}
 		s.drop.reset()
 		if resumeSeq >= 0 && resumeSeq == s.seq {
 			if err := c.WriteJSON(map[string]any{"t": wire.MsgResume, "seq": s.seq}); err != nil {
@@ -590,6 +629,7 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 	}
 
 	adopt(first, -1)
+	s.flush()
 	var expire <-chan time.Time
 	for {
 		select {
@@ -605,9 +645,15 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 			expire = nil
 			log.Info().Msgf("caution: session %d resumed", s.sid)
 			adopt(a.conn, a.seq)
+			if a.system != nil {
+				s.safely("color scheme handler", func() { s.noteSystem(a.system) })
+			}
 			s.flush()
-			if a.vw > 0 && (a.vw != s.vw || a.vh != s.vh) {
+			if a.vw > 0 && (a.vw != s.vw || a.vh != s.vh || a.dpr > 0 && a.dpr != s.dpr) {
 				s.vw, s.vh = a.vw, a.vh
+				if a.dpr > 0 {
+					s.dpr = a.dpr
+				}
 				if s.onResize != nil {
 					s.onResize(s.vw, s.vh)
 					s.flush()
@@ -620,6 +666,8 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 			_ = s.conn.Close()
 			s.conn = nil
 			s.drop.reset()
+			s.dropPending()
+			s.flush()
 			expire = time.After(s.grace)
 			log.Info().Msgf("caution: session %d disconnected - resumable for %s", s.sid, s.grace)
 		case <-expire:
@@ -669,7 +717,7 @@ func crashTree(msg string) *Node {
 }
 
 func (s *Session) sendMount() {
-	s.ops = nil
+	s.ops = requestsOnly(s.ops)
 	s.seq++
 	if s.conn == nil {
 		return
@@ -695,6 +743,9 @@ func (s *Session) sendMount() {
 	}
 	if s.motion != "" {
 		msg["motion"] = s.motion
+	}
+	if s.badge != "" {
+		msg["badge"] = s.badge
 	}
 	if s.menu != nil {
 		msg["menu"] = s.menu
@@ -756,26 +807,47 @@ func unnumber(n *Node) {
 	}
 }
 
-func (s *Session) allowEvent() bool {
+type eventBucket struct {
+	tokens float64
+	last   time.Time
+}
+
+func (b *eventBucket) take() bool {
 	now := time.Now()
-	if s.evLast.IsZero() {
-		s.evTokens = 240
+	if b.last.IsZero() {
+		b.tokens = 240
 	} else {
-		s.evTokens = math.Min(240, s.evTokens+now.Sub(s.evLast).Seconds()*120)
+		b.tokens = math.Min(240, b.tokens+now.Sub(b.last).Seconds()*120)
 	}
-	s.evLast = now
-	if s.evTokens < 1 {
+	b.last = now
+	if b.tokens < 1 {
 		return false
 	}
-	s.evTokens--
+	b.tokens--
 	return true
 }
 
+// pointer streams get their own budget so a fast sweep cannot starve keys or clicks
+func (s *Session) bucket(m clientMsg) *eventBucket {
+	if m.Ev == wire.EvTermMouse {
+		v, _ := m.Value.(map[string]any)
+		switch k, _ := v["kind"].(string); MouseKind(k) {
+		case MouseMotion, MouseDrag, MouseWheel:
+			return &s.pointer
+		}
+	}
+	return &s.events
+}
+
 func (s *Session) dispatch(m clientMsg) {
+	if m.T == wire.MsgReply {
+		s.reply(m)
+		return
+	}
 	if m.T != wire.MsgEvent {
 		return
 	}
-	if m.Ev != wire.EvFileDrop && !s.allowEvent() {
+	if m.Ev != wire.EvFileDrop && !s.bucket(m).take() {
 		log.Debug().Msgf("caution: session %d event flood - dropping %s", s.sid, m.Ev)
 		return
 	}
@@ -787,6 +859,9 @@ func (s *Session) dispatch(m clientMsg) {
 			h, _ := v["h"].(float64)
 			if w > 0 && h > 0 {
 				s.vw, s.vh = w, h
+				if d, _ := v["dpr"].(float64); d > 0 {
+					s.dpr = d
+				}
 				if s.onResize != nil {
 					s.onResize(w, h)
 				}
@@ -802,6 +877,9 @@ func (s *Session) dispatch(m clientMsg) {
 			if fn := s.statusHandlers[int(id)]; fn != nil {
 				fn()
 			}
+		case wire.EvSystem:
+			v, _ := m.Value.(map[string]any)
+			s.noteSystem(v)
 		case wire.EvClose:
 			if s.onClose == nil || s.onClose() {
 				s.Quit()

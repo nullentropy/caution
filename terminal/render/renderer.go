@@ -148,6 +148,43 @@ func New(dev gpu.Device) (*Renderer, error) {
 	return r, nil
 }
 
+type restorer interface{ Restore() bool }
+
+func (r *Renderer) Lost() bool { return r.dev.Lost() }
+
+func (r *Renderer) Restore() bool {
+	rd, ok := r.dev.(restorer)
+	if !ok || !rd.Restore() {
+		return false
+	}
+	// every gpu object died with the old context, so nothing is deleted
+	prog, err := r.dev.NewPipeline(vertSrc, fragSrc, true)
+	if err != nil {
+		r.fail(err)
+		return true
+	}
+	tex, err := r.dev.NewTexture(text.AtlasSize, text.AtlasSize, gpu.Linear)
+	if err != nil {
+		r.fail(err)
+		return true
+	}
+	r.prog, r.tex = prog, tex
+	r.failed = false
+	r.count = 0
+	r.Atlas.Reset()
+	r.Images.evict()
+	clear(r.layerCache)
+	clear(r.layerPool)
+	r.poolBytes = 0
+	clear(r.userProgs)
+	r.scene = nil
+	r.retained = nil
+	r.plan = gfx.DamagePlan{}
+	r.lastBgSet = false
+	r.lastTargetSet = false
+	return true
+}
+
 func (r *Renderer) fail(err error) {
 	if !r.failed {
 		log.Printf("caution: %v, drawing stopped", err)

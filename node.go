@@ -82,6 +82,7 @@ func Button(label string) *Node { return newNode(wire.Button).set(wire.PropLabel
 func VStack() *Node             { return newNode(wire.VStack) }
 func HStack() *Node             { return newNode(wire.HStack) }
 func DockPanel() *Node          { return newNode(wire.Dock) }
+func Flow() *Node               { return newNode(wire.Flow) }
 func Scroll() *Node             { return newNode(wire.Scroll) }
 func Checkbox(label string, checked bool) *Node {
 	return newNode(wire.Checkbox).set(wire.PropLabel, label).set(wire.PropChecked, checked)

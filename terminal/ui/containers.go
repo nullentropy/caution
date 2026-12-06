@@ -217,6 +217,97 @@ func (s *Stack) LayoutChildren() {
 	}
 }
 
+type Flow struct {
+	Core
+	Padding float32
+	Gap     float32
+	RowGap  *float32
+	Align   Align
+}
+
+func NewFlow() *Flow { f := &Flow{Gap: 8}; f.self = f; return f }
+
+func (f *Flow) rowGap() float32 {
+	if f.RowGap != nil {
+		return *f.RowGap
+	}
+	return f.Gap
+}
+
+type flowRow struct {
+	start, end int
+	h          float32
+}
+
+func (f *Flow) rows(avail float32) ([]flowRow, []float32) {
+	ws := make([]float32, len(f.Kids))
+	var rows []flowRow
+	x := float32(0)
+	for i, c := range f.Kids {
+		w := min(sizeOf(c).W, avail)
+		ws[i] = w
+		if len(rows) == 0 || x > 0 && x+f.Gap+w > avail {
+			rows = append(rows, flowRow{start: i})
+			x = w
+		} else {
+			x += f.Gap + w
+		}
+		r := &rows[len(rows)-1]
+		r.end = i + 1
+		r.h = max(r.h, heightAt(c, w, sizeOf(c).H))
+	}
+	return rows, ws
+}
+
+func (f *Flow) IntrinsicSize() Size {
+	f.adopt()
+	w := f.Gap * float32(max(0, len(f.Kids)-1))
+	var h float32
+	for _, c := range f.Kids {
+		sz := sizeOf(c)
+		w += sz.W
+		h = max(h, sz.H)
+	}
+	return Size{w + f.Padding*2, h + f.Padding*2}
+}
+
+func (f *Flow) HeightForWidth(w float32) (float32, bool) {
+	f.adopt()
+	rows, _ := f.rows(max(0, w-f.Padding*2))
+	h := f.rowGap() * float32(max(0, len(rows)-1))
+	for _, r := range rows {
+		h += r.h
+	}
+	return h + f.Padding*2, true
+}
+
+func (f *Flow) LayoutChildren() {
+	f.adopt()
+	r := gfx.Inset(f.Bounds, f.Padding)
+	rows, ws := f.rows(r.W)
+	y := r.Y
+	for _, row := range rows {
+		x := r.X
+		for i := row.start; i < row.end; i++ {
+			c := f.Kids[i]
+			h := heightAt(c, ws[i], sizeOf(c).H)
+			top := y
+			switch f.Align {
+			case AlignCenter:
+				top += (row.h - h) / 2
+			case AlignEnd:
+				top += row.h - h
+			case AlignStretch:
+				h = row.h
+			}
+			c.Base().Bounds = gfx.R(x, top, ws[i], h)
+			x += ws[i] + f.Gap
+			layoutSubtree(c)
+		}
+		y += row.h + f.rowGap()
+	}
+}
+
 const scrollGutter = 10
 
 type Scroller struct {

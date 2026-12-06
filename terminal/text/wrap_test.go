@@ -1,9 +1,11 @@
 package text
 
 import (
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func meas(s string) float32 { return float32(len([]rune(s))) * 7 }
@@ -100,5 +102,62 @@ func TestWrapCost(t *testing.T) {
 	}
 	if limit := 64 * len(s); measured > limit {
 		t.Fatalf("measured %d bytes to wrap %d; want at most %d", measured, len(s), limit)
+	}
+}
+
+func TestRewrap(t *testing.T) {
+	bumpy := func(s string) float32 {
+		h := 0
+		for _, r := range s {
+			h = h*31 + int(r)
+		}
+		return float32(len([]rune(s)))*7 + float32(h&7)
+	}
+	rng := rand.New(rand.NewPCG(1, 2))
+	pieces := []string{"a", "bb", " ", "  ", "\n", "\n\n", "é", "word ", "lorem ipsum dolor ", "x"}
+	for _, maxW := range []float32{1, 30, 70, 140} {
+		var c WrapCache
+		s := ""
+		for range 3000 {
+			at := rng.IntN(len(s) + 1)
+			for at < len(s) && !utf8.RuneStart(s[at]) {
+				at++
+			}
+			if len(s) > 0 && rng.IntN(3) == 0 {
+				end := min(len(s), at+rng.IntN(12))
+				for end < len(s) && !utf8.RuneStart(s[end]) {
+					end++
+				}
+				s = s[:at] + s[end:]
+			} else {
+				s = s[:at] + pieces[rng.IntN(len(pieces))] + s[at:]
+			}
+			got, want := c.Wrap(bumpy, s, maxW), Wrap(bumpy, s, maxW)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("maxW %v %q\ngot  %v\nwant %v", maxW, s, got, want)
+			}
+		}
+	}
+}
+
+func TestRewrapCost(t *testing.T) {
+	measured := 0
+	m := func(s string) float32 {
+		measured += len(s)
+		return float32(len(s)) * 7
+	}
+	para := strings.Repeat("lorem ipsum dolor sit amet ", 40)
+	s := strings.Repeat(para+"\n", 50)
+	var c WrapCache
+	c.Wrap(m, s, 560)
+	full := measured
+	mid := len(s) / 2
+	for i := range 20 {
+		measured = 0
+		s = s[:mid+i] + "x" + s[mid+i:]
+		c.Wrap(m, s, 560)
+		if measured*25 > full {
+			t.Fatalf("keystroke measured %d bytes, full wrap %d", measured, full)
+		}
 	}
 }

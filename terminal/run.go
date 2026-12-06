@@ -444,16 +444,17 @@ func Run(o Options) error {
 		Dialer:   dialer,
 		Wake:     gate.wake,
 		ViewSize: fl.view,
+		DPR:      fl.dpr,
 		SetMenu: func(menus []proto.MenuSpec) {
 			pick := func(id int) { sess.Event(0, wire.EvMenu, id) }
 			if o.InWindowMenu || runtime.GOOS != "darwin" {
 				u.SetMenubar(proto.MenubarSpec(menus), pick)
 				return
 			}
-			installMenu(menus, func(id int) { u.Sound("select"); pick(id) })
+			installMenu(menus, func(id int) { noteGesture(); u.Sound("select"); pick(id) })
 		},
 		SetStatus: func(st *proto.StatusSpec) {
-			installStatus(st, func(id int) { sess.Event(0, wire.EvStatus, id) })
+			installStatus(st, func(id int) { noteGesture(); sess.Event(0, wire.EvStatus, id) })
 		},
 		Window: func(cmd wire.Window) {
 			switch cmd {
@@ -481,8 +482,16 @@ func Run(o Options) error {
 		Stop:         stopSound,
 		Fonts:        r.Fonts,
 		Fetch:        fetch,
+		Request:      clientRequest(win),
+		System:       systemState(),
 	})
 	fl.sess = sess
+	noteSystem := func() {
+		sys := systemState()
+		u.SetSystemReducedMotion(sys.ReducedMotion)
+		sess.NoteSystem(sys)
+	}
+	watchSystem(noteSystem)
 	systemFullscreen := false
 	noteWindow := func() {
 		if o.OnWindow == nil || o.Shot != "" || o.Fullscreen || systemFullscreen {
@@ -535,6 +544,7 @@ func Run(o Options) error {
 	ptr := installInput(win, u, o.ExitOnInput, func() float32 { return fl.toView })
 	resized := func() {
 		fl.noteMetrics()
+		sess.NoteDPR(fl.dpr)
 		sess.NoteResize(fl.view())
 		noteWindow()
 		fl.dirty = true
@@ -548,7 +558,7 @@ func Run(o Options) error {
 	win.SetFocusCallback(func(_ *glfw.Window, focused bool) {
 		sess.NoteFocus(focused)
 		if focused {
-			u.SetSystemReducedMotion(systemReducedMotion())
+			noteSystem()
 		}
 	})
 	win.SetDropCallback(func(_ *glfw.Window, paths []string) {

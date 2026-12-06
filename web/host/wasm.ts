@@ -1,4 +1,5 @@
 import '../vendor/wasm_exec.js';
+import type { PlatformCallbacks } from './platform';
 
 export interface WasmTerm {
   paint(w: number, h: number, devW: number, devH: number, time: number): [number, number];
@@ -48,11 +49,11 @@ export interface HostCallbacks {
 }
 
 declare global {
-  var __cautionHost: HostCallbacks | undefined;
+  var __cautionHost: (HostCallbacks & PlatformCallbacks) | undefined;
   var __cautionTerm: WasmTerm | undefined;
 }
 
-export async function loadTerminal(url: string, host: HostCallbacks): Promise<WasmTerm> {
+export async function loadTerminal(url: string, host: HostCallbacks & PlatformCallbacks): Promise<WasmTerm> {
   globalThis.__cautionHost = host;
   const go = new Go();
   const resp = await fetch(url);

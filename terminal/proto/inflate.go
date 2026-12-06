@@ -488,6 +488,14 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			s, _ := str(v)
 			t.Align = ui.Align(s)
 		}
+	case *ui.Flow:
+		set(p, wire.PropPadding, &t.Padding)
+		setOr(p, wire.PropSpacing, &t.Gap, 8)
+		set(p, wire.PropRowGap, &t.RowGap)
+		if v, ok := p[wire.PropAlign]; ok {
+			s, _ := str(v)
+			t.Align = ui.Align(s)
+		}
 	case *ui.Dock:
 		set(p, wire.PropPadding, &t.Padding)
 		set(p, wire.PropGap, &t.Gap)
@@ -786,6 +794,7 @@ var widgets = map[wire.Type]func() ui.Widget{
 	wire.VStack:    func() ui.Widget { return ui.NewVStack() },
 	wire.HStack:    func() ui.Widget { return ui.NewHStack() },
 	wire.Dock:      func() ui.Widget { return ui.NewDock() },
+	wire.Flow:      func() ui.Widget { return ui.NewFlow() },
 	wire.Scroll:    func() ui.Widget { return ui.NewScrollView() },
 	wire.Grid:      func() ui.Widget { return ui.NewGrid() },
 	wire.Split:     func() ui.Widget { return ui.NewSplitView() },

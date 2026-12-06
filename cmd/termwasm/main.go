@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"strconv"
 	"syscall/js"
 	"time"
@@ -120,10 +121,11 @@ func main() {
 			}
 			return int(lastW), int(lastH)
 		},
+		DPR: startDPR(),
 		SetMenu: func(menus []proto.MenuSpec) {
 			u.SetMenubar(proto.MenubarSpec(menus), func(id int) { sess.Event(0, wire.EvMenu, id) })
 		},
-		SetTitle:     func(title string) { call("setTitle", title) },
+		SetTitle:     setTitle,
 		SetCookie:    func(raw string) { call("setCookie", raw) },
 		Preload:      r.Images.Preload,
 		PreloadSound: func(src string) { call("preloadSound", src) },
@@ -133,6 +135,8 @@ func main() {
 		OnBundle:     func(hash string) { call("bundle", hash) },
 		Fonts:        r.Fonts,
 		Fetch:        fetchBytes,
+		Request:      clientRequest,
+		System:       watchSystem(),
 	})
 
 	js.Global().Set("__cautionTerm", map[string]any{
@@ -170,6 +174,19 @@ const (
 	framePartial
 )
 
+// the canvas rounds to whole device pixels, so paint ends up with this ratio and not devicePixelRatio
+func startDPR() float32 {
+	ratio := js.Global().Get("devicePixelRatio")
+	if ratio.Type() != js.TypeNumber {
+		return 1
+	}
+	lw := call("viewSize").Index(0).Float()
+	if lw <= 0 {
+		return float32(ratio.Float())
+	}
+	return float32(max(1, math.Round(lw*ratio.Float()))) / float32(lw)
+}
+
 func paint(_ js.Value, a []js.Value) any {
 	w, h := float32(a[0].Float()), float32(a[1].Float())
 	devW, devH := int32(a[2].Int()), int32(a[3].Int())
@@ -180,12 +197,20 @@ func paint(_ js.Value, a []js.Value) any {
 	if d := float32(devW) / w; d != dpr {
 		dpr = d
 		u.NoteDPR(d)
+		sess.NoteDPR(d)
 	}
 	if w != lastW || h != lastH {
 		if lastW != 0 {
 			sess.NoteResize(int(w), int(h))
 		}
 		lastW, lastH = w, h
+	}
+	if r.Restore() {
+		u.InvalidateAll()
+	}
+	if r.Lost() {
+		sess.Pump()
+		return []any{0, frameSkipped}
 	}
 	if r.Images.Upload() {
 		u.InvalidateAll()

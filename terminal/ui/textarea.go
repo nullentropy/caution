@@ -18,6 +18,7 @@ type TextArea struct {
 	scrollY float32
 	goalX   *float32
 	cache   *taCache
+	wrap    text.WrapCache
 }
 
 type taCache struct {
@@ -60,7 +61,10 @@ func (a *TextArea) lines() *taCache {
 		c.epoch == a.UI.MeasureEpoch() && abs32(c.w-w) < 0.5 {
 		return c
 	}
-	ls := text.Wrap(func(s string) float32 { return a.UI.Measure(f, s).Width }, a.Value, w)
+	if c := a.cache; c == nil || c.fontKey != f.Key || c.epoch != a.UI.MeasureEpoch() {
+		a.wrap = text.WrapCache{}
+	}
+	ls := a.wrap.Wrap(func(s string) float32 { return a.UI.Measure(f, s).Width }, a.Value, w)
 	c := &taCache{value: a.Value, fontKey: f.Key, epoch: a.UI.MeasureEpoch(), w: w, lines: ls,
 		rstart: make([]int, len(ls)), rend: make([]int, len(ls))}
 	bo, ro := 0, 0

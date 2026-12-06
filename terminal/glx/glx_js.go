@@ -22,6 +22,15 @@ var (
 
 func SetContext(ctx js.Value) { gl = ctx }
 
+func Canvas() js.Value { return gl.Get("canvas") }
+
+func IsContextLost() bool { return gl.Call("isContextLost").Bool() }
+
+func ResetNames() {
+	clear(objects)
+	clear(uniforms)
+}
+
 func Init() error {
 	if gl.IsUndefined() || gl.IsNull() {
 		return errors.New("glx: no WebGL2 context")

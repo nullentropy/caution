@@ -21,6 +21,7 @@ const (
 	VStack Type = "vstack"
 	HStack Type = "hstack"
 	Dock   Type = "dock"
+	Flow   Type = "flow"
 	Scroll Type = "scroll"
 	Grid   Type = "grid"
 	Split  Type = "split"
@@ -45,7 +46,7 @@ const (
 
 var Types = []Type{
 	Panel, Label, RichText, Button, Checkbox, TextField, TextArea,
-	VStack, HStack, Dock, Scroll, Grid, Split,
+	VStack, HStack, Dock, Flow, Scroll, Grid, Split,
 	Table, Tree,
 	Select, Progress, Slider, Radio, Tabs,
 	Dialog, Image, Shader, Glass, Veil,
@@ -101,6 +102,7 @@ const (
 	EvFileDrop   Event = "filedrop"
 	EvStatus     Event = "status"
 	EvClose      Event = "close"
+	EvSystem     Event = "system"
 )
 
 type DropPhase string
@@ -141,6 +143,38 @@ const (
 	OpStatus   Op = "status"
 	OpWindow   Op = "window"
 	OpIdle     Op = "idle"
+	OpRequest  Op = "request"
+)
+
+type Request string
+
+const (
+	ReqClipboard  Request = "clipboard"
+	ReqOpenURL    Request = "open-url"
+	ReqNotify     Request = "notify"
+	ReqOpenDialog Request = "open-dialog"
+	ReqSaveDialog Request = "save-dialog"
+	ReqBadge      Request = "badge"
+)
+
+const ReplyUnsupported = "unsupported"
+
+type ClientRequest struct {
+	ID       int      `json:"id,omitempty"`
+	Kind     Request  `json:"kind"`
+	Title    string   `json:"title,omitempty"`
+	Text     string   `json:"text,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	Types    []string `json:"types,omitempty"`
+	Folders  bool     `json:"folders,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
+}
+
+type ColorScheme string
+
+const (
+	SchemeLight ColorScheme = "light"
+	SchemeDark  ColorScheme = "dark"
 )
 
 type Motion string
@@ -184,6 +218,7 @@ const (
 	MsgResume Msg = "resume"
 	MsgEvent  Msg = "ev"
 	MsgDenied Msg = "denied"
+	MsgReply  Msg = "reply"
 )
 
 func DataURI(src string) ([]byte, error) {

@@ -134,6 +134,9 @@ export function hostCallbacks(
     premultipliedAlpha: true,
   });
   if (!gl) throw new Error('WebGL2 unavailable');
+  // without preventDefault the browser never restores the context
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => host?.invalidate());
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const sounds = new SoundStore();
   let host: Host | null = null;

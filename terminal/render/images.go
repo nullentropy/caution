@@ -139,6 +139,25 @@ func (s *ImageStore) load(src string) {
 	}
 }
 
+func (s *ImageStore) evict() {
+	s.mu.Lock()
+	var reload []string
+	for src, e := range s.entries {
+		switch {
+		case e.state == imgLoading:
+		case e.preload:
+			e.state, e.tex = imgLoading, nil
+			reload = append(reload, src)
+		default:
+			delete(s.entries, src)
+		}
+	}
+	s.mu.Unlock()
+	for _, src := range reload {
+		go s.load(src)
+	}
+}
+
 func (s *ImageStore) discardUploads() {
 	s.mu.Lock()
 	s.done = nil
