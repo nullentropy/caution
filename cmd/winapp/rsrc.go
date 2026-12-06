@@ -12,8 +12,7 @@ import (
 	"github.com/nullentropy/caution/internal/appicon"
 )
 
-// the only way to get resources into the .exe is a COFF object with a .rsrc
-// section. its resource tree nests type, then id, then language, then data
+// the only way to get resources into the .exe is a COFF object with a .rsrc section
 
 const (
 	rtIcon      = 3
@@ -40,8 +39,7 @@ type resource struct {
 	data    []byte
 }
 
-// icon images may be PNG, which Windows accepts since Vista. the group gets
-// id 1 because Explorer shows the lowest-numbered group as the app icon
+// explorer shows the lowest-numbered icon group as the app icon
 func iconResources(master *image.RGBA) ([]resource, error) {
 	group := &bytes.Buffer{}
 	binary.Write(group, binary.LittleEndian, uint16(0))

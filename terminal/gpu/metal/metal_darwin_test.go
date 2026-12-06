@@ -21,14 +21,14 @@ void main() { o_color = vec4(1.0); }`
 
 // the device runs on the Go main thread, where no autorelease pool exists
 // unless the backend makes one
-func TestNoAutoreleaseWithoutPool(t *testing.T) {
+func TestAutoreleasePool(t *testing.T) {
 	if os.Getenv("METAL_POOL_CHILD") == "1" {
 		runtime.LockOSThread()
 		fmt.Printf("thread 0x%x\n", currentThread())
 		renderFrames(t)
 		return
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestNoAutoreleaseWithoutPool$")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestAutoreleasePool$")
 	cmd.Env = append(os.Environ(), "METAL_POOL_CHILD=1", "OBJC_DEBUG_MISSING_POOLS=YES")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -80,7 +80,7 @@ func renderFrames(t *testing.T) {
 	d.DeleteTexture(tex)
 }
 
-func TestWriteOutsideTheTexturePanics(t *testing.T) {
+func TestWriteBounds(t *testing.T) {
 	d, err := New(nil)
 	if err != nil {
 		t.Fatal(err)

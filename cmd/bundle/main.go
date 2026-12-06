@@ -12,6 +12,7 @@ import (
 
 	"github.com/evanw/esbuild/pkg/api"
 
+	"github.com/nullentropy/caution/cmd/bundle/srchash"
 	"github.com/nullentropy/caution/dev"
 )
 
@@ -69,6 +70,11 @@ func main() {
 		log.Fatal(err)
 	}
 	writeArtifact(filepath.Join(root, "embedded", "term.wasm.gz"), gz.Bytes())
+	goVersion, sum, err := srchash.Compute(root)
+	if err != nil {
+		log.Fatal(err)
+	}
+	writeArtifact(filepath.Join(root, srchash.File), []byte(srchash.Format(goVersion, sum)))
 }
 
 func writeArtifact(path string, data []byte) {
@@ -109,8 +115,7 @@ func buildWasm(modDir string) ([]byte, error) {
 	}
 	tmp.Close()
 	defer os.Remove(tmp.Name())
-	// -buildvcs=false makes identical source build identical bytes, so the
-	// committed wasm doesn't change on every commit
+	// -buildvcs=false so the committed wasm only changes when the source does
 	cmd := exec.Command("go", "build", "-ldflags=-s -w", "-trimpath", "-buildvcs=false",
 		"-o", tmp.Name(), "./cmd/termwasm")
 	cmd.Dir = modDir

@@ -12,7 +12,7 @@ func names(j *cookieJar) map[string]string {
 	return out
 }
 
-func TestCookieJarPersistsAcrossRestarts(t *testing.T) {
+func TestCookieJar(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 

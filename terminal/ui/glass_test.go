@@ -36,7 +36,7 @@ func glassFixture(u *UI) (root *Panel, g *Glass, ids map[Widget]int) {
 	return root, g, ids
 }
 
-func TestGlassPickResolvesDeepestTarget(t *testing.T) {
+func TestGlassPick(t *testing.T) {
 	u := fakeUi()
 	_, g, _ := glassFixture(u)
 	var picks [][3]float32
@@ -65,7 +65,7 @@ func TestGlassPickResolvesDeepestTarget(t *testing.T) {
 	}
 }
 
-func TestGlassClipExcludesOutsideChildren(t *testing.T) {
+func TestGlassClip(t *testing.T) {
 	u := fakeUi()
 	root, g, ids := glassFixture(u)
 	outside := NewLabel("x", gfx.NewFont(13, gfx.FontOpts{}), nil)
@@ -84,7 +84,7 @@ func TestGlassClipExcludesOutsideChildren(t *testing.T) {
 	}
 }
 
-func TestGlassDragDropAndUnsubscribedTransparency(t *testing.T) {
+func TestGlassDrop(t *testing.T) {
 	u := fakeUi()
 	_, g, _ := glassFixture(u)
 	if g.Interactive() {
@@ -107,7 +107,7 @@ func TestGlassDragDropAndUnsubscribedTransparency(t *testing.T) {
 	}
 }
 
-func TestGlassRightGestureCaptureAndCoalescing(t *testing.T) {
+func TestGlassRightDrag(t *testing.T) {
 	u := fakeUi()
 	root, g, _ := glassFixture(u)
 	u.Root = root

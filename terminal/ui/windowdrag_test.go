@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestWindowDragRouting(t *testing.T) {
+func TestWindowDrag(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	root.Bounds = gfx.R(0, 0, 400, 300)
@@ -46,7 +46,7 @@ func TestWindowDragRouting(t *testing.T) {
 	}
 }
 
-func TestAuxGoesUpstream(t *testing.T) {
+func TestAuxUpstream(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	root.Add(NewButton("under the pointer"))
@@ -62,7 +62,7 @@ func TestAuxGoesUpstream(t *testing.T) {
 	}
 }
 
-func TestAuxClosesAnOpenPopover(t *testing.T) {
+func TestAuxPopover(t *testing.T) {
 	u := fakeUi()
 	u.Root = NewPanel()
 	u.Overlay = NewPanel()

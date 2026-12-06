@@ -9,19 +9,34 @@ import (
 func TermGrid() *Node { return newNode(wire.TermGrid) }
 
 type TermRun struct {
-	X      int    `json:"x"`
-	Text   string `json:"t"`
-	Fg     string `json:"f,omitempty"`
-	Bg     string `json:"b,omitempty"`
-	Bold   bool   `json:"bo,omitempty"`
-	Italic bool   `json:"it,omitempty"`
-	Under  bool   `json:"u,omitempty"`
-	Strike bool   `json:"s,omitempty"`
+	X          int        `json:"x"`
+	Text       string     `json:"t"`
+	Cells      int        `json:"w,omitempty"`
+	Fg         string     `json:"f,omitempty"`
+	Bg         string     `json:"b,omitempty"`
+	Bold       bool       `json:"bo,omitempty"`
+	Italic     bool       `json:"it,omitempty"`
+	Faint      bool       `json:"fa,omitempty"`
+	Under      bool       `json:"u,omitempty"`
+	UnderStyle UnderStyle `json:"us,omitempty"`
+	UnderColor string     `json:"uc,omitempty"`
+	Strike     bool       `json:"s,omitempty"`
 }
+
+type UnderStyle string
+
+const (
+	UnderSingle UnderStyle = "single"
+	UnderDouble UnderStyle = "double"
+	UnderCurly  UnderStyle = "curly"
+	UnderDotted UnderStyle = "dotted"
+	UnderDashed UnderStyle = "dashed"
+)
 
 type TermCursor struct {
 	X       int         `json:"x"`
 	Y       int         `json:"y"`
+	Cells   int         `json:"w,omitempty"`
 	Visible bool        `json:"v"`
 	Blink   bool        `json:"blink,omitempty"`
 	Shape   CursorShape `json:"shape,omitempty"`
@@ -52,20 +67,22 @@ const (
 	MouseRelease MouseKind = "release"
 	MouseDrag    MouseKind = "drag"
 	MouseWheel   MouseKind = "wheel"
+	MouseMotion  MouseKind = "motion"
 )
 
 type TermMouse struct {
-	Kind         MouseKind
-	X, Y, Button int
-	Dy           int
-	Count        int
-	Shift, Ctrl  bool
+	Kind             MouseKind
+	X, Y, Button     int
+	Dx, Dy           int
+	Count            int
+	Shift, Ctrl, Alt bool
 }
 
 type termHandlers struct {
 	input func(TermInput)
 	mouse func(TermMouse)
 	size  func(cols, rows int)
+	focus func(focused bool)
 }
 
 func (n *Node) termH() *termHandlers {
@@ -83,6 +100,11 @@ func (n *Node) OnTermInput(fn func(TermInput)) *Node {
 func (n *Node) OnTermMouse(fn func(TermMouse)) *Node {
 	n.termH().mouse = fn
 	return n.subscribe(wire.EvTermMouse)
+}
+
+func (n *Node) OnTermFocus(fn func(focused bool)) *Node {
+	n.termH().focus = fn
+	return n.subscribe(wire.EvTermFocus)
 }
 
 func (n *Node) OnGridSize(fn func(cols, rows int)) *Node {
@@ -129,6 +151,10 @@ func (n *Node) dispatchTerm(ev wire.Event, value any) {
 	b := func(k string) bool { x, _ := v[k].(bool); return x }
 	s := func(k string) string { x, _ := v[k].(string); return x }
 	switch ev {
+	case wire.EvTermFocus:
+		if f, ok := value.(bool); ok && h.focus != nil {
+			h.focus(f)
+		}
 	case wire.EvTermInput:
 		if h.input != nil {
 			h.input(TermInput{
@@ -140,8 +166,8 @@ func (n *Node) dispatchTerm(ev wire.Event, value any) {
 		if h.mouse != nil {
 			h.mouse(TermMouse{
 				Kind: MouseKind(s("kind")), X: toInt(v["x"]), Y: toInt(v["y"]),
-				Button: toInt(v["button"]), Dy: toInt(v["dy"]), Count: toInt(v["count"]),
-				Shift: b("shift"), Ctrl: b("ctrl"),
+				Button: toInt(v["button"]), Dx: toInt(v["dx"]), Dy: toInt(v["dy"]), Count: toInt(v["count"]),
+				Shift: b("shift"), Ctrl: b("ctrl"), Alt: b("alt"),
 			})
 		}
 	case wire.EvGridSize:

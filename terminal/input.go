@@ -3,6 +3,7 @@ package terminal
 import (
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-gl/glfw/v3.3/glfw"
@@ -12,7 +13,7 @@ import (
 
 type pointer struct{ x, y float32 }
 
-func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool) *pointer {
+func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() float32) *pointer {
 	p := &pointer{}
 	inputExits, moveExits := exitTriggers(win, exitOnInput)
 
@@ -33,7 +34,8 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool) *pointer {
 		if moveExits(float32(x), float32(y)) {
 			return
 		}
-		p.x, p.y = float32(x), float32(y)
+		k := toView()
+		p.x, p.y = float32(x)*k, float32(y)*k
 		u.PointerMove(p.x, p.y)
 	})
 	win.SetMouseButtonCallback(func(_ *glfw.Window, b glfw.MouseButton, a glfw.Action, mods glfw.ModifierKey) {
@@ -193,15 +195,26 @@ func uiKey(key glfw.Key, scancode int, mods glfw.ModifierKey) (ui.Key, bool) {
 	}
 	// bare presses insert text through the char callback
 	chord := mods&(glfw.ModSuper|glfw.ModControl|glfw.ModAlt) != 0
+	letter := key >= glfw.KeyA && key <= glfw.KeyZ
+	digit := key >= glfw.Key0 && key <= glfw.Key9
 	switch {
-	case chord && key >= glfw.KeyA && key <= glfw.KeyZ:
-		k.Name = string(rune('a' + (key - glfw.KeyA)))
-	case chord && key >= glfw.Key0 && key <= glfw.Key9:
-		k.Name = string(rune('0' + (key - glfw.Key0)))
+	case chord && (letter || digit):
+		k.Name = layoutName(key, scancode)
 	case key >= glfw.KeyF1 && key <= glfw.KeyF12:
 		k.Name = "F" + strconv.Itoa(int(key-glfw.KeyF1)+1)
 	case chord:
 		k.Name = glfw.GetKeyName(key, scancode)
 	}
 	return k, k.Name != ""
+}
+
+// GLFW keys are US physical positions, the layout name falls back to them
+func layoutName(key glfw.Key, scancode int) string {
+	if n := strings.ToLower(glfw.GetKeyName(key, scancode)); len(n) == 1 && (n[0] >= 'a' && n[0] <= 'z' || n[0] >= '0' && n[0] <= '9') {
+		return n
+	}
+	if key >= glfw.KeyA && key <= glfw.KeyZ {
+		return string(rune('a' + (key - glfw.KeyA)))
+	}
+	return string(rune('0' + (key - glfw.Key0)))
 }

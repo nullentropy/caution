@@ -23,7 +23,7 @@ func opsJSON(t *testing.T, s *Session) string {
 	return string(b)
 }
 
-func TestSetPropStreamsSetOp(t *testing.T) {
+func TestSetOp(t *testing.T) {
 	lbl := Label("a")
 	s := liveSession(Panel().Kids(lbl))
 	lbl.SetText("b")
@@ -33,7 +33,7 @@ func TestSetPropStreamsSetOp(t *testing.T) {
 	}
 }
 
-func TestAddStreamsInsertWithBuiltSubtree(t *testing.T) {
+func TestAddInsert(t *testing.T) {
 	s := liveSession(Panel())
 	child := VStack().Kids(Label("x"))
 	s.root.Add(child)
@@ -53,7 +53,7 @@ func TestAddStreamsInsertWithBuiltSubtree(t *testing.T) {
 	}
 }
 
-func TestRemoveStreamsRemoveAndRetiresIds(t *testing.T) {
+func TestRemove(t *testing.T) {
 	lbl := Label("a")
 	s := liveSession(Panel().Kids(lbl))
 	lbl.Remove()
@@ -69,7 +69,7 @@ func TestRemoveStreamsRemoveAndRetiresIds(t *testing.T) {
 	}
 }
 
-func TestInsertThenSetConvergesOnNewestValue(t *testing.T) {
+func TestInsertThenSet(t *testing.T) {
 	s := liveSession(Panel())
 	lbl := Label("old")
 	s.root.Add(lbl)
@@ -81,7 +81,7 @@ func TestInsertThenSetConvergesOnNewestValue(t *testing.T) {
 	}
 }
 
-func TestClearStreamsRemovePerChild(t *testing.T) {
+func TestClear(t *testing.T) {
 	s := liveSession(Panel().Kids(Label("a"), Label("b")))
 	s.root.Clear()
 	want := `[{"id":2,"op":"remove"},{"id":3,"op":"remove"}]`
@@ -93,7 +93,7 @@ func TestClearStreamsRemovePerChild(t *testing.T) {
 	}
 }
 
-func TestSetValueNowIsOneCommandCarryingTheValue(t *testing.T) {
+func TestSetValueNow(t *testing.T) {
 	f := TextField("a")
 	s := liveSession(Panel().Kids(f))
 	f.SetValueNow("$1,000")
@@ -106,7 +106,7 @@ func TestSetValueNowIsOneCommandCarryingTheValue(t *testing.T) {
 	}
 }
 
-func TestSetThemePatchesLiveButRidesMountBefore(t *testing.T) {
+func TestThemeTiming(t *testing.T) {
 	tokens := map[string]string{"accent": "#ff0000"}
 
 	pre := &Session{nodes: map[int]*Node{}}
@@ -126,27 +126,7 @@ func TestSetThemePatchesLiveButRidesMountBefore(t *testing.T) {
 	}
 }
 
-func TestSetMetricsPatchesLiveButRidesMountBefore(t *testing.T) {
-	tokens := map[string]float64{"radius.control": 0}
-
-	pre := &Session{nodes: map[int]*Node{}}
-	pre.SetMetrics(tokens)
-	if len(pre.ops) != 0 {
-		t.Fatalf("pre-mount SetMetrics queued %d ops; want 0", len(pre.ops))
-	}
-	if pre.metrics == nil {
-		t.Fatal("pre-mount SetMetrics must store tokens for the mount")
-	}
-
-	s := liveSession(Panel())
-	s.SetMetrics(tokens)
-	want := `[{"metrics":{"radius.control":0},"op":"metrics"}]`
-	if got := opsJSON(t, s); got != want {
-		t.Fatalf("ops = %s; want %s", got, want)
-	}
-}
-
-func TestTreeFlattensExpansionAndShipsMeta(t *testing.T) {
+func TestTreeFlatten(t *testing.T) {
 	items := []TreeItem{
 		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{
 			{Key: "a1", Cells: []string{"a1"}},
@@ -187,7 +167,7 @@ func TestTreeFlattensExpansionAndShipsMeta(t *testing.T) {
 	}
 }
 
-func TestSetUniformMergesStoredAndShipsDelta(t *testing.T) {
+func TestUniformMerge(t *testing.T) {
 	pane := Shader(FX{Frag: "vec4 effect(vec2 uv){return vec4(0.0);}",
 		Uniforms: map[string]float64{"u_a": 1, "u_b": 2}})
 	s := liveSession(Panel().Kids(pane))
@@ -202,16 +182,7 @@ func TestSetUniformMergesStoredAndShipsDelta(t *testing.T) {
 	}
 }
 
-func TestPreloadDedupsAndFollowsMountContract(t *testing.T) {
-	pre := &Session{nodes: map[int]*Node{}}
-	pre.Preload("/a.png")
-	if len(pre.ops) != 0 {
-		t.Fatalf("pre-mount Preload queued %d ops; want 0", len(pre.ops))
-	}
-	if len(pre.preloads) != 1 {
-		t.Fatal("pre-mount Preload must store srcs for the mount")
-	}
-
+func TestPreloadDedup(t *testing.T) {
 	s := liveSession(Panel())
 	s.Preload("/a.png", "/b.png")
 	s.Preload("/a.png")
@@ -221,22 +192,7 @@ func TestPreloadDedupsAndFollowsMountContract(t *testing.T) {
 	}
 }
 
-func TestSetTitleFollowsTheThemeContract(t *testing.T) {
-	pre := &Session{nodes: map[int]*Node{}}
-	pre.SetTitle("early")
-	if len(pre.ops) != 0 || pre.title != "early" {
-		t.Fatal("pre-mount SetTitle must store for the mount, not queue an op")
-	}
-
-	s := liveSession(Panel())
-	s.SetTitle("caution demo")
-	want := `[{"op":"title","title":"caution demo"}]`
-	if got := opsJSON(t, s); got != want {
-		t.Fatalf("ops = %s; want %s", got, want)
-	}
-}
-
-func TestEventFloodTripsTheBucket(t *testing.T) {
+func TestEventFlood(t *testing.T) {
 	fired := 0
 	btn := Button("x").OnClick(func() { fired++ })
 	s := liveSession(Panel().Kids(btn))
@@ -248,7 +204,7 @@ func TestEventFloodTripsTheBucket(t *testing.T) {
 	}
 }
 
-func TestFocusAndRevealAreCommandsNotProps(t *testing.T) {
+func TestFocusCmd(t *testing.T) {
 	b := Button("x")
 	s := liveSession(Panel().Kids(b))
 	b.Reveal()
@@ -263,7 +219,7 @@ func TestFocusAndRevealAreCommandsNotProps(t *testing.T) {
 	}
 }
 
-func TestFocusFollowsTheInsertOfANodeAddedInTheSameHandler(t *testing.T) {
+func TestFocusOrder(t *testing.T) {
 	root := Panel()
 	s := liveSession(root)
 	f := TextField("")

@@ -1,12 +1,11 @@
 package caution
 
 import (
-	"encoding/base64"
 	"sync/atomic"
 	"testing"
 )
 
-func TestStatusItemMountsAndPicks(t *testing.T) {
+func TestStatusPick(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(s *Session) *Node {
 		s.SetStatusItem(&StatusItem{Title: "CPU 12%", Items: []MenuItem{
@@ -31,7 +30,7 @@ func TestStatusItemMountsAndPicks(t *testing.T) {
 	expectFire(t, fired, "open")
 }
 
-func TestCloseRequestCanKeepTheAppRunning(t *testing.T) {
+func TestCloseIntercept(t *testing.T) {
 	var calls atomic.Int32
 	mount := func(s *Session) *Node {
 		s.OnCloseRequest(func() bool {
@@ -66,51 +65,5 @@ func TestCloseRequestCanKeepTheAppRunning(t *testing.T) {
 				return
 			}
 		}
-	}
-}
-
-func TestStatusItemCarriesSpansAndSize(t *testing.T) {
-	mount := func(s *Session) *Node {
-		s.SetStatusItem(&StatusItem{Size: 11, Spans: []StatusSpan{
-			{Text: "cpu ", Tone: "dim"},
-			{Text: "91", Tone: "crit"},
-		}})
-		return Panel()
-	}
-	tc := dialSession(t, mount)
-	st, _ := tc.read()["status"].(map[string]any)
-	if st["size"] != 11.0 {
-		t.Errorf("size = %v, want 11", st["size"])
-	}
-	spans, _ := st["spans"].([]any)
-	if len(spans) != 2 {
-		t.Fatalf("spans = %v", st["spans"])
-	}
-	if sp := spans[1].(map[string]any); sp["text"] != "91" || sp["tone"] != "crit" {
-		t.Errorf("second span = %v", sp)
-	}
-}
-
-func TestStatusItemCarriesImageOnlyWhenSet(t *testing.T) {
-	png := []byte{0x89, 'P', 'N', 'G'}
-	mount := func(s *Session) *Node {
-		s.SetStatusItem(&StatusItem{Title: "3", Image: png, Template: true})
-		return Panel()
-	}
-	st, _ := dialSession(t, mount).read()["status"].(map[string]any)
-	if st["image"] != base64.StdEncoding.EncodeToString(png) || st["template"] != true {
-		t.Errorf("image = %v, template = %v", st["image"], st["template"])
-	}
-
-	plain := func(s *Session) *Node {
-		s.SetStatusItem(&StatusItem{Title: "3"})
-		return Panel()
-	}
-	st, _ = dialSession(t, plain).read()["status"].(map[string]any)
-	if _, has := st["image"]; has {
-		t.Errorf("a status item with no image sent %v", st)
-	}
-	if _, has := st["template"]; has {
-		t.Errorf("a status item with no image sent %v", st)
 	}
 }

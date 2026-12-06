@@ -39,7 +39,7 @@ func wantPlayed(t *testing.T, played *[]string, want ...string) {
 	*played = (*played)[:0]
 }
 
-func TestSoundTokensPerWidget(t *testing.T) {
+func TestWidgetSounds(t *testing.T) {
 	u, played := soundUi()
 
 	btn := NewButton("go")
@@ -81,7 +81,7 @@ func TestSoundTokensPerWidget(t *testing.T) {
 	wantPlayed(t, played)
 }
 
-func TestSoundTokensForPopoversAndDialogs(t *testing.T) {
+func TestPopoverSounds(t *testing.T) {
 	u, played := soundUi()
 
 	sel := NewSelect()
@@ -133,7 +133,7 @@ func TestSoundTokensForPopoversAndDialogs(t *testing.T) {
 	wantPlayed(t, played)
 }
 
-func TestSoundTableRows(t *testing.T) {
+func TestTableSounds(t *testing.T) {
 	u, played := soundUi()
 	tv := NewTableView()
 	tv.Columns = []TableColumn{{Key: "a", Title: "A", Weight: 1}}
@@ -158,7 +158,7 @@ func TestSoundTableRows(t *testing.T) {
 	wantPlayed(t, played)
 }
 
-func TestSoundOverridesAndSilence(t *testing.T) {
+func TestSoundOverrides(t *testing.T) {
 	u, played := soundUi()
 	btn := NewButton("send")
 	mounted(u, btn)

@@ -31,7 +31,7 @@ func intsEqual(a, b []int) bool {
 	return true
 }
 
-func TestShapeLatinStaysSingleRunAscending(t *testing.T) {
+func TestShapeLatin(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, "Hello, world")
 	if len(run.Glyphs) == 0 || run.Width <= 0 {
@@ -47,7 +47,7 @@ func TestShapeLatinStaysSingleRunAscending(t *testing.T) {
 	}
 }
 
-func TestShapeHebrewReversesToVisualOrder(t *testing.T) {
+func TestShapeHebrew(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, "שלום")
 	if len(run.Glyphs) != 4 {
@@ -63,7 +63,7 @@ func TestShapeHebrewReversesToVisualOrder(t *testing.T) {
 	}
 }
 
-func TestShapeMixedDirectionOrdersRunsVisually(t *testing.T) {
+func TestShapeBidi(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, "abc אבג def")
 	want := []int{0, 1, 2, 3, 6, 5, 4, 7, 8, 9, 10}
@@ -75,7 +75,7 @@ func TestShapeMixedDirectionOrdersRunsVisually(t *testing.T) {
 	}
 }
 
-func TestShapeMixedScriptItemizes(t *testing.T) {
+func TestShapeScripts(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	text := "abc αβγ абв"
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, text)
@@ -108,7 +108,7 @@ func visualOrderForTest(rtl []bool, baseRTL bool) []int {
 	return visualOrder(inputs, base)
 }
 
-func TestVisualOrderTwoLevel(t *testing.T) {
+func TestVisualOrder(t *testing.T) {
 	cases := []struct {
 		name string
 		rtl  []bool
@@ -130,7 +130,7 @@ func TestVisualOrderTwoLevel(t *testing.T) {
 	}
 }
 
-func TestEveryStyleHasItsOwnFace(t *testing.T) {
+func TestStyleFaces(t *testing.T) {
 	seen := map[*font.Face]string{}
 	for _, mono := range []bool{false, true} {
 		for _, w := range []int{400, 500, 700} {
@@ -149,7 +149,7 @@ func TestEveryStyleHasItsOwnFace(t *testing.T) {
 	}
 }
 
-func TestShapeTabAdvancesToNextStop(t *testing.T) {
+func TestShapeTab(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	f := gfx.NewFont(14, gfx.FontOpts{})
 	space := s.Shape(f, 2, " ")
@@ -185,4 +185,22 @@ func abs(v float32) float32 {
 		return -v
 	}
 	return v
+}
+
+func TestShaperEvict(t *testing.T) {
+	s := NewShaper(NewRegistry())
+	f := gfx.NewFont(14, gfx.FontOpts{})
+	keep := s.Shape(f, 2, "keep")
+	for i := range cacheGen {
+		s.Shape(f, 2, fmt.Sprint(i))
+	}
+	if s.Shape(f, 2, "keep") != keep {
+		t.Fatal("entry from the previous generation was dropped")
+	}
+	for i := range 2 * cacheGen {
+		s.Shape(f, 2, fmt.Sprint("x", i))
+	}
+	if s.Shape(f, 2, "keep") == keep {
+		t.Fatal("entry unused for two generations was kept")
+	}
 }

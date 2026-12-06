@@ -12,7 +12,7 @@ import (
 	"github.com/nullentropy/caution/terminal/render"
 )
 
-func TestShotFromLostDeviceFails(t *testing.T) {
+func TestShotLostDevice(t *testing.T) {
 	dev := gputest.New()
 	target, capture, err := shotTarget(dev, 40, 30)
 	if err != nil {
@@ -31,7 +31,7 @@ func TestShotFromLostDeviceFails(t *testing.T) {
 	}
 }
 
-func TestShotPastTextureLimitIsRefused(t *testing.T) {
+func TestShotTooLarge(t *testing.T) {
 	dev := gputest.New()
 	if _, _, err := shotTarget(dev, dev.MaxTexture, 10); err == nil {
 		t.Fatal("2x shot past the texture limit was accepted")
@@ -41,7 +41,7 @@ func TestShotPastTextureLimitIsRefused(t *testing.T) {
 	}
 }
 
-func TestShotFailsWhenTheRendererStops(t *testing.T) {
+func TestShotRendererStops(t *testing.T) {
 	dev := gputest.New()
 	r, err := render.New(dev)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestShotFailsWhenTheRendererStops(t *testing.T) {
 	}
 }
 
-func TestRenderPNGFreesItsTarget(t *testing.T) {
+func TestShotFreesTarget(t *testing.T) {
 	dev := gputest.New()
 	r, err := render.New(dev)
 	if err != nil {
@@ -85,7 +85,7 @@ func TestRenderPNGFreesItsTarget(t *testing.T) {
 	}
 }
 
-func TestShotTargetIsFreedWhenDrawingFails(t *testing.T) {
+func TestShotDrawFails(t *testing.T) {
 	dev := gputest.New()
 	before := dev.Textures()
 	err := withShot(dev, 40, 30, filepath.Join(t.TempDir(), "shot.png"), func(gpu.Texture) error {

@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestAGlassWithAHoverFillPaintsItOnlyWhileHovered(t *testing.T) {
+func TestGlassHover(t *testing.T) {
 	g := NewGlass()
 	fill := gfx.Hex("#223344")
 	g.HoverFill = &fill

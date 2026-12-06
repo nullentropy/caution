@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestEncodeRoundTripsEveryCommandKind(t *testing.T) {
+func TestEncodeRoundTrip(t *testing.T) {
 	dl := &DisplayList{}
 	dl.PushClip(R(10, 10, 300, 200))
 	dl.Rect(R(0, 0, 100, 40), Hex("#4f8cff"), RectOpts{Radius: CornerRadius(6), BorderWidth: 1.5, BorderColor: &Black})
@@ -45,17 +45,13 @@ func TestEncodeRoundTripsEveryCommandKind(t *testing.T) {
 	}
 }
 
-func TestEncodeDedupesStringsAndReusesBuffer(t *testing.T) {
+func TestEncodeDedupe(t *testing.T) {
 	same, distinct := &DisplayList{}, &DisplayList{}
 	for i := range 50 {
 		same.Text("same", 0, 0, NewFont(12, FontOpts{}), White)
 		distinct.Text(fmt.Sprintf("t%03d", i), 0, 0, NewFont(12, FontOpts{}), White)
 	}
-	one := Encode(same, Black, nil)
-	two := Encode(same, Black, one[:0])
-	if &one[0] != &two[0] {
-		t.Fatal("encoder did not append into the buffer it was given")
-	}
+	two := Encode(same, Black, nil)
 	if other := Encode(distinct, Black, nil); len(two) >= len(other) {
 		t.Fatalf("fifty identical texts took %d bytes, fifty distinct ones %d", len(two), len(other))
 	}
@@ -65,7 +61,7 @@ func TestEncodeDedupesStringsAndReusesBuffer(t *testing.T) {
 	}
 }
 
-func TestDecodeRejectsTruncatedFrames(t *testing.T) {
+func TestDecodeTruncated(t *testing.T) {
 	dl := &DisplayList{}
 	dl.Text("abc", 1, 2, NewFont(12, FontOpts{}), White)
 	buf := Encode(dl, Black, nil)

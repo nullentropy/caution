@@ -19,7 +19,7 @@ func animScene() (*Panel, *ShaderPane, *Label) {
 	return root, pane, label
 }
 
-func TestSplicedAnimationKeepsAskingForFrames(t *testing.T) {
+func TestSplicedAnimation(t *testing.T) {
 	u := fakeUi()
 	root, _, label := animScene()
 	u.Root = root
@@ -47,7 +47,7 @@ func TestSplicedAnimationKeepsAskingForFrames(t *testing.T) {
 	}
 }
 
-func TestCleanFrameKeepsAskingForFrames(t *testing.T) {
+func TestCleanFrameAnimation(t *testing.T) {
 	u := fakeUi()
 	root, _, _ := animScene()
 	u.Root = root
@@ -62,7 +62,7 @@ func TestCleanFrameKeepsAskingForFrames(t *testing.T) {
 	}
 }
 
-func TestStaticSceneAsksForNothing(t *testing.T) {
+func TestStaticScene(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	root.Add(NewLabel("still", gfx.NewFont(13, gfx.FontOpts{}), nil))

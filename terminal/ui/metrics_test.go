@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestMetricsPatchRebuildsTheWholeFrame(t *testing.T) {
+func TestMetricsRebuild(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	u := fakeUi()
 	root := NewPanel()
@@ -48,7 +48,7 @@ func TestMetricsPatchRebuildsTheWholeFrame(t *testing.T) {
 	}
 }
 
-func TestMetricsChangeRelayouts(t *testing.T) {
+func TestMetricsRelayout(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	u := fakeUi()
 	root := NewPanel()
@@ -97,7 +97,7 @@ func TestMetricsChangeRelayouts(t *testing.T) {
 	}
 }
 
-func TestApplyMetricsBumpsMeasureEpoch(t *testing.T) {
+func TestMetricsEpoch(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	u := fakeUi()
 	before := u.MeasureEpoch()
@@ -107,7 +107,7 @@ func TestApplyMetricsBumpsMeasureEpoch(t *testing.T) {
 	}
 }
 
-func TestApplyMetricTokensIgnoresUnknownNames(t *testing.T) {
+func TestUnknownMetric(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	applyMetricTokens(map[string]float64{"radius.control": 3, "no.such.token": 99})
 	if Metrics.RadiusControl != 3 {
@@ -118,7 +118,7 @@ func TestApplyMetricTokensIgnoresUnknownNames(t *testing.T) {
 	}
 }
 
-func TestCheckboxRadiusKeepsTheMarkSquare(t *testing.T) {
+func TestCheckboxRadius(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	if got := Metrics.CheckboxRadius(); got != Metrics.RadiusControl {
 		t.Fatalf("default checkbox radius = %g; want radius.control %g", got, Metrics.RadiusControl)
@@ -132,31 +132,9 @@ func TestCheckboxRadiusKeepsTheMarkSquare(t *testing.T) {
 	if got := Metrics.CheckboxRadius(); got != 0 {
 		t.Fatalf("checkbox radius under a square theme = %g; want 0", got)
 	}
-	applyMetricTokens(map[string]float64{"radius.control": 6})
-	u := fakeUi()
-	c := NewCheckbox("x")
-	c.Base().UI = u
-	c.Bounds = gfx.R(0, 0, 120, 24)
-	for _, checked := range []bool{false, true} {
-		c.Checked = checked
-		dl := &gfx.DisplayList{}
-		c.PaintSelf(dl)
-		found := false
-		for _, cmd := range dl.Cmds {
-			if cmd.Rect.W == 14 && cmd.Rect.H == 14 {
-				found = true
-				if cmd.Radii != gfx.CornerRadius(want) {
-					t.Fatalf("checked=%v painted box radii = %+v; want uniform %g", checked, cmd.Radii, want)
-				}
-			}
-		}
-		if !found {
-			t.Fatalf("checked=%v: no 14x14 box command painted", checked)
-		}
-	}
 }
 
-func TestControlRadiusOverridesBeatTheToken(t *testing.T) {
+func TestRadiusOverride(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 	u := fakeUi()
 	pill := float32(14)

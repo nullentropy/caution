@@ -3,6 +3,7 @@ package caution
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -370,6 +371,9 @@ func (n *Node) Remove() {
 }
 
 func (n *Node) set(k string, v any) *Node {
+	if old, ok := n.props[k]; ok && !clientOwned[k] && same(old, v) {
+		return n
+	}
 	n.props[k] = v
 	if n.sess != nil {
 		n.sess.queueSet(n.id, k, v)
@@ -378,6 +382,25 @@ func (n *Node) set(k string, v any) *Node {
 }
 
 func (n *Node) echo(k string, v any) { n.props[k] = v }
+
+// the client changes these itself, so props may not match what it shows
+var clientOwned = map[string]bool{
+	wire.PropChecked: true, wire.PropValue: true, wire.PropSelected: true, wire.PropSelectedKey: true,
+	wire.PropSortKey: true, wire.PropSortDir: true, wire.PropPos: true,
+}
+
+// pointers, slices and maps may have been changed in place since the last set
+func same(old, v any) bool {
+	t := reflect.TypeOf(v)
+	if t == nil || t != reflect.TypeOf(old) || !reflect.ValueOf(v).Comparable() || !reflect.ValueOf(old).Comparable() {
+		return false
+	}
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Interface, reflect.UnsafePointer, reflect.Chan:
+		return false
+	}
+	return old == v
+}
 
 func (n *Node) Type() wire.Type { return n.typ }
 

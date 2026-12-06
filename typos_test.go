@@ -20,7 +20,7 @@ func mustPanicWith(t *testing.T, what, want string, fn func()) {
 	fn()
 }
 
-func TestBabelFishTranslatesCombos(t *testing.T) {
+func TestComboNormalize(t *testing.T) {
 	for in, want := range map[string]string{
 		"Shift+Cmd+A":              "cmd+shift+a",
 		"command+option+backspace": "cmd+alt+backspace",
@@ -37,7 +37,7 @@ func TestBabelFishTranslatesCombos(t *testing.T) {
 	}
 }
 
-func TestVogonGuardsTurnBackStrayValues(t *testing.T) {
+func TestEnumGuards(t *testing.T) {
 	Panel().Dock(DockFill).Align(AlignStretch)
 	Image("/a.png").Fit(FitCover)
 	Table([]Col{{Key: "k", Kind: ColProgress}}, 0)

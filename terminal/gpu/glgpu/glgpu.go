@@ -247,13 +247,13 @@ func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int
 	}
 	glx.BindVertexArray(d.vao)
 	glx.BindBuffer(glx.ARRAY_BUFFER, d.instBuf)
-	// orphan the buffer and use SubData at a constant size, because BufferData
-	// at varying sizes makes the driver allocate and copy on every flush
 	size := len(inst) * 4
-	for size > d.instCap {
-		d.instCap *= 2
+	if size > d.instCap {
+		for size > d.instCap {
+			d.instCap *= 2
+		}
+		glx.BufferData(glx.ARRAY_BUFFER, d.instCap, nil, glx.DYNAMIC_DRAW)
 	}
-	glx.BufferData(glx.ARRAY_BUFFER, d.instCap, nil, glx.DYNAMIC_DRAW)
 	glx.BufferSubData(glx.ARRAY_BUFFER, 0, size, glx.Ptr(inst))
 	glx.DrawArraysInstanced(glx.TRIANGLE_STRIP, 0, 4, int32(count))
 	glx.BindVertexArray(0)

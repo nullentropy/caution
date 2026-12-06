@@ -9,7 +9,7 @@ import (
 	"github.com/nullentropy/caution/wire"
 )
 
-func TestSoundsOpInstallsTableAndDecodesEverySource(t *testing.T) {
+func TestSoundsOp(t *testing.T) {
 	u := ui.New()
 	var preloaded []string
 	s := &Session{ui: u, preloadSound: func(src string) { preloaded = append(preloaded, src) }}
@@ -28,7 +28,7 @@ func TestSoundsOpInstallsTableAndDecodesEverySource(t *testing.T) {
 	}
 }
 
-func TestPlayStopAndResourceOpsReachTheAudioHooks(t *testing.T) {
+func TestAudioOps(t *testing.T) {
 	var log, preloaded []string
 	s := &Session{
 		ui:           ui.New(),
@@ -50,7 +50,7 @@ func TestPlayStopAndResourceOpsReachTheAudioHooks(t *testing.T) {
 	}
 }
 
-func TestMountStopsEverythingThenStartsItsLoops(t *testing.T) {
+func TestMountLoops(t *testing.T) {
 	var log []string
 	s := &Session{
 		ui:   ui.New(),

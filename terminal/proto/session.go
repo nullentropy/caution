@@ -248,6 +248,7 @@ type Session struct {
 	resizeW   int
 	resizeH   int
 	hasResize bool
+	barH      float32
 
 	store *NodeStore
 }
@@ -342,7 +343,11 @@ func (s *Session) connect() {
 	}
 	q := u.Query()
 	if s.ViewSize != nil {
+		s.mu.Lock()
+		bar := s.barH
+		s.mu.Unlock()
 		w, h := s.ViewSize()
+		w, h = viewport(w, h, bar)
 		q.Set("vw", fmt.Sprint(w))
 		q.Set("vh", fmt.Sprint(h))
 	}
@@ -466,7 +471,7 @@ func (s *Session) handle(msg *serverMsg) {
 			}
 		}
 		if msg.Menu != nil && s.setMenu != nil {
-			s.setMenu(msg.Menu)
+			s.applyMenu(msg.Menu)
 		}
 		if s.setStatus != nil {
 			s.setStatus(msg.Status)
@@ -583,7 +588,7 @@ func (s *Session) applyOp(op *patchOp) bool {
 		s.ui.ApplyMetrics(op.Metrics)
 	case wire.OpMenu:
 		if s.setMenu != nil {
-			s.setMenu(op.Menu)
+			s.applyMenu(op.Menu)
 		}
 		return true
 	case wire.OpStatus:
@@ -933,8 +938,36 @@ func (s *Session) NoteResize(w, h int) {
 func (s *Session) flushResize() {
 	if s.hasResize && time.Now().After(s.resizeAt) {
 		s.hasResize = false
-		s.Event(0, wire.EvResize, map[string]any{"w": s.resizeW, "h": s.resizeH})
+		w, h := viewport(s.resizeW, s.resizeH, s.noteBar())
+		s.Event(0, wire.EvResize, map[string]any{"w": w, "h": h})
 	}
+}
+
+func (s *Session) applyMenu(menus []MenuSpec) {
+	had := s.ui.Menubar != nil
+	s.setMenu(menus)
+	if had != (s.ui.Menubar != nil) {
+		s.noteBar()
+		if s.ViewSize != nil {
+			s.NoteResize(s.ViewSize())
+		}
+	}
+}
+
+// connect reads barH off the main thread
+func (s *Session) noteBar() float32 {
+	bar := float32(0)
+	if s.ui.Menubar != nil {
+		bar = ui.MenubarH()
+	}
+	s.mu.Lock()
+	s.barH = bar
+	s.mu.Unlock()
+	return bar
+}
+
+func viewport(w, h int, bar float32) (int, int) {
+	return w, max(int(float32(h)-bar), 0)
 }
 
 func (s *Session) showBanner(text string) {
@@ -993,7 +1026,9 @@ func (s *Session) hideBanner() {
 
 func (s *Session) endStart() {
 	s.startDone = true
-	s.startTimer.Stop()
+	if s.startTimer != nil {
+		s.startTimer.Stop()
+	}
 }
 
 func (s *Session) startLine() string {

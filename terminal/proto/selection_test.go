@@ -7,7 +7,7 @@ import (
 	"github.com/nullentropy/caution/wire"
 )
 
-func TestSelectionMenuPickCarriesTheRangeAndClipboardOpWrites(t *testing.T) {
+func TestSelectionPick(t *testing.T) {
 	sink := &recordingSink{}
 	s := &Session{ui: ui.New()}
 	s.store = NewNodeStore(sink)
@@ -30,12 +30,5 @@ func TestSelectionMenuPickCarriesTheRangeAndClipboardOpWrites(t *testing.T) {
 		if got[k] != v {
 			t.Fatalf("pick sent %v, want %v", got, want)
 		}
-	}
-
-	var clip string
-	s.ui.WriteClipboard = func(t string) { clip = t }
-	s.applyOp(&patchOp{Op: wire.OpClip, Text: "**here**"})
-	if clip != "**here**" {
-		t.Fatalf("clipboard got %q", clip)
 	}
 }

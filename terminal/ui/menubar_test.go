@@ -24,7 +24,7 @@ func demoMenus(picked *[]int) ([]MenuSpec, func(id int)) {
 	return menus, func(id int) { *picked = append(*picked, id) }
 }
 
-func TestMenubarReservesHeightAndPushesTreeDown(t *testing.T) {
+func TestMenubarHeight(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	u.Root = root
@@ -45,7 +45,7 @@ func TestMenubarReservesHeightAndPushesTreeDown(t *testing.T) {
 	wantBounds(t, root, 0, 0, 800, 600)
 }
 
-func TestMenubarClickOpensAndPicks(t *testing.T) {
+func TestMenubarClick(t *testing.T) {
 	u := fakeUi()
 	u.Root = NewPanel()
 	var picked []int
@@ -77,7 +77,7 @@ func TestMenubarClickOpensAndPicks(t *testing.T) {
 	}
 }
 
-func TestMenubarSectionRowsDoNotPick(t *testing.T) {
+func TestMenubarSections(t *testing.T) {
 	u := fakeUi()
 	u.Root = NewPanel()
 	var picked []int
@@ -101,7 +101,7 @@ func TestMenubarSectionRowsDoNotPick(t *testing.T) {
 	}
 }
 
-func TestMenubarKeyEquivalentsFirePicks(t *testing.T) {
+func TestMenubarKeys(t *testing.T) {
 	u := fakeUi()
 	u.Root = NewPanel()
 	var picked []int
@@ -127,7 +127,7 @@ func TestMenubarKeyEquivalentsFirePicks(t *testing.T) {
 	}
 }
 
-func TestCanonicalMenuComboAndLabel(t *testing.T) {
+func TestMenuCombo(t *testing.T) {
 	cases := []struct{ spec, canonical, label string }{
 		{"n", "cmd+n", "Cmd+N"},
 		{"shift+cmd+k", "cmd+shift+k", "Shift+Cmd+K"},
@@ -145,7 +145,7 @@ func TestCanonicalMenuComboAndLabel(t *testing.T) {
 	}
 }
 
-func TestMenubarPerformById(t *testing.T) {
+func TestMenubarPerform(t *testing.T) {
 	u := fakeUi()
 	u.Root = NewPanel()
 	var picked []int

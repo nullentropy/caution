@@ -100,6 +100,7 @@ export function attachInput(canvas: HTMLCanvasElement, term: WasmTerm, hooks: In
   );
 
   window.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     const name = keyName(e);
     if (!name) return;
     if (hooks.funnelActive() && !FUNNEL_PASSES.has(name) && !e.metaKey && !e.ctrlKey && !e.altKey) return;

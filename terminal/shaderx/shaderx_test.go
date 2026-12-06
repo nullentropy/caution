@@ -19,7 +19,7 @@ in vec2 v_uv;
 out vec4 o_color;
 void main() { o_color = texture(u_tex, v_uv) * amount + vec4(u_res, u_time, 0.0); }`
 
-func TestLooseUniformsBecomeBlock(t *testing.T) {
+func TestUniformBlock(t *testing.T) {
 	m, err := Compile(Fragment, testFrag, MSL|HLSL)
 	if err != nil {
 		t.Fatal(err)
@@ -41,14 +41,14 @@ func TestLooseUniformsBecomeBlock(t *testing.T) {
 	}
 }
 
-func TestCompileErrorReported(t *testing.T) {
+func TestCompileError(t *testing.T) {
 	_, err := Compile(Fragment, "out vec4 o_color; void main() { o_color = nope; }", MSL)
 	if err == nil || !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestArrayElementSetsItsOwnSlot(t *testing.T) {
+func TestArrayUniform(t *testing.T) {
 	m, err := Compile(Fragment, `
 uniform float P[4];
 out vec4 o_color;

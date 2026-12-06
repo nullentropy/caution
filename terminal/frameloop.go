@@ -3,7 +3,9 @@ package terminal
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-gl/glfw/v3.3/glfw"
@@ -32,39 +34,85 @@ type frameLoop struct {
 	lastDraw time.Time
 	nextTick time.Time
 	minFrame time.Duration
+
+	dpr          float32
+	toView       float32
+	viewW, viewH float32
+	devW, devH   int32
+	viewSize     atomic.Uint64
+
+	lists        [3]gfx.DisplayList
+	built, shown *gfx.DisplayList
 }
 
-func (f *frameLoop) dpr() float32 {
-	fw, _ := f.win.GetFramebufferSize()
-	w, _ := f.win.GetSize()
-	if w == 0 {
-		return 1
+// off macOS window coordinates can be pixels, so the view divides by the content scale
+func (f *frameLoop) noteMetrics() {
+	w, h := f.win.GetSize()
+	fw, fh := f.win.GetFramebufferSize()
+	if w == 0 || fw == 0 {
+		if f.dpr == 0 {
+			f.dpr, f.toView = 1, 1
+		}
+		return
 	}
-	return float32(fw) / float32(w)
+	f.dpr, f.toView = float32(fw)/float32(w), 1
+	if runtime.GOOS != "darwin" {
+		if sx, _ := f.win.GetContentScale(); sx > 0 {
+			f.dpr = sx
+			f.toView = float32(fw) / (sx * float32(w))
+		}
+	}
+	f.viewW, f.viewH = float32(w)*f.toView, float32(h)*f.toView
+	f.devW, f.devH = int32(fw), int32(fh)
+	f.viewSize.Store(uint64(uint32(f.viewW))<<32 | uint64(uint32(f.viewH)))
 }
 
+// the session reads this off the main thread
+func (f *frameLoop) view() (int, int) {
+	v := f.viewSize.Load()
+	return int(v >> 32), int(uint32(v))
+}
+
+// u.prev and the renderer's retained list can differ after a frame the
+// renderer skips, so three lists always leave one free
 func (f *frameLoop) build(w, h int) *gfx.DisplayList {
-	dl := &gfx.DisplayList{}
-	f.u.NoteDPR(f.dpr())
+	var dl *gfx.DisplayList
+	for i := range f.lists {
+		if l := &f.lists[i]; l != f.built && l != f.shown {
+			dl = l
+			break
+		}
+	}
+	dl.Cmds = dl.Cmds[:0]
+	dl.GeomAnimation = false
+	f.built = dl
+	f.u.NoteDPR(f.dpr)
 	f.u.BuildFrame(dl, float32(w), float32(h))
 	return dl
 }
 
+func (f *frameLoop) render(dl *gfx.DisplayList, fr render.Frame) render.FrameResult {
+	res := f.r.Render(dl, *ui.Tok("bg"), fr)
+	if !res.Empty && !res.Oversized && !res.Stopped {
+		f.shown = dl
+	}
+	return res
+}
+
 func (f *frameLoop) windowFrame() render.Frame {
-	w, h := f.win.GetSize()
-	fw, fh := f.win.GetFramebufferSize()
 	return render.Frame{
-		ViewW: float32(w), ViewH: float32(h),
-		DevW: int32(fw), DevH: int32(fh),
+		ViewW: f.viewW, ViewH: f.viewH,
+		DevW: f.devW, DevH: f.devH,
 		Time: float32(glfw.GetTime()),
 	}
 }
 
 func (f *frameLoop) fullDraw() {
+	f.noteMetrics()
 	fr := f.windowFrame()
 	dl := f.build(int(fr.ViewW), int(fr.ViewH))
 	fr.SkipUnpainted = !f.out.unshown
-	res := f.r.Render(dl, *ui.Tok("bg"), fr)
+	res := f.render(dl, fr)
 	f.animating = dl.WantsAnimation() && !res.Oversized && !res.Stopped && !res.Empty
 	f.out.frame(res)
 	f.lastDraw = time.Now()
@@ -193,6 +241,9 @@ func armPacer(w loopWait) {
 
 func (f *frameLoop) step() {
 	frameSteps.Add(1)
+	if f.r.Images.Upload() {
+		f.u.InvalidateAll()
+	}
 	f.sess.Pump()
 	if !f.nextTick.IsZero() && !time.Now().Before(f.nextTick) {
 		f.u.NoteTick()
@@ -257,14 +308,17 @@ func (f *frameLoop) shot(o Options) error {
 				f.replay(inputs[0])
 				inputs = inputs[1:]
 			}
-			if err := shotFailed(f.r.Render(f.build(o.W, o.H), *ui.Tok("bg"), frame(float32(glfw.GetTime()-start)))); err != nil {
+			if f.r.Images.Upload() {
+				f.u.InvalidateAll()
+			}
+			if err := shotFailed(f.render(f.build(o.W, o.H), frame(float32(glfw.GetTime()-start)))); err != nil {
 				return err
 			}
 			f.dev.Present()
 			glfw.WaitEventsTimeout(0.02)
 		}
 		f.sess.Pump()
-		if err := shotFailed(f.r.Render(f.build(o.W, o.H), *ui.Tok("bg"), frame(float32(at)))); err != nil {
+		if err := shotFailed(f.render(f.build(o.W, o.H), frame(float32(at)))); err != nil {
 			return err
 		}
 		path := o.Shot

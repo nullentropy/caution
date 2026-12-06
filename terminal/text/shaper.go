@@ -41,8 +41,17 @@ type Shaper struct {
 	// go-text caches its harfbuzz font per parsed *font.Font, so faces that
 	// share a file but differ in variation coords each need their own shaper
 	hbs   map[*font.Face]*shaping.HarfbuzzShaper
-	cache map[string]*Run
+	cache map[runKey]*Run
+	old   map[runKey]*Run
 }
+
+type runKey struct {
+	font string
+	dpr  int
+	text string
+}
+
+const cacheGen = 4000
 
 var emojiFace *font.Face
 
@@ -88,7 +97,7 @@ func emojiForced(runes []rune) map[rune]bool {
 }
 
 func NewShaper(reg *Registry) *Shaper {
-	return &Shaper{reg: reg, hbs: map[*font.Face]*shaping.HarfbuzzShaper{}, cache: make(map[string]*Run)}
+	return &Shaper{reg: reg, hbs: map[*font.Face]*shaping.HarfbuzzShaper{}, cache: map[runKey]*Run{}}
 }
 
 func fixed2f(v fixed.Int26_6) float32 { return float32(v) / 64 }
@@ -97,6 +106,7 @@ func (s *Shaper) sync() {
 	if s.gen != s.reg.gen {
 		s.gen = s.reg.gen
 		clear(s.cache)
+		s.old = nil
 		clear(s.hbs)
 	}
 }
@@ -112,12 +122,13 @@ func (s *Shaper) hb(face *font.Face) *shaping.HarfbuzzShaper {
 
 func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 	s.sync()
-	key := f.Key + "|" + fmtDPR(dpr) + "|" + textStr
+	key := runKey{f.Key, int(dpr * 4), textStr}
 	if hit, ok := s.cache[key]; ok {
 		return hit
 	}
-	if len(s.cache) > 4000 {
-		s.cache = make(map[string]*Run)
+	if hit, ok := s.old[key]; ok {
+		s.put(key, hit)
+		return hit
 	}
 
 	chain := s.reg.chain(f)
@@ -132,7 +143,7 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 			run.Ascent = ext.Ascender * scale / dpr
 			run.Descent = -ext.Descender * scale / dpr
 		}
-		s.cache[key] = run
+		s.put(key, run)
 		return run
 	}
 
@@ -193,8 +204,16 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 	}
 	run.Width = fixed2f(pen) / dpr
 
-	s.cache[key] = run
+	s.put(key, run)
 	return run
+}
+
+func (s *Shaper) put(key runKey, run *Run) {
+	if len(s.cache) >= cacheGen {
+		s.old = s.cache
+		s.cache = make(map[runKey]*Run, cacheGen)
+	}
+	s.cache[key] = run
 }
 
 func visualOrder(inputs []shaping.Input, base di.Direction) []int {

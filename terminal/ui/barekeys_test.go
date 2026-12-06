@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestABareKeyReachesTheAppOnlyWhenNothingIsTyping(t *testing.T) {
+func TestBareKeys(t *testing.T) {
 	u := realUi()
 	root := NewPanel()
 	tf := NewTextField()
@@ -28,7 +28,7 @@ func TestABareKeyReachesTheAppOnlyWhenNothingIsTyping(t *testing.T) {
 	}
 }
 
-func TestEscapeLeavesAComposerWithItsDraftAndTheNextEscapeReachesTheApp(t *testing.T) {
+func TestEscapeComposer(t *testing.T) {
 	u := realUi()
 	root := NewPanel()
 	a := NewTextArea()

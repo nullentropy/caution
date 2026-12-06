@@ -7,7 +7,7 @@ import (
 	"github.com/nullentropy/caution/wire"
 )
 
-func TestTabOutCommandMovesFocusFromTheWidget(t *testing.T) {
+func TestTabOut(t *testing.T) {
 	s := &Session{ui: ui.New()}
 	a, b := ui.NewTextField(), ui.NewTextField()
 	root := ui.NewPanel()

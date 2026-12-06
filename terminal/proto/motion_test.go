@@ -8,7 +8,7 @@ import (
 	"github.com/nullentropy/caution/wire"
 )
 
-func TestMotionOpControlsThemeCrossfade(t *testing.T) {
+func TestMotionCrossfade(t *testing.T) {
 	saved := *ui.Theme["accent"]
 	defer func() { *ui.Theme["accent"] = saved }()
 	s := &Session{ui: ui.New()}

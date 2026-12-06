@@ -8,7 +8,7 @@ import (
 	"github.com/nullentropy/caution/terminal/ui"
 )
 
-func TestStatusOpDecodesImageAndTemplate(t *testing.T) {
+func TestStatusOp(t *testing.T) {
 	png := []byte{0x89, 'P', 'N', 'G'}
 	raw, _ := json.Marshal(map[string]any{"op": "status", "status": map[string]any{"title": "3", "image": png, "template": true}})
 	var op patchOp

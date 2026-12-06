@@ -47,7 +47,7 @@ func dropMount(fired chan string) MountFunc {
 	}
 }
 
-func TestChunkedDropAssemblesFilesAndPosition(t *testing.T) {
+func TestDropChunks(t *testing.T) {
 	fired := make(chan string, 8)
 	tc := dialSession(t, dropMount(fired))
 	m := tc.read()
@@ -71,7 +71,7 @@ func TestChunkedDropAssemblesFilesAndPosition(t *testing.T) {
 	expectFire(t, fired, "drop 12.5,40 a.txt|text/plain|hello world b.bin|| c.txt|text/plain|tail")
 }
 
-func TestOverCapAndInterruptedDropsDeliverNothing(t *testing.T) {
+func TestDropRejects(t *testing.T) {
 	fired := make(chan string, 8)
 	tc := dialSessionOpts(t, dropMount(fired), Options{MaxDropBytes: 10})
 	m := tc.read()
@@ -114,7 +114,7 @@ func TestOverCapAndInterruptedDropsDeliverNothing(t *testing.T) {
 	expectFire(t, fired, "drop 2,3 ok||fits")
 }
 
-func TestClientChunksReassembleOnTheServer(t *testing.T) {
+func TestDropRoundTrip(t *testing.T) {
 	fired := make(chan string, 4)
 	var got []File
 	srv := httptest.NewServer(wsHandler(func(s *Session) *Node {

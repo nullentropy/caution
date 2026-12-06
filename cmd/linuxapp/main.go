@@ -126,8 +126,7 @@ func main() {
 	log.Printf("caution: wrote %d icons under %s", len(iconSizes),
 		filepath.Join(root, "share", "icons", "hicolor"))
 
-	// an installed entry needs an absolute Exec because launchers don't read
-	// PATH
+	// launchers don't read PATH, so an installed entry needs an absolute Exec
 	execPath := slug
 	if *install {
 		execPath = binTarget

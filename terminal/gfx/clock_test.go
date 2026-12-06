@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestClockEasesRateWithoutJumping(t *testing.T) {
+func TestClockEasing(t *testing.T) {
 	var c Clock
 	const frame = float32(1.0 / 60)
 	now := float32(10)
@@ -38,7 +38,7 @@ func TestClockEasesRateWithoutJumping(t *testing.T) {
 	}
 }
 
-func TestClockCapsTheStepAfterAFrameGap(t *testing.T) {
+func TestClockGap(t *testing.T) {
 	var c Clock
 	c.Advance(1, 50, 0)
 	before := c.Advance(1.5, 50, 0)

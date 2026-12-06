@@ -9,7 +9,7 @@ import (
 	"github.com/nullentropy/caution/terminal/render"
 )
 
-func TestDroppedPresentIsRedrawn(t *testing.T) {
+func TestDroppedPresent(t *testing.T) {
 	dev := gputest.New()
 	r, err := render.New(dev)
 	if err != nil {
@@ -38,7 +38,7 @@ func TestDroppedPresentIsRedrawn(t *testing.T) {
 	}
 }
 
-func TestStoppedRendererEndsTheRedraw(t *testing.T) {
+func TestStoppedPresent(t *testing.T) {
 	dev := gputest.New()
 	out := presenter{dev: dev, unshown: true}
 	out.frame(render.FrameResult{Stopped: true})
@@ -47,7 +47,7 @@ func TestStoppedRendererEndsTheRedraw(t *testing.T) {
 	}
 }
 
-func TestFailingPresentsBackOff(t *testing.T) {
+func TestPresentBackoff(t *testing.T) {
 	dev := gputest.New()
 	dev.DropPresents = true
 	out := presenter{dev: dev}

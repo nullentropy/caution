@@ -654,8 +654,7 @@ const (
 	sortDesc = "  ↓"
 )
 
-// headerMinW computes the room needed for the sort arrows so clicking a header
-// doesn't end up with a cutoff icon
+// leaves room for the sort arrow so sorting does not clip it
 func (t *TableView) headerMinW(c TableColumn) float32 {
 	if t.UI == nil || t.UI.Measure == nil {
 		return 0

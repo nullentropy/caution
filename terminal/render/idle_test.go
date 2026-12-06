@@ -54,7 +54,7 @@ func TestAnimationIsInvisible(t *testing.T) {
 	}
 }
 
-func TestCachingALayerAgainReturnsTheOldTexture(t *testing.T) {
+func TestLayerRecache(t *testing.T) {
 	r := &Renderer{layerPool: map[string][]*pooledLayer{}, layerCache: map[int]target{}}
 	first := &pooledLayer{key: "10x10", bytes: 400}
 	second := &pooledLayer{key: "10x10", bytes: 400}

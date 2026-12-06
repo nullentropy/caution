@@ -16,7 +16,7 @@ func twoFields(t *testing.T) (*UI, *TextField, *TextField) {
 	return u, a, b
 }
 
-func TestTabGoesToOnTabAndKeepsFocus(t *testing.T) {
+func TestOnTab(t *testing.T) {
 	u, a, b := twoFields(t)
 	var shifts []bool
 	var got string
@@ -41,7 +41,7 @@ func TestTabGoesToOnTabAndKeepsFocus(t *testing.T) {
 	}
 }
 
-func TestTabMovesFocusWithoutOnTabOrWithModifier(t *testing.T) {
+func TestTabFocus(t *testing.T) {
 	u, a, b := twoFields(t)
 	u.KeyDown(Key{Name: "Tab"})
 	if u.focused != Widget(b) {
@@ -55,7 +55,7 @@ func TestTabMovesFocusWithoutOnTabOrWithModifier(t *testing.T) {
 	}
 }
 
-func TestTabOutMovesFromWidgetAndDropsStaleRequests(t *testing.T) {
+func TestTabOut(t *testing.T) {
 	u, a, b := twoFields(t)
 	u.TabOut(a, 1)
 	if u.focused != Widget(b) {
@@ -71,7 +71,7 @@ func TestTabOutMovesFromWidgetAndDropsStaleRequests(t *testing.T) {
 	}
 }
 
-func TestForceValueWhileFocusedPutsCaretAtEnd(t *testing.T) {
+func TestForceValue(t *testing.T) {
 	u, tf := focusedField(t)
 	u.CharInput('x')
 	tf.ForceValue("héllo wörld")

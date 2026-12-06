@@ -19,7 +19,7 @@ func rectsEqual(a, b []Rect) bool {
 	return true
 }
 
-func TestPlanDamageTopLevelQuad(t *testing.T) {
+func TestPlanQuad(t *testing.T) {
 	dl := &DisplayList{}
 	dl.Fill(R(0, 0, 1000, 700), White, Corners{})
 	dl.ShaderQuad(R(100, 100, 200, 150), "f", nil, true)
@@ -35,7 +35,7 @@ func TestPlanDamageTopLevelQuad(t *testing.T) {
 	}
 }
 
-func TestPlanDamageNoAnimationMeansNoPartial(t *testing.T) {
+func TestPlanStatic(t *testing.T) {
 	dl := &DisplayList{}
 	dl.Fill(R(0, 0, 100, 100), White, Corners{})
 	dl.BeginLayer(R(10, 10, 50, 50))
@@ -52,7 +52,7 @@ func TestPlanDamageNoAnimationMeansNoPartial(t *testing.T) {
 	}
 }
 
-func TestPlanDamagePromotesThroughLayers(t *testing.T) {
+func TestPlanPromotes(t *testing.T) {
 	dl := &DisplayList{}
 	dl.BeginLayer(R(0, 0, 400, 400))
 	dl.BeginLayer(R(50, 50, 100, 100))
@@ -73,7 +73,7 @@ func TestPlanDamagePromotesThroughLayers(t *testing.T) {
 	}
 }
 
-func TestPlanDamageAnimatedCompositeOverStaticContentIsCacheable(t *testing.T) {
+func TestPlanComposite(t *testing.T) {
 	dl := &DisplayList{}
 	dl.BeginLayer(R(0, 0, 1000, 700))
 	dl.Text("static", 10, 10, Font{}, White)
@@ -89,7 +89,7 @@ func TestPlanDamageAnimatedCompositeOverStaticContentIsCacheable(t *testing.T) {
 	}
 }
 
-func TestPlanDamageAnimatedNestedCompositePoisonsEnclosing(t *testing.T) {
+func TestPlanNestedComposite(t *testing.T) {
 	dl := &DisplayList{}
 	dl.BeginLayer(R(0, 0, 500, 500))
 	dl.BeginLayer(R(10, 10, 50, 50))
@@ -110,7 +110,7 @@ func TestPlanDamageAnimatedNestedCompositePoisonsEnclosing(t *testing.T) {
 	}
 }
 
-func TestPlanDamageMergesOverlapsKeepsDisjoint(t *testing.T) {
+func TestPlanMerge(t *testing.T) {
 	dl := &DisplayList{}
 	dl.ShaderQuad(R(0, 0, 100, 100), "f", nil, true)
 	dl.ShaderQuad(R(50, 50, 100, 100), "f", nil, true)
@@ -123,7 +123,7 @@ func TestPlanDamageMergesOverlapsKeepsDisjoint(t *testing.T) {
 	}
 }
 
-func TestPlanDamageClampsToViewAndCaps(t *testing.T) {
+func TestPlanClamp(t *testing.T) {
 	dl := &DisplayList{}
 	dl.ShaderQuad(R(950, 650, 200, 200), "f", nil, true)
 	p := PlanDamage(dl, testView)
@@ -146,7 +146,7 @@ func TestPlanDamageClampsToViewAndCaps(t *testing.T) {
 	}
 }
 
-func TestPaintedBoundsIsConservative(t *testing.T) {
+func TestPaintedBounds(t *testing.T) {
 	sh := &Cmd{Kind: CmdShadow, Rect: R(100, 100, 50, 50), Blur: 10, Clip: NoClip}
 	b := PaintedBounds(sh)
 	if b.X > 100-26 || b.Y > 100-26 || b.X+b.W < 176 || b.Y+b.H < 176 {
@@ -182,7 +182,7 @@ func TestPaintedBoundsIsConservative(t *testing.T) {
 	}
 }
 
-func TestCmdEqualSeesEveryField(t *testing.T) {
+func TestCmdEqual(t *testing.T) {
 	base := Cmd{
 		Kind: CmdRect, Rect: R(1, 2, 3, 4), Radii: Corners{1, 2, 3, 4}, Clip: R(0, 0, 9, 9),
 		Animated: false, Color: RGBA(0.1, 0.2, 0.3, 1), Border: RGBA(0.4, 0.5, 0.6, 1),
@@ -245,7 +245,7 @@ func perturb(v reflect.Value) bool {
 	return false
 }
 
-func TestDiffDamageIdenticalListsAreClean(t *testing.T) {
+func TestDiffClean(t *testing.T) {
 	build := func() *DisplayList {
 		dl := &DisplayList{}
 		dl.Fill(R(0, 0, 1000, 700), White, Corners{})
@@ -261,7 +261,7 @@ func TestDiffDamageIdenticalListsAreClean(t *testing.T) {
 	}
 }
 
-func TestDiffDamageOneChangedCommand(t *testing.T) {
+func TestDiffChange(t *testing.T) {
 	build := func(y float32) *DisplayList {
 		dl := &DisplayList{}
 		dl.Fill(R(0, 0, 1000, 700), White, Corners{})
@@ -279,7 +279,7 @@ func TestDiffDamageOneChangedCommand(t *testing.T) {
 	}
 }
 
-func TestDiffDamageSeedsAnimatedRects(t *testing.T) {
+func TestDiffAnimated(t *testing.T) {
 	build := func() *DisplayList {
 		dl := &DisplayList{}
 		dl.ShaderQuad(R(10, 10, 30, 30), "f", nil, true)
@@ -291,7 +291,7 @@ func TestDiffDamageSeedsAnimatedRects(t *testing.T) {
 	}
 }
 
-func TestDiffDamagePromotesToOutermostLayer(t *testing.T) {
+func TestDiffPromotes(t *testing.T) {
 	build := func(x float32) *DisplayList {
 		dl := &DisplayList{}
 		dl.BeginLayer(R(100, 100, 200, 200))
@@ -310,7 +310,7 @@ func TestDiffDamagePromotesToOutermostLayer(t *testing.T) {
 	}
 }
 
-func TestDiffDamageLengthChangeTrimsEnds(t *testing.T) {
+func TestDiffInsert(t *testing.T) {
 	prev := &DisplayList{}
 	prev.Fill(R(0, 0, 1000, 700), White, Corners{})
 	prev.Fill(R(600, 600, 10, 10), White, Corners{})
@@ -328,7 +328,7 @@ func TestDiffDamageLengthChangeTrimsEnds(t *testing.T) {
 	}
 }
 
-func TestDiffDamageLayerAppearingTakesTheFullFrame(t *testing.T) {
+func TestDiffNewLayer(t *testing.T) {
 	prev := &DisplayList{}
 	prev.Fill(R(0, 0, 100, 100), White, Corners{})
 	next := &DisplayList{}
@@ -341,7 +341,7 @@ func TestDiffDamageLayerAppearingTakesTheFullFrame(t *testing.T) {
 	}
 }
 
-func TestDiffDamageWholeScreenChangeTakesTheFullFrame(t *testing.T) {
+func TestDiffWholeScreen(t *testing.T) {
 	prev := &DisplayList{}
 	next := &DisplayList{}
 	for i := 0; i < 20; i++ {
@@ -353,7 +353,7 @@ func TestDiffDamageWholeScreenChangeTakesTheFullFrame(t *testing.T) {
 	}
 }
 
-func TestDiffDamageNothingRetained(t *testing.T) {
+func TestDiffNoRetained(t *testing.T) {
 	if _, ok := DiffDamage(nil, &DisplayList{}, testView, nil); ok {
 		t.Fatal("no retained list means no partial frame")
 	}
@@ -380,7 +380,7 @@ func BenchmarkDiffDamageClean(b *testing.B) {
 	}
 }
 
-func BenchmarkDiffDamageEverythingMoved(b *testing.B) {
+func BenchmarkDiffDamageMoved(b *testing.B) {
 	prev, next := bigList(0), bigList(3)
 	view := R(0, 0, 1180, 780)
 	b.ResetTimer()

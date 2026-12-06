@@ -17,7 +17,7 @@ func menuTitles(u *UI) []string {
 	return out
 }
 
-func TestRightClickOnASelectionOpensTheSelectionMenu(t *testing.T) {
+func TestSelectionMenu(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 200, Span{Text: "foo "}, Span{Text: "bar", Bold: true})
 	r.Selectable = true

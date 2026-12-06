@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestHostTextLeavesEditingKeysToTheHost(t *testing.T) {
+func TestHostText(t *testing.T) {
 	u, played := soundUi()
 	u.HostText = true
 	f := NewTextField()
@@ -48,7 +48,7 @@ func TestHostTextLeavesEditingKeysToTheHost(t *testing.T) {
 	}
 }
 
-func TestHostTextAreaKeepsVerticalMovesAndCmdEnter(t *testing.T) {
+func TestHostTextArea(t *testing.T) {
 	u := fakeUi()
 	u.HostText = true
 	a := NewTextArea()
@@ -69,7 +69,7 @@ func TestHostTextAreaKeepsVerticalMovesAndCmdEnter(t *testing.T) {
 	}
 }
 
-func TestFocusedTextReportsTheEditorTheFunnelMirrors(t *testing.T) {
+func TestFocusedText(t *testing.T) {
 	u := fakeUi()
 	f := NewTextField()
 	f.Placeholder = "name"
@@ -95,7 +95,7 @@ func TestFocusedTextReportsTheEditorTheFunnelMirrors(t *testing.T) {
 	}
 }
 
-func TestSemanticsFlattenMeaningWithStableIDs(t *testing.T) {
+func TestSemantics(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	root.Add(NewLabel("hi", cbFont, nil))
@@ -150,7 +150,7 @@ func TestSemanticsFlattenMeaningWithStableIDs(t *testing.T) {
 	}
 }
 
-func TestTableSemanticsListVisibleRows(t *testing.T) {
+func TestTableSemantics(t *testing.T) {
 	u := fakeUi()
 	tv := NewTableView()
 	tv.Columns = []TableColumn{{Key: "a", Title: "A"}, {Key: "b", Title: "B"}}

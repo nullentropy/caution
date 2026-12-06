@@ -8,7 +8,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestSelectionDragPastAScrollViewEdgeScrollsAndExtends(t *testing.T) {
+func TestSelectionAutoscroll(t *testing.T) {
 	u := richUi()
 	lines := make([]string, 40)
 	for i := range lines {

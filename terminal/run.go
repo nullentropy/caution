@@ -289,6 +289,9 @@ func Run(o Options) error {
 
 	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
 	glfw.WindowHint(glfw.CocoaRetinaFramebuffer, glfw.True)
+	if runtime.GOOS != "darwin" && !o.Fullscreen {
+		glfw.WindowHint(glfw.ScaleToMonitor, glfw.True)
+	}
 	appID := o.AppID
 	if appID == "" {
 		appID = appicon.Slug(o.Title)
@@ -374,6 +377,7 @@ func Run(o Options) error {
 
 	u := ui.New()
 	fl := &frameLoop{win: win, dev: dev, out: presenter{dev: dev}, r: r, u: u, dirty: true}
+	fl.noteMetrics()
 	if o.MaxFPS > 0 {
 		fl.minFrame = time.Second / time.Duration(o.MaxFPS)
 	}
@@ -383,14 +387,14 @@ func Run(o Options) error {
 		gate.wake()
 	}
 	u.Measure = func(f gfx.Font, s string) *text.Run {
-		return r.Shaper.Shape(f, fl.dpr(), s)
+		return r.Shaper.Shape(f, fl.dpr, s)
 	}
 	u.WriteClipboard = func(s string) { glfw.SetClipboardString(s) }
 	u.SaveFile = saveToDownloads
 	u.ReadClipboard = glfw.GetClipboardString
 
 	r.Images.Fetch = fetch
-	r.Images.OnLoad = u.InvalidateAll
+	r.Images.OnLoad = gate.wake
 	u.ImageReady = r.Images.Ready
 	var playSound func(string, bool)
 	var stopSound, preloadSound func(string)
@@ -439,7 +443,7 @@ func Run(o Options) error {
 		Local:    o.NetDial != nil || strings.HasPrefix(o.URL, "unix:"),
 		Dialer:   dialer,
 		Wake:     gate.wake,
-		ViewSize: func() (int, int) { return win.GetSize() },
+		ViewSize: fl.view,
 		SetMenu: func(menus []proto.MenuSpec) {
 			pick := func(id int) { sess.Event(0, wire.EvMenu, id) }
 			if o.InWindowMenu || runtime.GOOS != "darwin" {
@@ -484,7 +488,8 @@ func Run(o Options) error {
 		if o.OnWindow == nil || o.Shot != "" || o.Fullscreen || systemFullscreen {
 			return
 		}
-		w, h := win.GetSize()
+		fl.noteMetrics()
+		w, h := fl.view()
 		o.OnWindow(w, h, win.GetAttrib(glfw.Maximized) == glfw.True)
 	}
 	win.SetMaximizeCallback(func(*glfw.Window, bool) { noteWindow() })
@@ -527,13 +532,19 @@ func Run(o Options) error {
 	})
 	noteVisible()
 
-	ptr := installInput(win, u, o.ExitOnInput)
-	win.SetSizeCallback(func(_ *glfw.Window, w, h int) {
-		sess.NoteResize(w, h)
+	ptr := installInput(win, u, o.ExitOnInput, func() float32 { return fl.toView })
+	resized := func() {
+		fl.noteMetrics()
+		sess.NoteResize(fl.view())
 		noteWindow()
 		fl.dirty = true
 		fl.liveDraw()
-	})
+	}
+	win.SetSizeCallback(func(*glfw.Window, int, int) { resized() })
+	win.SetFramebufferSizeCallback(func(*glfw.Window, int, int) { fl.dirty = true })
+	if runtime.GOOS != "darwin" {
+		win.SetContentScaleCallback(func(*glfw.Window, float32, float32) { resized() })
+	}
 	win.SetFocusCallback(func(_ *glfw.Window, focused bool) {
 		sess.NoteFocus(focused)
 		if focused {

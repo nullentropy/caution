@@ -15,7 +15,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gpu/gputest"
 )
 
-func TestPreloadWhileUploadsDrain(t *testing.T) {
+func TestPreloadRace(t *testing.T) {
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
 		t.Fatal(err)

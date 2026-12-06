@@ -2,7 +2,7 @@ package ui
 
 import "testing"
 
-func TestTextAreaPastesImageOnlyWhenClipboardHasNoText(t *testing.T) {
+func TestAreaPaste(t *testing.T) {
 	u := realUi()
 	ta := NewTextArea()
 	u.Root = ta
@@ -24,7 +24,7 @@ func TestTextAreaPastesImageOnlyWhenClipboardHasNoText(t *testing.T) {
 	}
 }
 
-func TestTextFieldPastesImageOnlyWhenClipboardHasNoText(t *testing.T) {
+func TestFieldPaste(t *testing.T) {
 	u := realUi()
 	tf := NewTextField()
 	u.Root = tf

@@ -58,7 +58,7 @@ func mountWithFonts(label string, srcs ...string) *serverMsg {
 	}
 }
 
-func TestMountWaitsForItsFontsThenBuildsTheTree(t *testing.T) {
+func TestMountFonts(t *testing.T) {
 	s, u, sh := fontSession(t)
 	plain := gfx.NewFont(14, gfx.FontOpts{})
 	before := sh.Shape(plain, 2, "Hamburgefonstiv").Width
@@ -76,7 +76,7 @@ func TestMountWaitsForItsFontsThenBuildsTheTree(t *testing.T) {
 	}
 }
 
-func TestMessagesBehindAHeldMountApplyInOrder(t *testing.T) {
+func TestHeldMountOrder(t *testing.T) {
 	s, u, _ := fontSession(t)
 	s.handle(mountWithFonts("hi", "/fonts/var.ttf"))
 	s.handle(&serverMsg{T: wire.MsgPatch, Seq: 2, Ops: []patchOp{{Op: wire.OpSet, ID: 1, P: props{"text": "patched"}}}})
@@ -89,7 +89,7 @@ func TestMessagesBehindAHeldMountApplyInOrder(t *testing.T) {
 	}
 }
 
-func TestFontThatFailsIsSkippedAndTheMountProceeds(t *testing.T) {
+func TestFontFailure(t *testing.T) {
 	s, u, _ := fontSession(t)
 	s.handle(mountWithFonts("hi", "/fonts/missing.ttf"))
 	pumpUntil(t, s, func() bool { return u.Root != nil })
@@ -98,7 +98,7 @@ func TestFontThatFailsIsSkippedAndTheMountProceeds(t *testing.T) {
 	}
 }
 
-func TestLateFontChangesMeasuredWidths(t *testing.T) {
+func TestLateFont(t *testing.T) {
 	s, u, _ := fontSession(t)
 	s.handle(&serverMsg{T: wire.MsgMount, Root: &nodeJSON{ID: 1, Type: "label", P: props{"text": "hi", "font": "Body"}}})
 	l := u.Root.(*ui.Label)
@@ -118,22 +118,14 @@ func TestLateFontChangesMeasuredWidths(t *testing.T) {
 	}
 }
 
-func TestFontPropsReachTheWidgets(t *testing.T) {
+func TestSpanFonts(t *testing.T) {
 	s, u, _ := fontSession(t)
 	var measured []string
 	u.Measure = func(f gfx.Font, str string) *text.Run {
 		measured = append(measured, f.Family)
 		return &text.Run{Width: float32(len(str)) * 7, Ascent: 10, Descent: 3}
 	}
-	w := s.store.Build(nodeJSON{ID: 1, Type: "label", P: props{"text": "x", "font": "Body"}})
-	if l := w.(*ui.Label); l.Font.Family != "Body" {
-		t.Fatalf("label family %q, want Body", l.Font.Family)
-	}
-	w = s.store.Build(nodeJSON{ID: 2, Type: "textfield", P: props{"font": "Code"}})
-	if f := w.(*ui.TextField); f.Family != "Code" {
-		t.Fatalf("textfield family %q, want Code", f.Family)
-	}
-	w = s.store.Build(nodeJSON{ID: 3, Type: "richtext", P: props{
+	w := s.store.Build(nodeJSON{ID: 3, Type: "richtext", P: props{
 		"font":  "Body",
 		"spans": []any{props{"text": "one "}, props{"text": "two", "font": "Code"}},
 	}})

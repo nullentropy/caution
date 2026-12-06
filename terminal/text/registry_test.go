@@ -33,7 +33,7 @@ func width(s *Shaper, f gfx.Font, str string) float32 { return s.Shape(f, 2, str
 
 const sample = "Hamburgefonstiv 0123"
 
-func TestRegisteredFamilyResolvesByWeightAndItalic(t *testing.T) {
+func TestFamilyStyles(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add("custom", parseTestFont(t, gosmallcaps.TTF))
 	reg.Add("custom", parseTestFont(t, gobold.TTF))
@@ -65,7 +65,7 @@ func TestRegisteredFamilyResolvesByWeightAndItalic(t *testing.T) {
 	}
 }
 
-func TestVariableFontShapesAtTheExactWeight(t *testing.T) {
+func TestVariableWeight(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add("var", variableTestFont(t))
 	s := NewShaper(reg)
@@ -79,7 +79,7 @@ func TestVariableFontShapesAtTheExactWeight(t *testing.T) {
 	}
 }
 
-func TestUnknownFamilyFallsBackToTheBuiltInFace(t *testing.T) {
+func TestUnknownFamily(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	f := gfx.NewFont(14, gfx.FontOpts{Family: "nope", Weight: 700, Italic: true})
 	run := s.Shape(f, 2, sample)
@@ -93,7 +93,7 @@ func TestUnknownFamilyFallsBackToTheBuiltInFace(t *testing.T) {
 	}
 }
 
-func TestRuneMissingFromTheAppFaceFallsBack(t *testing.T) {
+func TestMissingRune(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add("var", variableTestFont(t))
 	s := NewShaper(reg)
@@ -110,7 +110,7 @@ func TestRuneMissingFromTheAppFaceFallsBack(t *testing.T) {
 	}
 }
 
-func TestDefaultsApplyToTextNamingNoFamily(t *testing.T) {
+func TestDefaultFamily(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add("var", variableTestFont(t))
 	s := NewShaper(reg)
@@ -129,7 +129,7 @@ func TestDefaultsApplyToTextNamingNoFamily(t *testing.T) {
 	}
 }
 
-func TestFallbackFamiliesFillRunesTheDefaultFaceLacks(t *testing.T) {
+func TestFallbackFamilies(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add("var", variableTestFont(t))
 	s := NewShaper(reg)
@@ -147,7 +147,7 @@ func TestFallbackFamiliesFillRunesTheDefaultFaceLacks(t *testing.T) {
 	}
 }
 
-func TestFontArrivalDropsShapedRunsAndRasterizedGlyphs(t *testing.T) {
+func TestFontArrival(t *testing.T) {
 	reg := NewRegistry()
 	s := NewShaper(reg)
 	a := NewAtlas(reg)

@@ -36,7 +36,7 @@ func (c *sentConn) events() []string {
 	return slices.Clone(c.sent)
 }
 
-func TestPendingInputGoesOutBeforeTheNextEvent(t *testing.T) {
+func TestDebounceFlush(t *testing.T) {
 	c := &sentConn{}
 	s := &Session{ui: ui.New(), conn: c}
 	s.Debounce(1, wire.EvInput, "a", 150*time.Millisecond)
@@ -48,7 +48,7 @@ func TestPendingInputGoesOutBeforeTheNextEvent(t *testing.T) {
 	}
 }
 
-func TestQuietInputSendsItsLastValueOnce(t *testing.T) {
+func TestDebounceQuiet(t *testing.T) {
 	c := &sentConn{}
 	s := &Session{ui: ui.New(), conn: c}
 	s.Debounce(1, wire.EvInput, "a", 50*time.Millisecond)

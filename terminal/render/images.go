@@ -56,6 +56,8 @@ type ImageStore struct {
 	done    []decodedImage
 	dev     gpu.Device
 	frame   uint64
+
+	uploaded bool
 }
 
 func newImageStore(dev gpu.Device) *ImageStore {
@@ -143,7 +145,22 @@ func (s *ImageStore) discardUploads() {
 	s.mu.Unlock()
 }
 
+// only the render thread may call this, since it creates gpu textures and sets uploaded without the lock
+func (s *ImageStore) Upload() bool {
+	if s.upload() {
+		s.uploaded = true
+		return true
+	}
+	return false
+}
+
 func (s *ImageStore) drainUploads() bool {
+	changed := s.upload() || s.uploaded
+	s.uploaded = false
+	return changed
+}
+
+func (s *ImageStore) upload() bool {
 	s.mu.Lock()
 	done := s.done
 	s.done = nil

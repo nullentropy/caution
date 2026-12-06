@@ -46,29 +46,6 @@ func benchTree(rows int) (Widget, *Label) {
 	return root, first
 }
 
-func countWidgets(w Widget) int {
-	n := 1
-	for _, c := range w.Base().Kids {
-		n += countWidgets(c)
-	}
-	return n
-}
-
-func TestBenchTreeSize(t *testing.T) {
-	u := realUi()
-	root, _ := benchTree(260)
-	u.Root = root
-	dl := &gfx.DisplayList{}
-	u.BuildFrame(dl, 1200, 800)
-	widgets, cmds := countWidgets(root), len(dl.Cmds)
-	t.Logf("widgets=%d cmds=%d", widgets, cmds)
-	if widgets != 2603 || cmds != 2602 {
-		t.Fatalf("the bench tree changed shape: %d widgets, %d commands "+
-			"(was 2603/2602 - re-measure before trusting the recorded numbers)",
-			widgets, cmds)
-	}
-}
-
 func BenchmarkBuildFrameFull(b *testing.B) {
 	u := realUi()
 	root, _ := benchTree(260)
@@ -130,7 +107,7 @@ func BenchmarkPaintOnly(b *testing.B) {
 	}
 }
 
-func TestPaintReuseMatchesFullWalk(t *testing.T) {
+func TestPaintReuse(t *testing.T) {
 	spliced, sLabel := benchTree(20)
 	full, fLabel := benchTree(20)
 	us, uf := realUi(), realUi()

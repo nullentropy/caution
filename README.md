@@ -644,9 +644,10 @@ picks, key combos, the mouse's extra buttons, fullscreen, and window focus.
 
 ```
 go run ./cmd/demo              # demo, serving the page script live from web/
-go run ./cmd/bundle            # rebuild term.wasm and app.js after terminal changes
+go run ./cmd/bundle            # rebuild term.wasm, app.js and bundle.hash; run before every tag
 go tool tsgo --noEmit -p .     # typecheck the TypeScript
-go test ./...                  # Go suites
+GOOS=js GOARCH=wasm go vet ./cmd/termwasm/...   # vet the wasm client
+go test ./...                  # Go suites, TestBundleFresh fails if embedded/ is stale
 go run ./cmd/goldens           # browser vs native pixel parity (needs Chrome)
 go run ./cmd/damageprobe       # partial-invalidation pixel identity
 go run ./cmd/loopprobe         # presentation-loop behavior (also -browser, -leaks, -menu)

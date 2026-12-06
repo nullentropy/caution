@@ -50,14 +50,14 @@ func frame(u *UI) *gfx.DisplayList {
 
 const maxPaintedRows = cullH/cullRowH + 2*cullMargin/cullRowH + 2
 
-func TestScrollViewPaintsOnlyVisibleRows(t *testing.T) {
+func TestCullPaint(t *testing.T) {
 	u, _, _ := cullScene()
 	if n := count(frame(u), gfx.CmdText); n == 0 || n > maxPaintedRows {
 		t.Fatalf("painted %d labels of %d rows, want at most %d", n, cullRows, maxPaintedRows)
 	}
 }
 
-func TestInsertFadesOnlyVisibleRows(t *testing.T) {
+func TestCullFade(t *testing.T) {
 	u, sv, _ := cullScene()
 	rows := sv.Kids
 	sv.Kids = nil
@@ -69,7 +69,7 @@ func TestInsertFadesOnlyVisibleRows(t *testing.T) {
 	}
 }
 
-func TestScrolledSpliceMatchesRebuild(t *testing.T) {
+func TestCullSplice(t *testing.T) {
 	u, sv, _ := cullScene()
 	frame(u)
 	for _, dy := range []float32{1000, 37, -400, 5000, -5000} {
@@ -87,7 +87,7 @@ func TestScrolledSpliceMatchesRebuild(t *testing.T) {
 	}
 }
 
-func TestRevealReachesCulledRow(t *testing.T) {
+func TestCullReveal(t *testing.T) {
 	u, sv, rows := cullScene()
 	frame(u)
 	rows[200].RequestReveal()

@@ -45,7 +45,7 @@ func faultFrames(t *testing.T, r *Renderer, dev *fakeDev) {
 	dev.ReadPixels(shot)
 }
 
-func TestRendererSurvivesDeviceLossAtEveryCall(t *testing.T) {
+func TestDeviceLoss(t *testing.T) {
 	clean := newFakeDev()
 	r, err := New(clean)
 	if err != nil {
@@ -67,7 +67,7 @@ func TestRendererSurvivesDeviceLossAtEveryCall(t *testing.T) {
 	}
 }
 
-func TestRendererSurvivesPipelineFailures(t *testing.T) {
+func TestPipelineFailure(t *testing.T) {
 	dev := newFakeDev()
 	dev.FailPipelinesAfter = 1
 	r, err := New(dev)
@@ -82,7 +82,7 @@ func TestRendererSurvivesPipelineFailures(t *testing.T) {
 	}
 }
 
-func TestLostDeviceStopsFrames(t *testing.T) {
+func TestLostDevice(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -115,7 +115,7 @@ func imageFrame(t *testing.T, dev *fakeDev) (*Renderer, FrameResult) {
 	return r, r.Render(dl, gfx.Hex("#16181d"), Frame{ViewW: 100, ViewH: 100, DevW: 200, DevH: 200})
 }
 
-func TestFailedImageAllocationKeepsDrawing(t *testing.T) {
+func TestImageAllocFails(t *testing.T) {
 	is8 := func(w, h int) bool { return w == 8 && h == 8 }
 	for name, set := range map[string]func(*fakeDev){
 		"texture": func(d *fakeDev) { d.FailTexture = is8 },
@@ -138,7 +138,7 @@ func TestFailedImageAllocationKeepsDrawing(t *testing.T) {
 	}
 }
 
-func TestFailedSceneAllocationStops(t *testing.T) {
+func TestSceneAllocFails(t *testing.T) {
 	dev := newFakeDev()
 	dev.FailTexture = func(w, h int) bool { return w == 200 && h == 200 }
 	r, res := imageFrame(t, dev)
@@ -150,7 +150,7 @@ func TestFailedSceneAllocationStops(t *testing.T) {
 	}
 }
 
-func TestFailedLayerAllocationStops(t *testing.T) {
+func TestLayerAllocFails(t *testing.T) {
 	dev := newFakeDev()
 	dev.FailTexture = func(w, h int) bool { return w == 80 && h == 40 }
 	r, err := New(dev)
@@ -168,7 +168,7 @@ func TestFailedLayerAllocationStops(t *testing.T) {
 	}
 }
 
-func TestEmptyFrameDrawsNothing(t *testing.T) {
+func TestEmptyFrame(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -183,7 +183,7 @@ func TestEmptyFrameDrawsNothing(t *testing.T) {
 	}
 }
 
-func TestStoppedRendererDropsDecodedImages(t *testing.T) {
+func TestStoppedDropsImages(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -198,7 +198,7 @@ func TestStoppedRendererDropsDecodedImages(t *testing.T) {
 	}
 }
 
-func TestNewReleasesPipelineWhenAtlasFails(t *testing.T) {
+func TestAtlasFails(t *testing.T) {
 	dev := newFakeDev()
 	dev.FailTexture = func(w, h int) bool { return true }
 	if _, err := New(dev); err == nil {

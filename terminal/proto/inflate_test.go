@@ -15,7 +15,7 @@ type nullSink struct{}
 func (nullSink) Event(int, wire.Event, any)                   {}
 func (nullSink) Debounce(int, wire.Event, any, time.Duration) {}
 
-func TestFocusedFieldValueSetsHonorLocalEchoAndOverride(t *testing.T) {
+func TestFieldEcho(t *testing.T) {
 	s := &Session{ui: ui.New()}
 	s.store = NewNodeStore(nullSink{})
 	w := s.store.Build(nodeJSON{ID: 1, Type: "textfield", P: props{"value": "draft"}})
@@ -38,7 +38,7 @@ func TestFocusedFieldValueSetsHonorLocalEchoAndOverride(t *testing.T) {
 	}
 }
 
-func TestTextareaSharesTheOverrideContract(t *testing.T) {
+func TestTextareaEcho(t *testing.T) {
 	s := &Session{ui: ui.New()}
 	s.store = NewNodeStore(nullSink{})
 	w := s.store.Build(nodeJSON{ID: 1, Type: "textarea", P: props{"value": "a\nb"}})
@@ -55,7 +55,7 @@ func TestTextareaSharesTheOverrideContract(t *testing.T) {
 	}
 }
 
-func TestMountFocusesTheNodeItNames(t *testing.T) {
+func TestMountFocus(t *testing.T) {
 	u := ui.New()
 	u.Measure = func(gfx.Font, string) *text.Run { return &text.Run{} }
 	s := &Session{ui: u}
@@ -69,7 +69,7 @@ func TestMountFocusesTheNodeItNames(t *testing.T) {
 	}
 }
 
-func TestRemoveDropsTheSubtreeAndKeepsTheRest(t *testing.T) {
+func TestRemoveSubtree(t *testing.T) {
 	ns := NewNodeStore(nullSink{})
 	root := ns.Build(nodeJSON{ID: 1, Type: wire.Panel, Kids: []nodeJSON{
 		{ID: 2, Type: wire.Panel, Kids: []nodeJSON{{ID: 3, Type: wire.Panel}}},
@@ -90,7 +90,7 @@ func TestRemoveDropsTheSubtreeAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-func TestSetOpPropsKeepReplaceOrReset(t *testing.T) {
+func TestSetReset(t *testing.T) {
 	ns := NewNodeStore(nullSink{})
 	w := ns.Build(nodeJSON{ID: 1, Type: wire.Split, P: props{"pos": 120.0, "pinEnd": true}})
 	sv := w.(*ui.SplitView)
@@ -114,7 +114,7 @@ func TestSetOpPropsKeepReplaceOrReset(t *testing.T) {
 	}
 }
 
-func TestAUniformSetDamagesTheShaderPane(t *testing.T) {
+func TestUniformDamage(t *testing.T) {
 	ns := NewNodeStore(nullSink{})
 	w := ns.Build(nodeJSON{ID: 1, Type: wire.Shader, P: props{"frag": "f", "uniforms": props{"u_now": 1.0}}})
 	sp := w.(*ui.ShaderPane)

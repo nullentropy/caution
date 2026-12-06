@@ -22,7 +22,7 @@ func fakeCheckout(t *testing.T) (root, nested string) {
 	return root, nested
 }
 
-// resolves symlinks so comparisons survive macOS /var -> /private/var
+// macos temp dirs sit behind the /var symlink
 func realpath(t *testing.T, p string) string {
 	t.Helper()
 	r, err := filepath.EvalSymlinks(p)
@@ -32,7 +32,7 @@ func realpath(t *testing.T, p string) string {
 	return r
 }
 
-func TestSourceRootFoundFromNestedDir(t *testing.T) {
+func TestSourceRoot(t *testing.T) {
 	root, nested := fakeCheckout(t)
 	t.Chdir(nested)
 	got, err := SourceRoot()
@@ -51,7 +51,7 @@ func TestSourceRootFoundFromNestedDir(t *testing.T) {
 	}
 }
 
-func TestResolveEntryFallsBackAndPassesThrough(t *testing.T) {
+func TestResolveEntry(t *testing.T) {
 	root, nested := fakeCheckout(t)
 	t.Chdir(nested)
 
@@ -72,7 +72,7 @@ func TestResolveEntryFallsBackAndPassesThrough(t *testing.T) {
 	}
 }
 
-func TestSourceRootErrorsOutsideACheckout(t *testing.T) {
+func TestNoCheckout(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if root, err := SourceRoot(); err == nil {
 		t.Fatalf("SourceRoot outside a checkout returned %q, want an error", root)

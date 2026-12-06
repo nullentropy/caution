@@ -164,7 +164,7 @@ export function hostCallbacks(canvas: HTMLCanvasElement): HostCallbacks & { bind
       void navigator.clipboard.writeText(text).catch(() => {});
     },
     saveFile(name, data) {
-      const url = URL.createObjectURL(new Blob([data]));
+      const url = URL.createObjectURL(new Blob([new Uint8Array(data)]));
       const a = document.createElement('a');
       a.href = url;
       a.download = name;

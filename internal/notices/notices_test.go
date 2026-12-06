@@ -16,7 +16,7 @@ import (
 
 const root = "../.."
 
-func TestCommittedNoticesAreCurrent(t *testing.T) {
+func TestNoticesFresh(t *testing.T) {
 	builds, err := Repo(root)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestCommittedNoticesAreCurrent(t *testing.T) {
 	}
 }
 
-func TestVendoredFilesHaveNotices(t *testing.T) {
+func TestVendoredCovered(t *testing.T) {
 	var covered []string
 	for _, e := range extras {
 		if e.module == caution {
@@ -73,7 +73,7 @@ func TestVendoredFilesHaveNotices(t *testing.T) {
 	}
 }
 
-func TestBinaryAndPackagesAgree(t *testing.T) {
+func TestBinaryMatches(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "term")
 	cmd := exec.Command("go", "build", "-o", bin, "./cmd/term")
 	cmd.Dir = root
@@ -122,7 +122,7 @@ func TestBinaryAndPackagesAgree(t *testing.T) {
 	}
 }
 
-func TestBinaryOutsideAnyModuleFails(t *testing.T) {
+func TestOutsideModule(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "notices")
 	cmd := exec.Command("go", "build", "-o", bin, "./cmd/notices")
 	cmd.Dir = root
@@ -182,7 +182,7 @@ func workspaceNotices(t *testing.T, imports string) string {
 	return out.String()
 }
 
-func TestWorkspaceAppGetsOnlyWhatItLinks(t *testing.T) {
+func TestLinkedOnly(t *testing.T) {
 	out := workspaceNotices(t, "import \""+caution+"/wire\"\n\nvar _ = wire.EvMenu")
 	for _, name := range []string{"glslang", "SPIRV-Cross", "Noto Emoji font", "GLFW", "github.com/go-text/typesetting"} {
 		if strings.Contains(out, "\n"+name+"\n") || strings.Contains(out, "\n"+name+" ") {
@@ -191,7 +191,7 @@ func TestWorkspaceAppGetsOnlyWhatItLinks(t *testing.T) {
 	}
 }
 
-func TestEmbeddedBrowserTerminalIsCovered(t *testing.T) {
+func TestBrowserTerminal(t *testing.T) {
 	out := workspaceNotices(t, "import _ \""+caution+"\"")
 	for _, name := range []string{"\nNoto Emoji font\n", "\ngithub.com/go-text/typesetting ", "\ngolang.org/x/image "} {
 		if !strings.Contains(out, name) {
@@ -200,7 +200,7 @@ func TestEmbeddedBrowserTerminalIsCovered(t *testing.T) {
 	}
 }
 
-func TestNestedLicenseOfALinkedPackage(t *testing.T) {
+func TestNestedLicense(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"LICENSE": "root terms", "sub/LICENSE": "sub terms", "sub/pkg/x.go": "", "other/LICENSE": "other terms"} {
 		path := filepath.Join(dir, name)
@@ -243,7 +243,7 @@ func TestSameModules(t *testing.T) {
 	}
 }
 
-func TestNestedLicensesMergeAcrossBuilds(t *testing.T) {
+func TestLicenseMerge(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"LICENSE": "root terms", "a/LICENSE": "a terms", "b/LICENSE": "b terms"} {
 		path := filepath.Join(dir, name)
@@ -315,14 +315,14 @@ func TestVendoredApp(t *testing.T) {
 	}
 }
 
-func TestAnyGoFontGetsTheFontNotice(t *testing.T) {
+func TestGoFonts(t *testing.T) {
 	out := workspaceNotices(t, "import _ \"golang.org/x/image/font/gofont/gomono\"")
 	if !strings.Contains(out, "\nGo fonts\n") {
 		t.Fatal("an app that embeds gomono is missing the Go fonts notice")
 	}
 }
 
-func TestSameModuleFromTwoDirectories(t *testing.T) {
+func TestTwoDirs(t *testing.T) {
 	vendored, cached := t.TempDir(), t.TempDir()
 	for path, body := range map[string]string{
 		filepath.Join(vendored, "LICENSE"):        "root terms",

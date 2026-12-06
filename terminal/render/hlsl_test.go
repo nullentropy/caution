@@ -157,7 +157,7 @@ func checkGlslang(t *testing.T, name, stage, src string) {
 	}
 }
 
-func TestHLSLForD3D11(t *testing.T) {
+func TestHLSL(t *testing.T) {
 	vs := compileHLSL(t, shaderx.Vertex, vertSrc)
 	fs := compileHLSL(t, shaderx.Fragment, fragSrc)
 	checkCbuffer(t, vs)

@@ -8,7 +8,7 @@ import (
 
 func meas(s string) float32 { return float32(len([]rune(s))) * 7 }
 
-func TestWrapSingleLineFits(t *testing.T) {
+func TestWrapFits(t *testing.T) {
 	got := Wrap(meas, "ab cd", 100)
 	want := []Line{{0, 5}}
 	if !reflect.DeepEqual(got, want) {
@@ -16,7 +16,7 @@ func TestWrapSingleLineFits(t *testing.T) {
 	}
 }
 
-func TestWrapKeepsTrailingSpacesOnALineThatFits(t *testing.T) {
+func TestWrapTrailingSpaces(t *testing.T) {
 	got := Wrap(meas, "ab \ncd  ", 100)
 	want := []Line{{0, 3}, {4, 8}}
 	if !reflect.DeepEqual(got, want) {
@@ -24,7 +24,7 @@ func TestWrapKeepsTrailingSpacesOnALineThatFits(t *testing.T) {
 	}
 }
 
-func TestWrapBreaksAtWordBoundary(t *testing.T) {
+func TestWrapWordBreak(t *testing.T) {
 	got := Wrap(meas, "aaaa aaaa aaaa aaaa", 100)
 	want := []Line{{0, 14}, {15, 19}}
 	if !reflect.DeepEqual(got, want) {
@@ -32,7 +32,7 @@ func TestWrapBreaksAtWordBoundary(t *testing.T) {
 	}
 }
 
-func TestWrapEatsBreakSpaces(t *testing.T) {
+func TestWrapBreakSpaces(t *testing.T) {
 	got := Wrap(meas, "aa   bb", 30)
 	want := []Line{{0, 2}, {5, 7}}
 	if !reflect.DeepEqual(got, want) {
@@ -40,7 +40,7 @@ func TestWrapEatsBreakSpaces(t *testing.T) {
 	}
 }
 
-func TestWrapHardBreaksOverlongWord(t *testing.T) {
+func TestWrapLongWord(t *testing.T) {
 	got := Wrap(meas, "aaaaaaaaaaaaaaa", 70)
 	want := []Line{{0, 10}, {10, 15}}
 	if !reflect.DeepEqual(got, want) {
@@ -48,7 +48,7 @@ func TestWrapHardBreaksOverlongWord(t *testing.T) {
 	}
 }
 
-func TestWrapHonorsNewlines(t *testing.T) {
+func TestWrapNewlines(t *testing.T) {
 	got := Wrap(meas, "ab\n\ncd", 100)
 	want := []Line{{0, 2}, {3, 3}, {4, 6}}
 	if !reflect.DeepEqual(got, want) {
@@ -56,7 +56,7 @@ func TestWrapHonorsNewlines(t *testing.T) {
 	}
 }
 
-func TestWrapTrailingNewlineYieldsEmptyLine(t *testing.T) {
+func TestWrapTrailingNewline(t *testing.T) {
 	got := Wrap(meas, "ab\n", 100)
 	want := []Line{{0, 2}, {3, 3}}
 	if !reflect.DeepEqual(got, want) {
@@ -64,7 +64,7 @@ func TestWrapTrailingNewlineYieldsEmptyLine(t *testing.T) {
 	}
 }
 
-func TestWrapEmptyString(t *testing.T) {
+func TestWrapEmpty(t *testing.T) {
 	got := Wrap(meas, "", 100)
 	want := []Line{{0, 0}}
 	if !reflect.DeepEqual(got, want) {
@@ -72,7 +72,7 @@ func TestWrapEmptyString(t *testing.T) {
 	}
 }
 
-func TestWrapMultibyteOffsetsAreBytes(t *testing.T) {
+func TestWrapMultibyte(t *testing.T) {
 	got := Wrap(meas, "éé éé", 30)
 	want := []Line{{0, 4}, {5, 9}}
 	if !reflect.DeepEqual(got, want) {
@@ -80,7 +80,7 @@ func TestWrapMultibyteOffsetsAreBytes(t *testing.T) {
 	}
 }
 
-func TestWrapAlwaysAdvances(t *testing.T) {
+func TestWrapAdvances(t *testing.T) {
 	got := Wrap(meas, "abc", 1)
 	want := []Line{{0, 1}, {1, 2}, {2, 3}}
 	if !reflect.DeepEqual(got, want) {
@@ -88,7 +88,7 @@ func TestWrapAlwaysAdvances(t *testing.T) {
 	}
 }
 
-func TestWrapCostFollowsTheLineNotTheParagraph(t *testing.T) {
+func TestWrapCost(t *testing.T) {
 	s := strings.Repeat("lorem ipsum dolor sit amet ", 4000)
 	measured := 0
 	lines := WrapRanges(func(start, end int) float32 {

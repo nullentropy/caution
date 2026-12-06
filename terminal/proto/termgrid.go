@@ -21,6 +21,7 @@ func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
 	if o, ok := p[wire.PropCursor].(props); ok {
 		f := func(k string) int { n, _ := num(o[k]); return int(n) }
 		t.Caret.X, t.Caret.Y = f("x"), f("y")
+		t.Caret.Cells = f("w")
 		x, y := t.Caret.X, t.Caret.Y
 		t.Caret.Visible, _ = boolean(o["v"])
 		t.Caret.Blink, _ = boolean(o["blink"])
@@ -48,17 +49,24 @@ func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
 			x, _ := num(o["x"])
 			r.X = int(x)
 			r.Text, _ = str(o["t"])
-			r.Fg, r.Bg = color(o["f"]), color(o["b"])
+			w, _ := num(o["w"])
+			r.Cells = int(w)
+			r.Fg, r.Bg, r.UnderColor = color(o["f"]), color(o["b"]), color(o["uc"])
 			r.Bold, _ = boolean(o["bo"])
 			r.Italic, _ = boolean(o["it"])
 			r.Under, _ = boolean(o["u"])
 			r.Strike, _ = boolean(o["s"])
+			r.Faint, _ = boolean(o["fa"])
+			r.UnderStyle, _ = str(o["us"])
 			runs = append(runs, r)
 		}
 		t.Lines[y] = runs
 	}
 	if subscribed(p, wire.EvTermInput) {
 		t.OnInput = func(v map[string]any) { sink.Event(id, wire.EvTermInput, v) }
+	}
+	if subscribed(p, wire.EvTermFocus) {
+		t.OnFocus = func(f bool) { sink.Event(id, wire.EvTermFocus, f) }
 	}
 	if subscribed(p, wire.EvTermMouse) {
 		t.OnMouse = func(v map[string]any) { sink.Event(id, wire.EvTermMouse, v) }

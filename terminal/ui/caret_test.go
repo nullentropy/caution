@@ -20,7 +20,7 @@ func focusedField(t *testing.T) (*UI, *TextField) {
 	return u, tf
 }
 
-func TestCaretBlinksOnlyWhileWindowActive(t *testing.T) {
+func TestCaretBlink(t *testing.T) {
 	u, tf := focusedField(t)
 	if d := u.TickIn(); d <= 0 || d > tfBlink {
 		t.Fatalf("focused field in an active window: tick %v, want a blink phase", d)
@@ -44,7 +44,7 @@ func TestCaretBlinksOnlyWhileWindowActive(t *testing.T) {
 	}
 }
 
-func TestCaretSettlesSolidAfterIdle(t *testing.T) {
+func TestCaretIdle(t *testing.T) {
 	u, tf := focusedField(t)
 
 	tf.lastActivity = time.Now().Add(-tfBlinkFor + 100*time.Millisecond)

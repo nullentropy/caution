@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestAnUntitledDialogGivesItsChildrenTheWholeCard(t *testing.T) {
+func TestUntitledDialog(t *testing.T) {
 	u := realUi()
 	root := NewPanel()
 	d := NewDialog()

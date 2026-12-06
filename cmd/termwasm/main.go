@@ -102,7 +102,7 @@ func main() {
 		js.CopyBytesToJS(b, data)
 		call("saveFile", name, b)
 	}
-	r.Images.OnLoad = func() { u.InvalidateAll() }
+	r.Images.OnLoad = func() { call("invalidate") }
 
 	sid := ""
 	if v := host().Get("sid"); v.Type() == js.TypeString {
@@ -185,6 +185,9 @@ func paint(_ js.Value, a []js.Value) any {
 			sess.NoteResize(int(w), int(h))
 		}
 		lastW, lastH = w, h
+	}
+	if r.Images.Upload() {
+		u.InvalidateAll()
 	}
 	sess.Pump()
 	fr := render.Frame{ViewW: w, ViewH: h, DevW: devW, DevH: devH, Time: now}

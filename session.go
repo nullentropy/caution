@@ -37,7 +37,9 @@ type Session struct {
 	nextID  int
 	seq     int
 	ops     []any
-	updates chan func()
+	upMu    sync.Mutex
+	updates []func()
+	wake    chan struct{}
 	done    chan struct{}
 	closing chan struct{}
 	closed  sync.Once
@@ -224,7 +226,7 @@ func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
 			token:        newToken(opts.Instance),
 			conns:        make(chan adoptedConn, 1),
 			nodes:        map[int]*Node{},
-			updates:      make(chan func(), 64),
+			wake:         make(chan struct{}, 1),
 			done:         make(chan struct{}),
 			closing:      make(chan struct{}),
 			grace:        grace,
@@ -290,9 +292,25 @@ func originChecker(allowed []string) func(*http.Request) bool {
 
 func (s *Session) Update(fn func()) {
 	select {
-	case s.updates <- fn:
 	case <-s.done:
+		return
+	default:
 	}
+	s.upMu.Lock()
+	s.updates = append(s.updates, fn)
+	s.upMu.Unlock()
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Session) takeUpdates() []func() {
+	s.upMu.Lock()
+	defer s.upMu.Unlock()
+	fns := s.updates
+	s.updates = nil
+	return fns
 }
 
 func (s *Session) Done() <-chan struct{} { return s.done }
@@ -501,7 +519,7 @@ func (s *Session) OnIdle(after time.Duration, fn func(idle bool)) {
 
 func normalizeCombo(combo string) string {
 	parts := strings.Split(strings.ToLower(combo), "+")
-	// Splitting "cmd++" on "+" leaves two empty parts where the plus key was.
+	// "cmd++" splits into two empty parts where the plus key was
 	if n := len(parts); n >= 2 && parts[n-1] == "" && parts[n-2] == "" {
 		parts = append(parts[:n-2], "+")
 	}
@@ -597,8 +615,10 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 		case m := <-msgs:
 			s.safely("event handler", func() { s.dispatch(m) })
 			s.flush()
-		case fn := <-s.updates:
-			s.safely("update", fn)
+		case <-s.wake:
+			for _, fn := range s.takeUpdates() {
+				s.safely("update", fn)
+			}
 			s.flush()
 		case a := <-s.conns:
 			expire = nil
@@ -1077,7 +1097,7 @@ func (s *Session) dispatch(m clientMsg) {
 			y, _ := v["y"].(float64)
 			n.onRDrop(x, y)
 		}
-	case wire.EvTermInput, wire.EvTermMouse, wire.EvGridSize:
+	case wire.EvTermInput, wire.EvTermMouse, wire.EvGridSize, wire.EvTermFocus:
 		n.dispatchTerm(m.Ev, m.Value)
 	}
 }

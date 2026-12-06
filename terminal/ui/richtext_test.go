@@ -51,7 +51,7 @@ func paintedText(dl *gfx.DisplayList) []placedText {
 	return out
 }
 
-func TestRichTextWrapsAcrossSpanBoundary(t *testing.T) {
+func TestRichWrap(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 50, Span{Text: "foo"}, Span{Text: "bar baz", Bold: true})
 	dl := &gfx.DisplayList{}
@@ -71,7 +71,7 @@ func TestRichTextWrapsAcrossSpanBoundary(t *testing.T) {
 	}
 }
 
-func TestRichTextHeightFollowsMixedFaceWidths(t *testing.T) {
+func TestRichHeight(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 200, Span{Text: "aaaa "}, Span{Text: "bbbb", Mono: true})
 	if h, _ := r.HeightForWidth(80); h != 13 {
@@ -82,7 +82,7 @@ func TestRichTextHeightFollowsMixedFaceWidths(t *testing.T) {
 	}
 }
 
-func TestRichTextSelectionCopiesAcrossSpansAndLines(t *testing.T) {
+func TestRichSelection(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 50, Span{Text: "foo"}, Span{Text: "bar baz", Bold: true})
 	r.Selectable = true
@@ -103,7 +103,7 @@ func TestRichTextSelectionCopiesAcrossSpansAndLines(t *testing.T) {
 	}
 }
 
-func TestRichTextSpanClickFiresActionDragDoesNot(t *testing.T) {
+func TestSpanClick(t *testing.T) {
 	u := richUi()
 	var cursor string
 	u.SetCursor = func(name string) { cursor = name }
@@ -144,7 +144,7 @@ func TestRichTextSpanClickFiresActionDragDoesNot(t *testing.T) {
 	}
 }
 
-func TestRichTextClickWorksWithoutSelection(t *testing.T) {
+func TestSpanClickPlain(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 200, Span{Text: "go", Action: "run"})
 	var fired []string
@@ -156,7 +156,7 @@ func TestRichTextClickWorksWithoutSelection(t *testing.T) {
 	}
 }
 
-func TestRichTextTabsAlignAcrossSpansAndLines(t *testing.T) {
+func TestRichTabs(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 500,
 		Span{Text: "a\tx\n"},
@@ -187,7 +187,7 @@ func TestRichTextTabsAlignAcrossSpansAndLines(t *testing.T) {
 	}
 }
 
-func TestRichTextMonoTabStopsUseMonoColumns(t *testing.T) {
+func TestMonoTabs(t *testing.T) {
 	u := richUi()
 	r := mountRich(u, 500, Span{Text: "\tx\n", Mono: true}, Span{Text: "        x", Mono: true})
 	dl := &gfx.DisplayList{}

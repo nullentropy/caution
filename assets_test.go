@@ -5,10 +5,14 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/nullentropy/caution/cmd/bundle/srchash"
 )
 
-func TestWasmContentNegotiation(t *testing.T) {
+func TestWasmEncoding(t *testing.T) {
 	r := httptest.NewRequest("GET", "/term.wasm", nil)
 	r.Header.Set("Accept-Encoding", "gzip, deflate, br")
 	w := httptest.NewRecorder()
@@ -43,5 +47,20 @@ func TestWasmContentNegotiation(t *testing.T) {
 	}
 	if !bytes.Equal(raw, want) {
 		t.Fatal("identity body is not the inflation of the embedded artifact")
+	}
+}
+
+func TestBundleFresh(t *testing.T) {
+	b, err := os.ReadFile(srchash.File)
+	if err != nil {
+		t.Fatalf("%v: run go run ./cmd/bundle", err)
+	}
+	goVersion, sum, err := srchash.Compute(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := srchash.Format(goVersion, sum); string(b) != want {
+		t.Fatalf("embedded bundle is stale: %s has %q, sources hash to %q: run go run ./cmd/bundle",
+			srchash.File, strings.TrimSpace(string(b)), strings.TrimSpace(want))
 	}
 }

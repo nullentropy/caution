@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestAuthorizeRefusalIsADeniedMessage(t *testing.T) {
+func TestAuthDenied(t *testing.T) {
 	opts := Options{Authorize: func(*http.Request) (any, error) { return nil, errors.New("signed out") }}
 	tc := dialSessionOpts(t, func(*Session) *Node { return Panel() }, opts)
 	if m := tc.read(); m["t"] != "denied" {
@@ -19,7 +19,7 @@ func TestAuthorizeRefusalIsADeniedMessage(t *testing.T) {
 	}
 }
 
-func TestCloseEndsTheSessionAndTheNextConnectMountsFresh(t *testing.T) {
+func TestCloseFresh(t *testing.T) {
 	mounts := make(chan *Session, 4)
 	tc := dialSession(t, func(s *Session) *Node {
 		mounts <- s
@@ -50,7 +50,7 @@ func TestCloseEndsTheSessionAndTheNextConnectMountsFresh(t *testing.T) {
 	}
 }
 
-func TestResumeGraceIsAnOption(t *testing.T) {
+func TestResumeGrace(t *testing.T) {
 	mounts := make(chan *Session, 4)
 	tc := dialSessionOpts(t, func(s *Session) *Node {
 		mounts <- s
@@ -72,7 +72,7 @@ func TestResumeGraceIsAnOption(t *testing.T) {
 	}
 }
 
-func TestCookiesRideMountAndPatches(t *testing.T) {
+func TestCookies(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
@@ -93,7 +93,7 @@ func TestCookiesRideMountAndPatches(t *testing.T) {
 	}
 }
 
-func TestCookieSetWhileDisconnectedArrivesOnResume(t *testing.T) {
+func TestCookieResume(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s

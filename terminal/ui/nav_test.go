@@ -2,7 +2,7 @@ package ui
 
 import "testing"
 
-func TestUpAndDownGoToOnNavAndLeaveTheCaret(t *testing.T) {
+func TestNavKeys(t *testing.T) {
 	u, a := focusedField(t)
 	var dirs []int
 	a.OnNav = func(dir int) { dirs = append(dirs, dir) }
@@ -23,7 +23,7 @@ func TestUpAndDownGoToOnNavAndLeaveTheCaret(t *testing.T) {
 	}
 }
 
-func TestUpAndDownMoveTheCaretWithoutOnNavOrWithModifier(t *testing.T) {
+func TestNavCaret(t *testing.T) {
 	u, a := focusedField(t)
 	for _, r := range "abc" {
 		u.CharInput(r)

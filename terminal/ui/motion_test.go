@@ -27,7 +27,7 @@ func insertRow(u *UI, root *Panel, noFade bool) *gfx.DisplayList {
 	return dl
 }
 
-func TestInsertFadesAndSlidesByDefault(t *testing.T) {
+func TestInsertMotion(t *testing.T) {
 	u := fakeUi()
 	dl := insertRow(u, NewPanel(), false)
 	if count(dl, gfx.CmdLayerBegin) == 0 {
@@ -38,7 +38,7 @@ func TestInsertFadesAndSlidesByDefault(t *testing.T) {
 	}
 }
 
-func TestReducedMotionSnaps(t *testing.T) {
+func TestReducedMotion(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		motion Motion
@@ -60,7 +60,7 @@ func TestReducedMotionSnaps(t *testing.T) {
 	}
 }
 
-func TestSessionFullOverridesSystem(t *testing.T) {
+func TestMotionOverride(t *testing.T) {
 	u := fakeUi()
 	u.SetMotion(MotionFull)
 	u.SetSystemReducedMotion(true)
@@ -69,7 +69,7 @@ func TestSessionFullOverridesSystem(t *testing.T) {
 	}
 }
 
-func TestNoFadeSubtreeSkipsFadeButStillSlides(t *testing.T) {
+func TestNoFade(t *testing.T) {
 	u := fakeUi()
 	dl := insertRow(u, NewPanel(), true)
 	if n := count(dl, gfx.CmdLayerBegin); n != 0 {
@@ -80,7 +80,7 @@ func TestNoFadeSubtreeSkipsFadeButStillSlides(t *testing.T) {
 	}
 }
 
-func TestReducedMotionThemeSwitchesAtOnce(t *testing.T) {
+func TestReducedTheme(t *testing.T) {
 	saved := *Theme["accent"]
 	defer func() { *Theme["accent"] = saved }()
 	u := fakeUi()

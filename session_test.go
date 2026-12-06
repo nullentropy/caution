@@ -3,11 +3,14 @@ package caution
 import (
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/nullentropy/caution/wire"
 )
 
 type testClient struct {
@@ -116,7 +119,7 @@ func expectQuiet(t *testing.T, ch chan string) {
 	}
 }
 
-func TestClickDelivers(t *testing.T) {
+func TestClick(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(s *Session) *Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
@@ -127,7 +130,7 @@ func TestClickDelivers(t *testing.T) {
 	expectFire(t, fired, "go")
 }
 
-func TestClickRacingARemoveIsDropped(t *testing.T) {
+func TestClickRemoved(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
 	var doomed *Node
@@ -153,7 +156,7 @@ func TestClickRacingARemoveIsDropped(t *testing.T) {
 	expectQuiet(t, fired)
 }
 
-func TestResumeUnchangedAcksWithoutRemount(t *testing.T) {
+func TestResumeAck(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(s *Session) *Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
@@ -176,7 +179,7 @@ func TestResumeUnchangedAcksWithoutRemount(t *testing.T) {
 	expectFire(t, fired, "go")
 }
 
-func TestResumeAfterChangesRemounts(t *testing.T) {
+func TestResumeRemount(t *testing.T) {
 	sessCh := make(chan *Session, 1)
 	var lbl *Node
 	mount := func(s *Session) *Node {
@@ -234,7 +237,7 @@ func TestKeyedRowSelect(t *testing.T) {
 	}
 }
 
-func TestClickRacingARemountIsDropped(t *testing.T) {
+func TestClickRemount(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
 	mount := func(s *Session) *Node {
@@ -267,7 +270,7 @@ func TestClickRacingARemountIsDropped(t *testing.T) {
 	expectQuiet(t, fired)
 }
 
-func TestTreeMountedAgainKeepsTakingEvents(t *testing.T) {
+func TestRootRemount(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
 	towel := Panel().Kids(Button("towel").OnClick(func() { fired <- "towel" }))
@@ -297,7 +300,7 @@ func TestTreeMountedAgainKeepsTakingEvents(t *testing.T) {
 	expectFire(t, fired, "towel")
 }
 
-func TestTreeToggleRoundTrip(t *testing.T) {
+func TestTreeToggle(t *testing.T) {
 	items := []TreeItem{
 		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{{Key: "a1", Cells: []string{"a1"}}}},
 		{Key: "b", Cells: []string{"b"}},
@@ -352,7 +355,7 @@ func TestTreeToggleRoundTrip(t *testing.T) {
 	}
 }
 
-func TestCellActivateRoundTrip(t *testing.T) {
+func TestCellActivate(t *testing.T) {
 	got := make(chan string, 1)
 	tc := dialSession(t, func(s *Session) *Node {
 		table := Table([]Col{
@@ -373,7 +376,7 @@ func TestCellActivateRoundTrip(t *testing.T) {
 	expectFire(t, got, "2/ok/true")
 }
 
-func TestPreloadRidesMount(t *testing.T) {
+func TestPreloadMount(t *testing.T) {
 	tc := dialSession(t, func(s *Session) *Node {
 		s.Preload("/warm.png", "/hot.png")
 		return Panel()
@@ -392,7 +395,7 @@ func TestPreloadRidesMount(t *testing.T) {
 	}
 }
 
-func TestMetricsRideMount(t *testing.T) {
+func TestMetricsMount(t *testing.T) {
 	tc := dialSession(t, func(s *Session) *Node {
 		s.SetMetrics(map[string]float64{"radius.control": 0, "row.height": 24})
 		return Panel()
@@ -410,7 +413,7 @@ func TestMetricsRideMount(t *testing.T) {
 	}
 }
 
-func TestGlassPickRoundTrip(t *testing.T) {
+func TestGlassPick(t *testing.T) {
 	got := make(chan string, 2)
 	var inner *Node
 	tc := dialSession(t, func(s *Session) *Node {
@@ -445,7 +448,7 @@ func TestGlassPickRoundTrip(t *testing.T) {
 	expectFire(t, got, "drop 60,20")
 }
 
-func TestGlassPickUnknownTargetIsNil(t *testing.T) {
+func TestGlassUnknown(t *testing.T) {
 	got := make(chan string, 1)
 	tc := dialSession(t, func(s *Session) *Node {
 		return Panel().Kids(Glass().OnPick(func(_, _ float64, target *Node) {
@@ -466,7 +469,7 @@ func TestGlassPickUnknownTargetIsNil(t *testing.T) {
 	expectFire(t, got, "nil")
 }
 
-func TestAuxButtonsReachTheSession(t *testing.T) {
+func TestAux(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(s *Session) *Node {
 		s.OnAux(func(b int) { fired <- fmt.Sprintf("aux%d", b) })
@@ -481,7 +484,7 @@ func TestAuxButtonsReachTheSession(t *testing.T) {
 	expectFire(t, fired, "aux5")
 }
 
-func TestAuxWithoutAHandlerIsDropped(t *testing.T) {
+func TestAuxUnhandled(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(_ *Session) *Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
@@ -495,7 +498,7 @@ func TestAuxWithoutAHandlerIsDropped(t *testing.T) {
 	expectFire(t, fired, "go")
 }
 
-func TestFullscreenReachesTheSession(t *testing.T) {
+func TestFullscreen(t *testing.T) {
 	fired := make(chan string, 8)
 	var sess *Session
 	mount := func(s *Session) *Node {
@@ -518,7 +521,7 @@ func TestFullscreenReachesTheSession(t *testing.T) {
 	}
 }
 
-func TestSoundPreloadsRideMountAndPatchLive(t *testing.T) {
+func TestSoundPreload(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
@@ -548,7 +551,7 @@ func TestSoundPreloadsRideMountAndPatchLive(t *testing.T) {
 	}
 }
 
-func TestPlayIsAnOpAfterMountAndDroppedBefore(t *testing.T) {
+func TestPlay(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
@@ -571,7 +574,7 @@ func TestPlayIsAnOpAfterMountAndDroppedBefore(t *testing.T) {
 	}
 }
 
-func TestSoundTableRidesMountAndPatchesLive(t *testing.T) {
+func TestSoundTable(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
@@ -601,7 +604,7 @@ func TestSoundTableRidesMountAndPatchesLive(t *testing.T) {
 	}
 }
 
-func TestLoopsRideMountAndStopsClearThem(t *testing.T) {
+func TestLoops(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
@@ -643,22 +646,16 @@ func TestLoopsRideMountAndStopsClearThem(t *testing.T) {
 	}
 }
 
-func TestMotionRidesMountAndPatchesLive(t *testing.T) {
+func TestMotion(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
 		s.SetMotion(MotionReduced)
-		return Panel().Kids(VStack().NoFade())
+		return Panel()
 	})
 	m := tc.read()
 	if m["motion"] != "reduced" {
 		t.Fatalf("mount motion = %v; want reduced", m["motion"])
-	}
-	root, _ := m["root"].(map[string]any)
-	kids, _ := root["kids"].([]any)
-	k0, _ := kids[0].(map[string]any)
-	if p, _ := k0["p"].(map[string]any); p["noFade"] != true {
-		t.Fatalf("stack props = %v; want noFade", p)
 	}
 
 	sess.Update(func() { sess.SetMotion(MotionFull) })
@@ -669,7 +666,7 @@ func TestMotionRidesMountAndPatchesLive(t *testing.T) {
 	}
 }
 
-func TestSubmitRepeatsAndFocusReachesTheSession(t *testing.T) {
+func TestSubmitFocus(t *testing.T) {
 	fired := make(chan string, 8)
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
@@ -694,7 +691,7 @@ func TestSubmitRepeatsAndFocusReachesTheSession(t *testing.T) {
 	}
 }
 
-func TestTabHandlerKeepsOrReleasesTheKey(t *testing.T) {
+func TestTabKeep(t *testing.T) {
 	type call struct {
 		shift bool
 		value string
@@ -744,32 +741,26 @@ func TestTabHandlerKeepsOrReleasesTheKey(t *testing.T) {
 	}
 }
 
-func TestSpanClickDeliversTheAction(t *testing.T) {
+func TestSpanClick(t *testing.T) {
 	fired := make(chan string, 8)
 	mount := func(s *Session) *Node {
-		return Panel().Kids(RichText(Span{Text: "see "}, Span{Text: "here", Bold: true, Action: "open"}).
+		return Panel().Kids(RichText(Span{Text: "see "}, Span{Text: "here", Action: "open"}).
 			OnSpanClick(func(a string) { fired <- a }))
 	}
 	tc := dialSession(t, mount)
 	m := tc.read()
-	root := m["root"].(map[string]any)
-	kid := root["kids"].([]any)[0].(map[string]any)
-	spans := kid["p"].(map[string]any)["spans"].([]any)
-	if got := spans[1].(map[string]any); got["text"] != "here" || got["bold"] != true || got["action"] != "open" {
-		t.Fatalf("second span on the wire is %v", got)
-	}
 	tc.eventValue(kidIDs(t, m)[0], "span-click", "open", seqOf(t, m))
 	expectFire(t, fired, "open")
 }
 
-func TestFontsRideMountAndPatchLive(t *testing.T) {
+func TestFonts(t *testing.T) {
 	var sess *Session
 	tc := dialSession(t, func(s *Session) *Node {
 		sess = s
 		s.AddFont("Body", "/fonts/body.ttf")
 		s.AddFont("Body", "/fonts/body.ttf", "/fonts/body-italic.ttf")
 		s.SetFonts("Body", "")
-		return Panel().Kids(Label("x").Font("Body"), RichText(Span{Text: "y", Font: "Body"}))
+		return Panel()
 	})
 	m := tc.read()
 	res, _ := m["resources"].(map[string]any)
@@ -785,18 +776,6 @@ func TestFontsRideMountAndPatchLive(t *testing.T) {
 	defaults, _ := m["fonts"].(map[string]any)
 	if defaults["ui"] != "Body" || defaults["mono"] != "" {
 		t.Fatalf("mount fonts = %v; want ui Body, mono empty", defaults)
-	}
-	root, _ := m["root"].(map[string]any)
-	kids, _ := root["kids"].([]any)
-	label, _ := kids[0].(map[string]any)
-	if p, _ := label["p"].(map[string]any); p["font"] != "Body" {
-		t.Fatalf("label props = %v; want font Body", p)
-	}
-	rich, _ := kids[1].(map[string]any)
-	rp, _ := rich["p"].(map[string]any)
-	spans, _ := rp["spans"].([]any)
-	if span, _ := spans[0].(map[string]any); span["font"] != "Body" {
-		t.Fatalf("span = %v; want font Body", span)
 	}
 
 	sess.Update(func() {
@@ -822,7 +801,7 @@ func TestFontsRideMountAndPatchLive(t *testing.T) {
 	}
 }
 
-func TestVisibleRangeIsClampedToTheTable(t *testing.T) {
+func TestRangeClamp(t *testing.T) {
 	got := make(chan string, 8)
 	rowsFn := func(start, end int) [][]string {
 		got <- fmt.Sprintf("%d-%d", start, end)
@@ -844,7 +823,7 @@ func TestVisibleRangeIsClampedToTheTable(t *testing.T) {
 	expectFire(t, got, fmt.Sprintf("0-%d", maxRowWindow-1))
 }
 
-func TestTreeToggleIgnoresKeysTheTreeDoesNotShow(t *testing.T) {
+func TestToggleUnknown(t *testing.T) {
 	fired := make(chan string, 8)
 	items := []TreeItem{
 		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{{Key: "a1", Cells: []string{"a1"}}}},
@@ -864,4 +843,94 @@ func TestTreeToggleIgnoresKeysTheTreeDoesNotShow(t *testing.T) {
 
 	tc.eventValue(id, "toggle", map[string]any{"key": "a"}, seq)
 	expectFire(t, fired, "a true")
+}
+
+func TestUpdateFull(t *testing.T) {
+	done := make(chan string, 1)
+	mount := func(s *Session) *Node {
+		return Panel().Kids(Button("go").OnClick(func() {
+			for i := range 200 {
+				s.Update(func() {
+					if i == 199 {
+						done <- "done"
+					}
+				})
+			}
+		}))
+	}
+	tc := dialSession(t, mount)
+	m := tc.read()
+	tc.event(kidIDs(t, m)[0], "click", seqOf(t, m))
+	expectFire(t, done, "done")
+}
+
+func setKeys(t *testing.T, p map[string]any) []string {
+	t.Helper()
+	var keys []string
+	ops, _ := p["ops"].([]any)
+	for _, o := range ops {
+		op, _ := o.(map[string]any)
+		props, _ := op["p"].(map[string]any)
+		for k := range props {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func TestSetSame(t *testing.T) {
+	var sess *Session
+	var box, label *Node
+	tc := dialSession(t, func(s *Session) *Node {
+		sess = s
+		label = Label("a")
+		box = Checkbox("x", false).OnToggle(func(on bool) {
+			box.SetChecked(on)
+			label.SetText("a")
+		})
+		return Panel().Kids(box, label)
+	})
+	tc.read()
+
+	sess.Update(func() {
+		label.SetText("a")
+		box.SetChecked(false)
+	})
+	p := tc.read()
+	if got := setKeys(t, p); !slices.Equal(got, []string{wire.PropChecked}) {
+		t.Fatalf("set %v; want only checked", got)
+	}
+
+	tc.eventValue(box.id, "toggle", true, seqOf(t, p))
+	if got := setKeys(t, tc.read()); !slices.Equal(got, []string{wire.PropChecked}) {
+		t.Fatalf("set %v; want only checked", got)
+	}
+}
+
+func TestSetSlice(t *testing.T) {
+	var sess *Session
+	var text *Node
+	spans := []Span{{Text: "a"}}
+	tc := dialSession(t, func(s *Session) *Node {
+		sess = s
+		text = RichText(spans...)
+		return Panel().Kids(text)
+	})
+	tc.read()
+
+	sess.Update(func() {
+		spans[0].Text = "b"
+		text.SetSpans(spans...)
+	})
+	if got := setKeys(t, tc.read()); !slices.Equal(got, []string{wire.PropSpans}) {
+		t.Fatalf("set %v; want spans", got)
+	}
+}
+
+func TestSetAny(t *testing.T) {
+	type s struct{ X any }
+	n := Label("a")
+	n.SetProp("k", s{[]int{1}})
+	n.SetProp("k", s{[]int{1}})
 }

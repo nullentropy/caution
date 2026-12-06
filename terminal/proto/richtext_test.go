@@ -24,7 +24,7 @@ func (r *recordingSink) Debounce(id int, ev wire.Event, value any, _ time.Durati
 	r.Event(id, ev, value)
 }
 
-func TestRichTextSpansInflateReplaceAndClickBack(t *testing.T) {
+func TestRichTextSpans(t *testing.T) {
 	sink := &recordingSink{}
 	s := &Session{ui: ui.New()}
 	s.store = NewNodeStore(sink)

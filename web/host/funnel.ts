@@ -20,6 +20,7 @@ export class Funnel {
   private ta: HTMLTextAreaElement | null = null;
   private active = false;
   private releasing = false;
+  private composing = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -48,6 +49,7 @@ export class Funnel {
     ta.style.top = `${origin.top + y}px`;
     ta.style.width = `${Math.max(20, w)}px`;
     ta.style.height = `${Math.max(16, h)}px`;
+    if (this.composing) return;
     if (ta.value !== value) ta.value = value;
     const s = unitAt(value, Math.min(selStart, selEnd));
     const e = unitAt(value, Math.max(selStart, selEnd));
@@ -102,7 +104,15 @@ export class Funnel {
     document.addEventListener('selectionchange', () => {
       if (this.active && document.activeElement === ta) this.report(false);
     });
+    ta.addEventListener('compositionstart', () => {
+      this.composing = true;
+    });
+    ta.addEventListener('compositionend', () => {
+      this.composing = false;
+      this.sync();
+    });
     ta.addEventListener('blur', () => {
+      this.composing = false;
       if (!this.releasing && this.active) {
         this.active = false;
         this.term.blur();

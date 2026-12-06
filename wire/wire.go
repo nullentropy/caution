@@ -87,6 +87,7 @@ const (
 	EvTermInput Event = "term-input"
 	EvTermMouse Event = "term-mouse"
 	EvGridSize  Event = "grid-size"
+	EvTermFocus Event = "term-focus"
 
 	EvResize     Event = "resize"
 	EvMenu       Event = "menu"

@@ -85,7 +85,6 @@ func Launch(bin string, w, h int) (*Client, error) {
 		return nil, err
 	}
 
-	// chrome prints the browser endpoint on stderr once the debugger is up
 	wsURL := make(chan string, 1)
 	go func() {
 		sc := bufio.NewScanner(stderr)

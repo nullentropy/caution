@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestEnterSubmitsEveryTimeAndBlurNever(t *testing.T) {
+func TestFieldSubmit(t *testing.T) {
 	u, tf := focusedField(t)
 	var commits, submits []string
 	tf.OnCommit = func(v string) { commits = append(commits, v) }
@@ -27,7 +27,7 @@ func TestEnterSubmitsEveryTimeAndBlurNever(t *testing.T) {
 	}
 }
 
-func TestTextAreaSubmitsOnCmdEnterOnly(t *testing.T) {
+func TestAreaSubmit(t *testing.T) {
 	u := realUi()
 	ta := NewTextArea()
 	u.Root = ta

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestAddingANodeToANewParentTakesItFromTheOld(t *testing.T) {
+func TestReparent(t *testing.T) {
 	a, b, c := Panel(), Panel(), Panel()
 	a.Add(c)
 	b.Add(c)
@@ -15,7 +15,7 @@ func TestAddingANodeToANewParentTakesItFromTheOld(t *testing.T) {
 	}
 }
 
-func TestReAddingANodeToItsParentSendsMove(t *testing.T) {
+func TestReAddMove(t *testing.T) {
 	a, b, c := Label("a"), Label("b"), Label("c")
 	s := liveSession(Panel().Kids(a, b, c))
 	s.root.Add(a)
@@ -31,7 +31,7 @@ func TestReAddingANodeToItsParentSendsMove(t *testing.T) {
 	}
 }
 
-func TestAddingANodeToAnotherParentSendsMoveAndKeepsItsBirth(t *testing.T) {
+func TestMoveKeepsBirth(t *testing.T) {
 	x := Label("x")
 	p1, p2 := Panel().Kids(x), Panel()
 	s := liveSession(Panel().Kids(p1, p2))
@@ -47,7 +47,7 @@ func TestAddingANodeToAnotherParentSendsMoveAndKeepsItsBirth(t *testing.T) {
 	}
 }
 
-func TestInsertPlacesANewChildAtTheIndex(t *testing.T) {
+func TestInsertIndex(t *testing.T) {
 	a, c := Label("a"), Label("c")
 	s := liveSession(Panel().Kids(a, c))
 	b := Label("b")
@@ -61,7 +61,7 @@ func TestInsertPlacesANewChildAtTheIndex(t *testing.T) {
 	}
 }
 
-func TestInsertingAnAttachedNodeAtAnIndexSendsMove(t *testing.T) {
+func TestInsertMove(t *testing.T) {
 	a, b, c := Label("a"), Label("b"), Label("c")
 	s := liveSession(Panel().Kids(a, b, c))
 	s.root.Insert(0, c)
@@ -74,7 +74,7 @@ func TestInsertingAnAttachedNodeAtAnIndexSendsMove(t *testing.T) {
 	}
 }
 
-func TestInsertClampsTheIndexLikeTheTerminal(t *testing.T) {
+func TestInsertClamp(t *testing.T) {
 	a := Label("a")
 	s := liveSession(Panel().Kids(a))
 	b, c := Label("b"), Label("c")
@@ -90,7 +90,7 @@ func TestInsertClampsTheIndexLikeTheTerminal(t *testing.T) {
 	}
 }
 
-func TestMoveFollowsAnInsertQueuedInTheSameBatch(t *testing.T) {
+func TestMoveAfterInsert(t *testing.T) {
 	s := liveSession(Panel())
 	box, x := Panel(), Label("x")
 	s.root.Add(box)
@@ -104,7 +104,7 @@ func TestMoveFollowsAnInsertQueuedInTheSameBatch(t *testing.T) {
 	}
 }
 
-func TestAddingANodeUnderItsOwnSubtreePanics(t *testing.T) {
+func TestCyclePanics(t *testing.T) {
 	inner := Panel()
 	outer := Panel().Kids(inner)
 	liveSession(Panel().Kids(outer))
@@ -116,7 +116,7 @@ func TestAddingANodeUnderItsOwnSubtreePanics(t *testing.T) {
 	inner.Add(outer)
 }
 
-func TestANodeFromAnotherSessionIsInsertedNotMoved(t *testing.T) {
+func TestCrossSession(t *testing.T) {
 	x := Label("x")
 	liveSession(Panel().Kids(x))
 	s := liveSession(Panel())

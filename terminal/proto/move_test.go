@@ -24,7 +24,7 @@ func drawFrame(s *Session) *gfx.DisplayList {
 	return dl
 }
 
-func TestMoveKeepsTheWidgetItsStateAndDoesNotFade(t *testing.T) {
+func TestMove(t *testing.T) {
 	u := ui.New()
 	u.Measure = func(gfx.Font, string) *text.Run { return &text.Run{} }
 	s := &Session{ui: u}

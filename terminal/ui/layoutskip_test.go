@@ -177,7 +177,7 @@ var paritySteps = []parityStep{
 	{"quiet frame", 1100, 640, nil},
 }
 
-func TestLayoutSkipMatchesFullLayout(t *testing.T) {
+func TestLayoutSkip(t *testing.T) {
 	defer func() { Metrics = defaultMetrics() }()
 
 	skipUI, skipScene := fakeUi(), newParityScene()
@@ -215,7 +215,7 @@ func compareBounds(t *testing.T, step, path string, got, want Widget) {
 	}
 }
 
-func TestLayoutSkipActuallySkips(t *testing.T) {
+func TestLayoutSkipSkips(t *testing.T) {
 	u, s := fakeUi(), newParityScene()
 	u.Root = s.root
 	u.BuildFrame(&gfx.DisplayList{}, 900, 600)
@@ -235,7 +235,7 @@ func TestLayoutSkipActuallySkips(t *testing.T) {
 	}
 }
 
-func TestGeometricAnimationLaysOutInFull(t *testing.T) {
+func TestAnimationLayout(t *testing.T) {
 	u, s := fakeUi(), newParityScene()
 	u.Root = s.root
 	u.BuildFrame(&gfx.DisplayList{}, 900, 600)

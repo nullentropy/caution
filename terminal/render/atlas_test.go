@@ -16,7 +16,7 @@ func textFrameAt(r *Renderer, s string, size, x float32) {
 	r.Render(dl, gfx.Hex("#16181d"), Frame{ViewW: 1600, ViewH: 600, DevW: 1600, DevH: 600})
 }
 
-func TestAtlasResetMidBatchKeepsQueuedGlyphs(t *testing.T) {
+func TestAtlasReset(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -33,7 +33,7 @@ func TestAtlasResetMidBatchKeepsQueuedGlyphs(t *testing.T) {
 	}
 }
 
-func TestAtlasUploadsOnlyChangedRows(t *testing.T) {
+func TestAtlasRows(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -55,7 +55,7 @@ func TestAtlasUploadsOnlyChangedRows(t *testing.T) {
 	}
 }
 
-func TestDamageFillIsOpaque(t *testing.T) {
+func TestDamageFill(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -78,7 +78,7 @@ func TestDamageFillIsOpaque(t *testing.T) {
 	}
 }
 
-func TestImagesOutsideTextureLimitsShowError(t *testing.T) {
+func TestImageLimits(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -95,7 +95,7 @@ func TestImagesOutsideTextureLimitsShowError(t *testing.T) {
 	}
 }
 
-func TestLayerTallerThanTextureLimitRenders(t *testing.T) {
+func TestTallLayer(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {
@@ -109,7 +109,7 @@ func TestLayerTallerThanTextureLimitRenders(t *testing.T) {
 	r.Render(dl, gfx.Hex("#16181d"), Frame{ViewW: 400, ViewH: 300, DevW: 800, DevH: 600})
 }
 
-func TestFramePastTextureLimitPaintsNothing(t *testing.T) {
+func TestOversizedFrame(t *testing.T) {
 	dev := newFakeDev()
 	r, err := New(dev)
 	if err != nil {

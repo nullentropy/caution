@@ -3,19 +3,24 @@ package ui
 import (
 	"math"
 	"time"
+	"unicode"
 
 	"github.com/nullentropy/caution/terminal/gfx"
+	"github.com/rivo/uniseg"
 )
 
 type TermRun struct {
-	X                           int
-	Text                        string
-	Fg, Bg                      *gfx.Color
-	Bold, Italic, Under, Strike bool
+	X                                  int
+	Text                               string
+	Cells                              int
+	Fg, Bg, UnderColor                 *gfx.Color
+	Bold, Italic, Under, Strike, Faint bool
+	UnderStyle                         string
 }
 
 type TermCursor struct {
 	X, Y    int
+	Cells   int
 	Visible bool
 	Blink   bool
 	Shape   string
@@ -35,19 +40,23 @@ type TermGrid struct {
 	OnInput    func(v map[string]any)
 	OnMouse    func(v map[string]any)
 	OnGridSize func(cols, rows int)
+	OnFocus    func(focused bool)
 
 	focused       bool
 	cols, rows    int
 	swallowUntil  time.Time
+	swallowKey    string
 	lastActivity  time.Time
 	hoverX, hover float32
+	hoverCell     [2]int
 	wheelAcc      float32
+	wheelAccX     float32
 	downCell      [2]int
 	held          int
 }
 
 func NewTermGrid() *TermGrid {
-	t := &TermGrid{FontSize: 14, Fg: gfx.Hex("#d0d0d0"), Bg: gfx.Hex("#1c1c1c"), Lines: map[int][]TermRun{}}
+	t := &TermGrid{FontSize: 14, Fg: gfx.Hex("#d0d0d0"), Bg: gfx.Hex("#1c1c1c"), Lines: map[int][]TermRun{}, hoverCell: [2]int{-1, -1}}
 	t.self = t
 	return t
 }
@@ -99,7 +108,7 @@ func (t *TermGrid) PaintSelf(dl *gfx.DisplayList) {
 			if r.Bg == nil {
 				continue
 			}
-			n := cellCount(r.Text)
+			n := runCells(r)
 			dl.Fill(gfx.R(colX(r.X), top, colX(r.X+n)-colX(r.X), ch), *r.Bg, gfx.Corners{})
 		}
 		for _, r := range runs {
@@ -107,38 +116,86 @@ func (t *TermGrid) PaintSelf(dl *gfx.DisplayList) {
 			if r.Fg != nil {
 				fg = *r.Fg
 			}
+			if r.Faint {
+				fg = gfx.WithAlpha(fg, fg.A*0.5)
+			}
 			x := colX(r.X)
 			t.paintRunText(dl, r, colX, top, ch, fg)
-			n := float32(cellCount(r.Text))
-			if r.Under {
-				dl.Fill(gfx.R(x, top+ch-2, n*cw, 1), fg, gfx.Corners{})
+			w := colX(r.X+runCells(r)) - x
+			if r.Under || r.UnderStyle != "" {
+				uc := fg
+				if r.UnderColor != nil {
+					uc = *r.UnderColor
+				}
+				paintUnderline(dl, r.UnderStyle, x, top+ch-2, w, cw, uc)
 			}
 			if r.Strike {
-				dl.Fill(gfx.R(x, top+ch/2, n*cw, 1), fg, gfx.Corners{})
+				dl.Fill(gfx.R(x, top+ch/2, w, 1), fg, gfx.Corners{})
 			}
 		}
 	}
 	t.paintCursor(dl, colX, oy, cw, ch)
 }
 
+func paintUnderline(dl *gfx.DisplayList, style string, x, y, w, cw float32, c gfx.Color) {
+	switch style {
+	case "double":
+		dl.Fill(gfx.R(x, y-1, w, 1), c, gfx.Corners{})
+		dl.Fill(gfx.R(x, y+1, w, 1), c, gfx.Corners{})
+	case "curly":
+		step := max(cw/2, 2)
+		for i, sx := 0, x; sx < x+w; i, sx = i+1, sx+step {
+			dl.Fill(gfx.R(sx, y-1+float32(i%2)*2, min(step, x+w-sx), 1), c, gfx.Corners{})
+		}
+	case "dotted":
+		for sx := x; sx < x+w; sx += 3 {
+			dl.Fill(gfx.R(sx, y, min(1, x+w-sx), 1), c, gfx.Corners{})
+		}
+	case "dashed":
+		dash := max(cw*0.6, 2)
+		for sx := x; sx < x+w; sx += cw {
+			dl.Fill(gfx.R(sx, y, min(dash, x+w-sx), 1), c, gfx.Corners{})
+		}
+	default:
+		dl.Fill(gfx.R(x, y, w, 1), c, gfx.Corners{})
+	}
+}
+
 func (t *TermGrid) paintRunText(dl *gfx.DisplayList, r TermRun, colX func(int) float32, top, ch float32, fg gfx.Color) {
-	runes := []rune(r.Text)
-	start := 0
-	flush := func(end int) {
-		if seg := string(runes[start:end]); seg != "" && !isBlank(seg) {
-			dl.Text(seg, colX(r.X+start), top, t.font(r.Bold, r.Italic), fg)
+	f := t.font(r.Bold, r.Italic)
+	seg, segCol, col := "", 0, 0
+	flush := func() {
+		if seg != "" && !isBlank(seg) {
+			dl.Text(seg, colX(r.X+segCol), top, f, fg)
 		}
+		seg = ""
 	}
-	for i, c := range runes {
-		if !cellGlyph(c) {
-			continue
+	rest, state := r.Text, -1
+	for rest != "" {
+		var g string
+		var w int
+		g, rest, w, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		c, _ := firstRune(g)
+		switch {
+		case w == 1 && cellGlyph(c) && len(g) == len(string(c)):
+			flush()
+			x := colX(r.X + col)
+			paintCellGlyph(dl, c, gfx.R(x, top, colX(r.X+col+1)-x, ch), fg)
+		case w == 1:
+			if seg == "" {
+				segCol = col
+			}
+			seg += g
+		default:
+			// wide glyphs come from fallback fonts whose advance is not two cells
+			flush()
+			if !isBlank(g) {
+				dl.Text(g, colX(r.X+col), top, f, fg)
+			}
 		}
-		flush(i)
-		x := colX(r.X + i)
-		paintCellGlyph(dl, c, gfx.R(x, top, colX(r.X+i+1)-x, ch), fg)
-		start = i + 1
+		col += w
 	}
-	flush(len(runes))
+	flush()
 }
 
 func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX func(int) float32, oy, cw, ch float32) {
@@ -146,8 +203,12 @@ func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX func(int) float32, oy, 
 	if !c.Visible || c.Y >= t.rows || c.X >= t.cols || !t.caretOn() {
 		return
 	}
+	n := c.Cells
+	if n <= 0 {
+		n = max(1, uniseg.StringWidth(c.Ch))
+	}
 	x, y := colX(c.X), oy+float32(c.Y)*ch
-	w := colX(c.X+1) - x
+	w := colX(c.X+n) - x
 	ink := t.Fg
 	if c.Fg != nil {
 		ink = *c.Fg
@@ -172,12 +233,18 @@ func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX func(int) float32, oy, 
 	}
 }
 
-func cellCount(s string) int {
-	n := 0
-	for range s {
-		n++
+func runCells(r TermRun) int {
+	if r.Cells > 0 {
+		return r.Cells
 	}
-	return n
+	return uniseg.StringWidth(r.Text)
+}
+
+func firstRune(s string) (rune, bool) {
+	for _, c := range s {
+		return c, true
+	}
+	return 0, false
 }
 
 func isBlank(s string) bool {
@@ -201,13 +268,18 @@ func (t *TermGrid) Focusable() bool   { return true }
 func (t *TermGrid) RawKeys() bool     { return true }
 
 func (t *TermGrid) OnFocusChange(f bool) {
+	changed := t.focused != f
 	t.focused = f
 	t.Touch()
 	t.InvalidateWidget()
+	if changed && t.OnFocus != nil {
+		t.OnFocus(f)
+	}
 }
 
 func (t *TermGrid) OnKey(k Key) bool {
 	t.Touch()
+	t.swallowUntil = time.Time{}
 	if t.OnInput == nil {
 		return false
 	}
@@ -230,8 +302,8 @@ func (t *TermGrid) OnKey(k Key) bool {
 		return false
 	}
 	if k.Ctrl || k.Alt {
-
 		t.swallowUntil = time.Now().Add(60 * time.Millisecond)
+		t.swallowKey = k.Name
 	}
 	t.OnInput(map[string]any{"k": k.Name, "ctrl": k.Ctrl, "alt": k.Alt, "shift": k.Shift})
 	return true
@@ -241,12 +313,23 @@ func (t *TermGrid) OnChar(r rune) bool {
 	t.Touch()
 	if time.Now().Before(t.swallowUntil) {
 		t.swallowUntil = time.Time{}
-		return true
+		if chordChar(r, t.swallowKey) {
+			return true
+		}
 	}
 	if t.OnInput != nil {
 		t.OnInput(map[string]any{"t": string(r)})
 	}
 	return true
+}
+
+// a letter, digit or space from a different key is the next keystroke, not the chord's output
+func chordChar(r rune, key string) bool {
+	if k, ok := firstRune(key); ok && len(key) == len(string(k)) && unicode.ToLower(r) == unicode.ToLower(k) {
+		return true
+	}
+	ascii := r < 0x80 && (r == ' ' || unicode.IsLetter(r) || unicode.IsDigit(r))
+	return !ascii
 }
 
 func (t *TermGrid) mouse(kind string, x, y float32, extra map[string]any) {
@@ -272,7 +355,8 @@ func (t *TermGrid) OnButton(button int, down bool, x, y float32, k Key) bool {
 	if t.OnMouse == nil {
 		return false
 	}
-	extra := map[string]any{"button": button, "ctrl": k.Ctrl, "shift": k.Shift || k.Alt}
+	// alt-click reports shift too so apps keep their local selection bypass
+	extra := map[string]any{"button": button, "ctrl": k.Ctrl, "shift": k.Shift || k.Alt, "alt": k.Alt}
 	if !down {
 		t.held = 0
 		t.mouse("release", x, y, extra)
@@ -299,9 +383,29 @@ func (t *TermGrid) OnPointerUp(x, y float32) {
 	t.mouse("release", x, y, nil)
 }
 
-func (t *TermGrid) OnPointerHover(x, y float32) { t.hoverX, t.hover = x, y }
+func (t *TermGrid) OnPointerHover(x, y float32) {
+	t.hoverX, t.hover = x, y
+	c, r := t.cellAt(x, y)
+	if [2]int{c, r} == t.hoverCell {
+		return
+	}
+	t.hoverCell = [2]int{c, r}
+	t.mouse("motion", x, y, map[string]any{"button": 0})
+}
 
-func (t *TermGrid) Scrollable() bool { return t.OnMouse != nil }
+func (t *TermGrid) Scrollable() bool  { return t.OnMouse != nil }
+func (t *TermGrid) ScrollableX() bool { return t.OnMouse != nil }
+
+func (t *TermGrid) ScrollByX(dx float32) {
+	cw, _ := t.cell()
+	t.wheelAccX += dx
+	notches := int(t.wheelAccX / cw)
+	if notches == 0 {
+		return
+	}
+	t.wheelAccX -= float32(notches) * cw
+	t.mouse("wheel", t.hoverX, t.hover, map[string]any{"dx": notches})
+}
 
 func (t *TermGrid) ScrollBy(dy float32) {
 	_, ch := t.cell()

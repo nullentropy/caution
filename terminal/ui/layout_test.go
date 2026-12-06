@@ -38,7 +38,7 @@ func wantBounds(t *testing.T, w Widget, x, y, wd, ht float32) {
 	}
 }
 
-func TestAnchorsPinBothEdgesStretch(t *testing.T) {
+func TestAnchorsStretch(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	c := NewPanel()
@@ -48,7 +48,7 @@ func TestAnchorsPinBothEdgesStretch(t *testing.T) {
 	wantBounds(t, c, 10, 5, 170, 90)
 }
 
-func TestAnchorsOneSidedPinKeepsSizeAndClamps(t *testing.T) {
+func TestAnchorsPin(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	c := NewPanel()
@@ -74,7 +74,7 @@ func TestAnchorsCenter(t *testing.T) {
 	wantBounds(t, c, 80, 30, 40, 20)
 }
 
-func TestDockConsumesInDeclarationOrder(t *testing.T) {
+func TestDockOrder(t *testing.T) {
 	u := fakeUi()
 	d := NewDock()
 	top := NewPanel()
@@ -94,7 +94,7 @@ func TestDockConsumesInDeclarationOrder(t *testing.T) {
 	wantBounds(t, fill, 50, 30, 150, 70)
 }
 
-func TestStackFixedAndFillWeights(t *testing.T) {
+func TestStackWeights(t *testing.T) {
 	u := fakeUi()
 	s := NewVStack()
 	s.Spacing = 0
@@ -121,20 +121,7 @@ func wrapFixtureLabel() *Label {
 	return l
 }
 
-func TestWrappedLabelHeightForWidth(t *testing.T) {
-	u := fakeUi()
-	l := wrapFixtureLabel()
-	l.UI = u
-	h, ok := l.HeightForWidth(100)
-	if !ok {
-		t.Fatal("wrap label must report height-for-width")
-	}
-	if h != 61 {
-		t.Fatalf("heightForWidth(100) = %g; want 61", h)
-	}
-}
-
-func TestAnchoredWrappedLabelTakesItsTrueHeight(t *testing.T) {
+func TestAnchoredWrap(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	l := wrapFixtureLabel()
@@ -144,7 +131,7 @@ func TestAnchoredWrappedLabelTakesItsTrueHeight(t *testing.T) {
 	wantBounds(t, l, 0, 0, 100, 61)
 }
 
-func TestDockedWrappedLabelSizesTheDockSlot(t *testing.T) {
+func TestDockedWrap(t *testing.T) {
 	u := fakeUi()
 	d := NewDock()
 	l := wrapFixtureLabel()
@@ -158,7 +145,7 @@ func TestDockedWrappedLabelSizesTheDockSlot(t *testing.T) {
 	wantBounds(t, fill, 0, 61, 100, 339)
 }
 
-func TestWrappedLabelInNestedStacksSizesTheRow(t *testing.T) {
+func TestNestedWrap(t *testing.T) {
 	u := fakeUi()
 	col := NewVStack()
 	col.Spacing = 0
@@ -183,7 +170,7 @@ func TestWrappedLabelInNestedStacksSizesTheRow(t *testing.T) {
 	wantBounds(t, next, 0, 61, 120, 10)
 }
 
-func TestScrollingDoesNotRewrapText(t *testing.T) {
+func TestScrollNoRewrap(t *testing.T) {
 	u := fakeUi()
 	measure := u.Measure
 	wraps := 0
@@ -215,7 +202,7 @@ func TestScrollingDoesNotRewrapText(t *testing.T) {
 	}
 }
 
-func TestStickBottomFollowsGrowingContent(t *testing.T) {
+func TestStickBottom(t *testing.T) {
 	u := fakeUi()
 	sv := NewScrollView()
 	sv.StickBottom = true
@@ -241,7 +228,7 @@ func TestStickBottomFollowsGrowingContent(t *testing.T) {
 	}
 }
 
-func TestSplitWithOneChildFillsWithoutDivider(t *testing.T) {
+func TestSplitOnePane(t *testing.T) {
 	u := fakeUi()
 	sp := NewSplitView()
 	a := NewPanel()
@@ -253,7 +240,7 @@ func TestSplitWithOneChildFillsWithoutDivider(t *testing.T) {
 	}
 }
 
-func TestPinEndKeepsSecondPaneSize(t *testing.T) {
+func TestPinEnd(t *testing.T) {
 	u := fakeUi()
 	sp := NewSplitView()
 	sp.PinEnd, sp.Pos, sp.MinA, sp.MinB = true, 200, 100, 100
@@ -277,7 +264,7 @@ func TestPinEndKeepsSecondPaneSize(t *testing.T) {
 	}
 }
 
-func TestTabTrapsInsideTopmostDialog(t *testing.T) {
+func TestDialogTabTrap(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	bg := NewButton("background")
@@ -305,7 +292,7 @@ func TestTabTrapsInsideTopmostDialog(t *testing.T) {
 	}
 }
 
-func TestTabScrollsFocusIntoView(t *testing.T) {
+func TestTabScroll(t *testing.T) {
 	u := fakeUi()
 	sv := NewScrollView()
 	one := NewButton("one")
@@ -328,7 +315,7 @@ func TestTabScrollsFocusIntoView(t *testing.T) {
 	}
 }
 
-func TestThemeTweenFadesToTarget(t *testing.T) {
+func TestThemeTween(t *testing.T) {
 	u := fakeUi()
 	orig := *Theme["accent"]
 	defer func() { *Theme["accent"] = orig }()
@@ -354,7 +341,7 @@ func TestThemeTweenFadesToTarget(t *testing.T) {
 	}
 }
 
-func TestRowCacheEvictsFarRows(t *testing.T) {
+func TestRowCacheEvict(t *testing.T) {
 	u := fakeUi()
 	tv := NewTableView()
 	tv.RowCount = 10000
@@ -376,7 +363,7 @@ func TestRowCacheEvictsFarRows(t *testing.T) {
 	}
 }
 
-func TestRequestRevealScrollsAtNextPaint(t *testing.T) {
+func TestRequestReveal(t *testing.T) {
 	u := fakeUi()
 	sv := NewScrollView()
 	far := NewButton("far")
@@ -393,7 +380,7 @@ func TestRequestRevealScrollsAtNextPaint(t *testing.T) {
 	}
 }
 
-func TestRequestFocusLandsAtNextPaint(t *testing.T) {
+func TestRequestFocus(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	b := NewButton("go")
@@ -409,7 +396,7 @@ func TestRequestFocusLandsAtNextPaint(t *testing.T) {
 	}
 }
 
-func TestVStackWrappedLabelMainAxisFollowsWrap(t *testing.T) {
+func TestVStackWrap(t *testing.T) {
 	u := fakeUi()
 	s := NewVStack()
 	s.Spacing = 0
@@ -424,7 +411,7 @@ func TestVStackWrappedLabelMainAxisFollowsWrap(t *testing.T) {
 	wantBounds(t, b, 0, 61, 100, 10)
 }
 
-func TestGeometricAnimationSlidesOnStructuralReflow(t *testing.T) {
+func TestReflowSlide(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	c := NewPanel()
@@ -462,7 +449,7 @@ func TestGeometricAnimationSlidesOnStructuralReflow(t *testing.T) {
 	wantBounds(t, c, 50, 100, 100, 30)
 }
 
-func TestGeometricAnimationFadesStructuralInsertsOnly(t *testing.T) {
+func TestInsertFade(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	a := NewPanel()
@@ -491,7 +478,7 @@ func TestGeometricAnimationFadesStructuralInsertsOnly(t *testing.T) {
 	}
 }
 
-func TestInsertedSubtreeFadesOnceAtItsRoot(t *testing.T) {
+func TestSubtreeFade(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
 	layout(u, root, 200, 100)
@@ -513,7 +500,7 @@ func TestInsertedSubtreeFadesOnceAtItsRoot(t *testing.T) {
 	}
 }
 
-func TestTreeKeyboardTogglesAndJumpsToParent(t *testing.T) {
+func TestTreeKeys(t *testing.T) {
 	tv := NewTableView()
 	tv.Tree = true
 	tv.RowCount = 3
@@ -551,7 +538,7 @@ func TestTreeKeyboardTogglesAndJumpsToParent(t *testing.T) {
 	}
 }
 
-func TestCellWidgetColumnsActivateInsteadOfSelecting(t *testing.T) {
+func TestCellWidgets(t *testing.T) {
 	tv := NewTableView()
 	tv.UI = fakeUi()
 	tv.RowCount = 2

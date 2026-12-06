@@ -6,7 +6,7 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
-func TestEmojiFallbackShapesRealGlyphs(t *testing.T) {
+func TestEmojiFallback(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, "ok ✅🚀")
 	if len(run.Glyphs) == 0 {
@@ -29,7 +29,7 @@ func TestEmojiFallbackShapesRealGlyphs(t *testing.T) {
 	}
 }
 
-func TestEmojiSequenceStaysOneCluster(t *testing.T) {
+func TestEmojiSequence(t *testing.T) {
 	s := NewShaper(NewRegistry())
 	run := s.Shape(gfx.NewFont(14, gfx.FontOpts{}), 2, "1️⃣")
 	inked := 0
@@ -46,7 +46,7 @@ func TestEmojiSequenceStaysOneCluster(t *testing.T) {
 	}
 }
 
-func TestEmojiGlyphsRasterizeDistinctFromPrimary(t *testing.T) {
+func TestEmojiAtlas(t *testing.T) {
 	reg := NewRegistry()
 	s := NewShaper(reg)
 	a := NewAtlas(reg)
