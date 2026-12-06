@@ -71,6 +71,32 @@ func NewGlass() *Glass {
 }
 
 func (g *Glass) Interactive() bool { return g.OnPick != nil }
+func (g *Glass) Focusable() bool   { return g.OnPick != nil || g.OnClick != nil }
+
+func (g *Glass) OnKey(k Key) bool {
+	if !g.Focusable() || !isPressKey(k) {
+		return false
+	}
+	g.Activate()
+	return true
+}
+
+func (g *Glass) Activate() {
+	if g.OnPick != nil {
+		x, y := g.Bounds.X+g.Bounds.W/2, g.Bounds.Y+g.Bounds.H/2
+		g.OnPick(g.Bounds.W/2, g.Bounds.H/2, g.targetAt(x, y))
+	}
+	if g.OnClick != nil {
+		g.OnClick()
+	}
+}
+
+func (g *Glass) Semantics() *Semantic {
+	if !g.Focusable() {
+		return nil
+	}
+	return &Semantic{Role: RoleButton, Label: g.Tip}
+}
 
 func (g *Glass) OnPointerDown(x, y float32, _ int) {
 	if g.OnPick == nil {
@@ -142,6 +168,10 @@ func (g *Glass) deepestAt(w Widget, x, y float32) Widget {
 func (g *Glass) PaintSelf(dl *gfx.DisplayList) {
 	if g.hovered && g.HoverFill != nil {
 		dl.Fill(g.Bounds, *g.HoverFill, gfx.Corners{})
+	}
+	// core paints the ring when OnClick is set
+	if g.OnPick != nil && g.OnClick == nil && g.UI != nil && g.UI.ShowFocusRing(g) {
+		PaintFocusRing(dl, g.Bounds, 0)
 	}
 }
 

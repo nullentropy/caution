@@ -22,6 +22,7 @@ type Semantic struct {
 	Role     Role
 	Label    string
 	Checked  bool
+	Disabled bool
 	Value    string
 	RowCount int
 	Rows     []SemanticRow
@@ -52,8 +53,10 @@ func (u *UI) Semantics() []SemanticNode {
 				u.semSeq++
 				b.semID = u.semSeq
 			}
+			sem := *s
+			sem.Disabled = b.Disabled
 			out = append(out, SemanticNode{
-				ID: b.semID, Widget: w, Bounds: b.Bounds, Focused: u.focused == w, Semantic: *s,
+				ID: b.semID, Widget: w, Bounds: b.Bounds, Focused: u.focused == w, Semantic: sem,
 			})
 		}
 		for _, k := range b.Kids {
@@ -67,6 +70,9 @@ func (u *UI) Semantics() []SemanticNode {
 }
 
 func (u *UI) Activate(w Widget, row int) {
+	if w.Base().Disabled {
+		return
+	}
 	u.setFocus(w, false)
 	if t, ok := w.(*TableView); ok && row >= 0 {
 		t.selectRow(row)

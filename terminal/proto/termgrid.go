@@ -12,6 +12,7 @@ func applyTermGrid(t *ui.TermGrid, id int, p props, sink EventSink) {
 	setOr(p, wire.PropSize, &t.FontSize, 14)
 	set(p, wire.PropFont, &t.Family)
 	set(p, wire.PropPad, &t.Pad)
+	set(p, wire.PropPadding, &t.Pad)
 	if c := color(p[wire.PropFg]); c != nil {
 		t.Fg = *c
 	}

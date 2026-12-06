@@ -14,6 +14,7 @@ interface SemNode {
   role: Role;
   label: string;
   checked?: boolean;
+  disabled?: boolean;
   value?: string;
   rowCount?: number;
   focused?: boolean;
@@ -137,6 +138,8 @@ export class SemanticsMirror {
     el.style.top = `${y}px`;
     el.style.width = `${Math.max(1, w)}px`;
     el.style.height = `${Math.max(1, h)}px`;
+    if (n.disabled) el.setAttribute('aria-disabled', 'true');
+    else el.removeAttribute('aria-disabled');
 
     switch (n.role) {
       case 'text':

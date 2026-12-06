@@ -44,6 +44,7 @@ export interface HostCallbacks {
   play(src: string, loop: boolean): void;
   stop(src: string): void;
   mounted(sid: string): void;
+  bundle(hash: string): void;
 }
 
 declare global {

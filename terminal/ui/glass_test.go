@@ -139,3 +139,27 @@ func TestGlassRightDrag(t *testing.T) {
 		t.Fatal("right press over an unsubscribed glass must not capture")
 	}
 }
+
+func TestGlassFocus(t *testing.T) {
+	u := fakeUi()
+	root, g, _ := glassFixture(u)
+	u.Root = root
+	if g.Focusable() || g.Semantics() != nil {
+		t.Fatal("glass without OnPick is focusable or has semantics")
+	}
+	var picks [][3]float32
+	g.OnPick = func(x, y float32, target int) { picks = append(picks, [3]float32{x, y, float32(target)}) }
+
+	u.KeyDown(Key{Name: "Tab"})
+	if !u.IsFocused(g) {
+		t.Fatal("tab did not focus the glass")
+	}
+	u.KeyDown(Key{Name: "Enter"})
+	u.KeyDown(Key{Name: " "})
+	if len(picks) != 2 || picks[0] != [3]float32{200, 150, 1} {
+		t.Fatalf("picks = %v, want two at the center on the root", picks)
+	}
+	if s := g.Semantics(); s == nil || s.Role != RoleButton {
+		t.Fatalf("semantics = %+v", s)
+	}
+}

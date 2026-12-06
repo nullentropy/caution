@@ -70,14 +70,16 @@ void *caution_menu_add_submenu(void *menuPtr, const char *title) {
 }
 
 void caution_menu_add_item(void *menuPtr, const char *title, const char *key,
-                           unsigned long mods, long tag) {
+                           unsigned long mods, long tag, int checked, int disabled) {
 	NSMenu *menu = (NSMenu *)menuPtr;
+	// autoenabling greys out an item with no action
 	NSMenuItem *item = [menu addItemWithTitle:[NSString stringWithUTF8String:title]
-	                                   action:@selector(cautionPick:)
+	                                   action:disabled ? nil : @selector(cautionPick:)
 	                            keyEquivalent:[NSString stringWithUTF8String:key]];
-	item.target = cautionTarget();
+	if (!disabled) item.target = cautionTarget();
 	item.keyEquivalentModifierMask = mods;
 	item.tag = tag;
+	if (checked) item.state = NSControlStateValueOn;
 }
 
 void caution_menu_add_sep(void *menuPtr) {

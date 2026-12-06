@@ -376,6 +376,25 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			ns.sink.Event(id, wire.EvSelContext, map[string]any{"id": cid, "start": start, "end": end})
 		}
 	}
+	if _, ok := p[wire.PropOn]; ok {
+		w.Base().OnClick = nil
+	}
+	if subscribed(p, wire.EvClick) {
+		switch w.(type) {
+		case *ui.Button:
+		case *ui.ScrollView, *ui.SplitView, *ui.Veil:
+			log.Warn().Msgf("caution: node %d is a %T, which has no pressable surface, so click never fires", id, w)
+		default:
+			w.Base().OnClick = func() { ns.sink.Event(id, wire.EvClick, nil) }
+		}
+	}
+	switch w.(type) {
+	case *ui.Button, *ui.Checkbox, *ui.TextField, *ui.TextArea:
+		if v, ok := p[wire.PropDisabled]; ok {
+			d, _ := boolean(v)
+			w.Base().SetDisabled(d)
+		}
+	}
 	switch t := w.(type) {
 	case *ui.Panel:
 		if v, ok := p[wire.PropBg]; ok {

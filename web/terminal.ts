@@ -2,10 +2,11 @@ import { Host, hostCallbacks } from './host/host';
 import { loadTerminal } from './host/wasm';
 
 const canvas = document.getElementById('root') as HTMLCanvasElement;
+const version = new URL(import.meta.url).searchParams.get('v') ?? '';
 
 void (async () => {
-  const callbacks = hostCallbacks(canvas);
-  const wasm = await loadTerminal('/term.wasm', callbacks);
+  const callbacks = hostCallbacks(canvas, version);
+  const wasm = await loadTerminal(version ? `/term.wasm?v=${version}` : '/term.wasm', callbacks);
   callbacks.bind(new Host(canvas, wasm));
 })().catch((e: unknown) => {
   console.error('caution: terminal failed to start:', e);

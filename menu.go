@@ -1,6 +1,10 @@
 package caution
 
-import "github.com/nullentropy/caution/wire"
+import (
+	"strconv"
+
+	"github.com/nullentropy/caution/wire"
+)
 
 type Menu struct {
 	Title string
@@ -9,11 +13,13 @@ type Menu struct {
 }
 
 type MenuItem struct {
-	Title  string
-	Key    string
-	OnPick func()
-	Sep    bool
-	Items  []MenuItem
+	Title    string
+	Key      string
+	OnPick   func()
+	Sep      bool
+	Items    []MenuItem
+	Checked  bool
+	Disabled bool
 }
 
 func (s *Session) SetMenu(menus ...Menu) {
@@ -32,9 +38,18 @@ func (s *Session) SetMenu(menus ...Menu) {
 				next++
 				m := map[string]any{"id": next, "title": it.Title}
 				if it.Key != "" {
-					m["key"] = it.Key
+					key, err := wire.MenuCombo(it.Key)
+					if err != nil {
+						panic("caution: menu item " + strconv.Quote(it.Title) + ": " + err.Error())
+					}
+					m["key"] = key
 				}
-				if it.OnPick != nil {
+				if it.Checked {
+					m["checked"] = true
+				}
+				if it.Disabled {
+					m["disabled"] = true
+				} else if it.OnPick != nil {
 					s.menuHandlers[next] = it.OnPick
 				}
 				out = append(out, m)

@@ -42,6 +42,7 @@ type serverMsg struct {
 	Idle      int64              `json:"idle"`
 	Cookies   []string           `json:"cookies"`
 	FileCap   int64              `json:"fileCap"`
+	Bundle    string             `json:"bundle"`
 	Ops       []patchOp          `json:"ops"`
 }
 
@@ -88,11 +89,13 @@ type StatusSpan struct {
 }
 
 type MenuItem struct {
-	ID    int        `json:"id"`
-	Title string     `json:"title"`
-	Key   string     `json:"key"`
-	Sep   bool       `json:"sep"`
-	Items []MenuItem `json:"items"`
+	ID       int        `json:"id"`
+	Title    string     `json:"title"`
+	Key      string     `json:"key"`
+	Sep      bool       `json:"sep"`
+	Items    []MenuItem `json:"items"`
+	Checked  bool       `json:"checked"`
+	Disabled bool       `json:"disabled"`
 }
 
 type patchOp struct {
@@ -170,6 +173,7 @@ type Config struct {
 	Dial         func(url string) (Conn, error)
 	SID          string
 	OnMount      func(sid string)
+	OnBundle     func(hash string)
 	Wake         func()
 	ViewSize     func() (int, int)
 	SetMenu      func(menus []MenuSpec)
@@ -208,6 +212,7 @@ type Session struct {
 	stop         func(src string)
 	setCookie    func(raw string)
 	onMount      func(sid string)
+	onBundle     func(hash string)
 	fonts        *text.Registry
 	fetch        func(src string) ([]byte, error)
 
@@ -286,6 +291,7 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		stop:         cfg.Stop,
 		setCookie:    cfg.SetCookie,
 		onMount:      cfg.OnMount,
+		onBundle:     cfg.OnBundle,
 		fonts:        cfg.Fonts,
 		fetch:        cfg.Fetch,
 		sid:          cfg.SID,
@@ -513,6 +519,9 @@ func (s *Session) handle(msg *serverMsg) {
 			s.hideBanner()
 			if s.onMount != nil {
 				s.onMount(msg.SID)
+			}
+			if s.onBundle != nil && msg.Bundle != "" {
+				s.onBundle(msg.Bundle)
 			}
 		}
 		s.mu.Lock()
@@ -885,7 +894,7 @@ func MenubarSpec(menus []MenuSpec) []ui.MenuSpec {
 		for _, it := range items {
 			out = append(out, ui.MenuItemSpec{
 				ID: it.ID, Title: it.Title, Key: it.Key, Sep: it.Sep,
-				Items: conv(it.Items),
+				Checked: it.Checked, Disabled: it.Disabled, Items: conv(it.Items),
 			})
 		}
 		return out

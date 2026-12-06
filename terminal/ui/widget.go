@@ -103,6 +103,8 @@ type Core struct {
 	OnContextPick   func(id int)
 	SelectionItems  []ContextItem
 	OnSelectionPick func(id, start, end int)
+	OnClick         func()
+	Disabled        bool
 
 	Bounds gfx.Rect
 
@@ -151,6 +153,26 @@ func (b *Core) takeRequests() {
 }
 
 func (b *Core) Base() *Core { return b }
+
+func (b *Core) SetDisabled(on bool) {
+	if b.Disabled == on {
+		return
+	}
+	b.Disabled = on
+	b.InvalidateWidget()
+	if u := b.UI; on && u != nil {
+		if u.focused == b.self {
+			u.setFocus(nil, false)
+		}
+		if u.active == b.self {
+			u.active = nil
+		}
+		if u.hovered == b.self {
+			u.hovered = nil
+			b.self.OnHoverChange(false)
+		}
+	}
+}
 
 func (b *Core) sound(token string) {
 	if b.UI == nil {
@@ -286,7 +308,11 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	if fx != nil && fx.Frag != "" {
 		dl.BeginLayer(b.Bounds)
 	}
+	if b.Disabled {
+		dl.BeginLayer(gfx.Inflate(b.Bounds, 4))
+	}
 	b.self.PaintSelf(dl)
+	b.paintClickRing(dl)
 	if b.Clips {
 		dl.PushClip(b.Bounds)
 	}
@@ -311,6 +337,9 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	if b.Clips {
 		dl.PopClip()
 	}
+	if b.Disabled {
+		dl.EndLayer(fadeFrag, map[string]float32{"u_fade": 0.45}, false)
+	}
 	if fx != nil && fx.Frag != "" {
 		dl.EndLayer(fx.Frag, fx.Uniforms, fx.Animate)
 	}
@@ -328,18 +357,52 @@ const cullMargin = 64
 const fadeFrag = `vec4 effect(vec2 uv) { return src(uv) * u_fade; }`
 
 func (b *Core) Interactive() bool                 { return false }
-func (b *Core) Focusable() bool                   { return false }
-func (b *Core) OnKey(_ Key) bool                  { return false }
+func (b *Core) Focusable() bool                   { return b.OnClick != nil }
 func (b *Core) OnChar(_ rune) bool                { return false }
 func (b *Core) OnFocusChange(_ bool)              {}
-func (b *Core) Activate()                         {}
-func (b *Core) Semantics() *Semantic              { return nil }
-func (b *Core) Cursor() string                    { return "" }
 func (b *Core) OnPointerDown(_, _ float32, _ int) {}
 func (b *Core) OnPointerDrag(_, _ float32)        {}
 func (b *Core) OnPointerUp(_, _ float32)          {}
 func (b *Core) OnHoverChange(_ bool)              {}
 func (b *Core) OnPointerHover(_, _ float32)       {}
+
+func (b *Core) OnKey(k Key) bool {
+	if b.OnClick == nil || !isPressKey(k) {
+		return false
+	}
+	b.self.Activate()
+	return true
+}
+
+func isPressKey(k Key) bool {
+	return (k.Name == " " || k.Name == "Enter") && !k.Meta && !k.Ctrl && !k.Alt
+}
+
+func (b *Core) Activate() {
+	if b.OnClick != nil {
+		b.OnClick()
+	}
+}
+
+func (b *Core) Semantics() *Semantic {
+	if b.OnClick == nil {
+		return nil
+	}
+	return &Semantic{Role: RoleButton, Label: b.Tip}
+}
+
+func (b *Core) Cursor() string {
+	if b.OnClick != nil {
+		return "pointer"
+	}
+	return ""
+}
+
+func (b *Core) paintClickRing(dl *gfx.DisplayList) {
+	if b.OnClick != nil && b.UI != nil && b.UI.ShowFocusRing(b.self) {
+		PaintFocusRing(dl, b.Bounds, 0)
+	}
+}
 
 func (b *Core) HitTest(x, y float32) Widget {
 	inside := Contains(b.Bounds, x, y)
@@ -351,7 +414,7 @@ func (b *Core) HitTest(x, y float32) Widget {
 			return hit
 		}
 	}
-	if inside && (b.self.Interactive() || b.Tip != "" || len(b.ContextItems) > 0 || len(b.SelectionItems) > 0) {
+	if inside && (b.self.Interactive() || b.OnClick != nil || b.Tip != "" || len(b.ContextItems) > 0 || len(b.SelectionItems) > 0) {
 		return b.self
 	}
 	return nil

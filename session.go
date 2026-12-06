@@ -59,6 +59,7 @@ type Session struct {
 
 	keys         []any
 	keyHandlers  map[int]func()
+	keyID        int
 	onAux        func(button int)
 	onFullscreen func(on bool)
 	fullscreen   bool
@@ -157,19 +158,12 @@ func Serve(addr string, mount MountFunc) error {
 	return ServeOpts(addr, mount, Options{})
 }
 
-var wsOnce sync.Once
-
-func registerWS(mount MountFunc, opts Options) {
-	wsOnce.Do(func() { http.HandleFunc("/ws", wsHandler(mount, opts)) })
-}
-
 func ServeListener(l net.Listener, mount MountFunc, opts Options) error {
-	registerWS(mount, opts)
-	return http.Serve(l, nil)
+	return http.Serve(l, defaultHandler(mount, opts))
 }
 
 func ServeOpts(addr string, mount MountFunc, opts Options) error {
-	registerWS(mount, opts)
+	h := defaultHandler(mount, opts)
 	if path, ok := strings.CutPrefix(addr, "unix:"); ok {
 		if opts.TLSCert != "" || opts.TLSKey != "" {
 			return errors.New("caution: TLS over a unix socket is unsupported (the filesystem is the access control)")
@@ -181,13 +175,13 @@ func ServeOpts(addr string, mount MountFunc, opts Options) error {
 			return err
 		}
 		log.Info().Msgf("caution: listening on unix socket %s", path)
-		return http.Serve(l, nil)
+		return http.Serve(l, h)
 	}
 	log.Info().Msgf("caution: listening on %s", addr)
 	if opts.TLSCert != "" && opts.TLSKey != "" {
-		return http.ListenAndServeTLS(addr, opts.TLSCert, opts.TLSKey, nil)
+		return http.ListenAndServeTLS(addr, opts.TLSCert, opts.TLSKey, h)
 	}
-	return http.ListenAndServe(addr, nil)
+	return http.ListenAndServe(addr, h)
 }
 
 func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
@@ -424,6 +418,14 @@ func (s *Session) AddFont(family string, srcs ...string) {
 	}
 }
 
+func (s *Session) AddFontData(family string, data ...[]byte) {
+	srcs := make([]string, len(data))
+	for i, d := range data {
+		srcs[i] = "/fonts/" + fontKey(d)
+	}
+	s.AddFont(family, srcs...)
+}
+
 func (s *Session) SetFonts(ui, mono string, fallback ...string) {
 	s.fontUI, s.fontMono, s.fontFallback = ui, mono, fallback
 	if s.mounted {
@@ -481,13 +483,26 @@ func (s *Session) StopAll() {
 	}
 }
 
-func (s *Session) OnKey(combo string, fn func()) {
+func (s *Session) OnKey(combo string, fn func()) (remove func()) {
 	if s.keyHandlers == nil {
 		s.keyHandlers = map[int]func(){}
 	}
-	id := len(s.keyHandlers) + 1
+	s.keyID++
+	id := s.keyID
 	s.keys = append(s.keys, map[string]any{"id": id, "key": normalizeCombo(combo)})
 	s.keyHandlers[id] = fn
+	s.sendKeys()
+	return func() {
+		if _, ok := s.keyHandlers[id]; !ok {
+			return
+		}
+		delete(s.keyHandlers, id)
+		s.keys = slices.DeleteFunc(s.keys, func(k any) bool { return k.(map[string]any)["id"] == id })
+		s.sendKeys()
+	}
+}
+
+func (s *Session) sendKeys() {
 	if s.mounted {
 		s.ops = append(s.ops, keysOp{Op: wire.OpKeys, Keys: s.keys})
 	}
@@ -518,45 +533,11 @@ func (s *Session) OnIdle(after time.Duration, fn func(idle bool)) {
 }
 
 func normalizeCombo(combo string) string {
-	parts := strings.Split(strings.ToLower(combo), "+")
-	// "cmd++" splits into two empty parts where the plus key was
-	if n := len(parts); n >= 2 && parts[n-1] == "" && parts[n-2] == "" {
-		parts = append(parts[:n-2], "+")
+	out, err := wire.Combo(combo)
+	if err != nil {
+		panic("caution: " + err.Error())
 	}
-	var meta, ctrl, alt, shift bool
-	var keys []string
-	for _, part := range parts {
-		switch part {
-		case "cmd", "meta", "super", "command":
-			meta = true
-		case "ctrl", "control":
-			ctrl = true
-		case "alt", "opt", "option":
-			alt = true
-		case "shift":
-			shift = true
-		default:
-			keys = append(keys, part)
-		}
-	}
-	if len(keys) != 1 || keys[0] == "" {
-		panic(fmt.Sprintf("caution: key combo %q must have exactly one key besides the modifiers cmd, ctrl, alt and shift; found %q", combo, keys))
-	}
-	key := keys[0]
-	out := ""
-	if meta {
-		out += "cmd+"
-	}
-	if ctrl {
-		out += "ctrl+"
-	}
-	if alt {
-		out += "alt+"
-	}
-	if shift {
-		out += "shift+"
-	}
-	return out + key
+	return out
 }
 
 func (s *Session) run(mount MountFunc, first *websocket.Conn) {
@@ -693,7 +674,7 @@ func (s *Session) sendMount() {
 	if s.conn == nil {
 		return
 	}
-	msg := map[string]any{"t": wire.MsgMount, "seq": s.seq, "sid": s.token, "root": s.root.toJSON(), "fileCap": s.maxDropBytes}
+	msg := map[string]any{"t": wire.MsgMount, "seq": s.seq, "sid": s.token, "root": s.root.toJSON(), "fileCap": s.maxDropBytes, "bundle": bundleHash}
 	if s.focus != nil && s.focus.sess == s {
 		msg["focus"] = s.focus.id
 	}

@@ -125,3 +125,43 @@ func TestCrossSession(t *testing.T) {
 		t.Fatalf("ops = %s; want an insert", got)
 	}
 }
+
+func TestSetKids(t *testing.T) {
+	for _, tc := range []struct {
+		from, to string
+		ops      int
+	}{
+		{"abc", "abc", 0},
+		{"abc", "bca", 1},
+		{"abcde", "aecdb", 2},
+		{"abcd", "dcba", 3},
+		{"abc", "xbyc", 3},
+		{"abc", "", 3},
+		{"", "ab", 2},
+		{"abcdef", "fbxda", 5},
+	} {
+		nodes := map[rune]*Node{}
+		get := func(r rune) *Node {
+			if nodes[r] == nil {
+				nodes[r] = Label(string(r))
+			}
+			return nodes[r]
+		}
+		var from, to []*Node
+		for _, r := range tc.from {
+			from = append(from, get(r))
+		}
+		for _, r := range tc.to {
+			to = append(to, get(r))
+		}
+		s := liveSession(Panel().Kids(from...))
+		s.root.SetKids(to...)
+		got := ""
+		for _, k := range s.root.Children() {
+			got += k.Prop("text").(string)
+		}
+		if got != tc.to || len(s.ops) != tc.ops {
+			t.Errorf("%s to %s: got %s with %d ops; want %d ops", tc.from, tc.to, got, len(s.ops), tc.ops)
+		}
+	}
+}

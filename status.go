@@ -41,12 +41,17 @@ func (s *Session) SetStatusItem(si *StatusItem) {
 					out = append(out, map[string]any{"sep": true})
 				case len(it.Items) > 0:
 					out = append(out, map[string]any{"title": it.Title, "items": conv(it.Items)})
-				case it.OnPick == nil:
-					out = append(out, map[string]any{"title": it.Title})
 				default:
-					next++
-					s.statusHandlers[next] = it.OnPick
-					out = append(out, map[string]any{"id": next, "title": it.Title})
+					m := map[string]any{"title": it.Title}
+					if it.Checked {
+						m["checked"] = true
+					}
+					if it.OnPick != nil && !it.Disabled {
+						next++
+						s.statusHandlers[next] = it.OnPick
+						m["id"] = next
+					}
+					out = append(out, m)
 				}
 			}
 			return out

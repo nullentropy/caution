@@ -122,7 +122,10 @@ export class Host {
   }
 }
 
-export function hostCallbacks(canvas: HTMLCanvasElement): HostCallbacks & { bind(host: Host): void } {
+export function hostCallbacks(
+  canvas: HTMLCanvasElement,
+  version: string,
+): HostCallbacks & { bind(host: Host): void } {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: false,
@@ -177,6 +180,12 @@ export function hostCallbacks(canvas: HTMLCanvasElement): HostCallbacks & { bind
     mounted(sid) {
       if (sid) sessionStorage.setItem('caution:sid', sid);
       probe().mounted = true;
+    },
+    bundle(hash) {
+      // a page that still references the old hash after reloading would loop
+      if (!version || hash === version || sessionStorage.getItem('caution:reloaded') === hash) return;
+      sessionStorage.setItem('caution:reloaded', hash);
+      location.reload();
     },
   };
 }

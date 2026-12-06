@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/nullentropy/caution/terminal/gfx"
+	"github.com/nullentropy/caution/wire"
 )
 
 type MenuSpec struct {
@@ -12,11 +13,13 @@ type MenuSpec struct {
 }
 
 type MenuItemSpec struct {
-	ID    int
-	Title string
-	Key   string
-	Sep   bool
-	Items []MenuItemSpec
+	ID       int
+	Title    string
+	Key      string
+	Sep      bool
+	Items    []MenuItemSpec
+	Checked  bool
+	Disabled bool
 }
 
 func MenubarH() float32 { return Metrics.RowHeight }
@@ -66,8 +69,8 @@ func (m *MenuBar) Combos() map[string]int {
 		for _, it := range items {
 			if len(it.Items) > 0 {
 				walk(it.Items)
-			} else if it.ID != 0 && it.Key != "" {
-				out[CanonicalMenuCombo(it.Key)] = it.ID
+			} else if combo := CanonicalMenuCombo(it.Key); it.ID != 0 && !it.Disabled && combo != "" {
+				out[combo] = it.ID
 			}
 		}
 	}
@@ -84,7 +87,7 @@ func (m *MenuBar) Perform(id int) bool {
 		for _, it := range items {
 			if len(it.Items) > 0 {
 				walk(it.Items)
-			} else if it.ID == id {
+			} else if it.ID == id && !it.Disabled {
 				found = true
 			}
 		}
@@ -203,6 +206,7 @@ type menuPopover struct {
 	rows     []menuRow
 	onPick   func(id int)
 	hoverRow int
+	gutter   float32
 }
 
 func openMenuPopover(u *UI, items []MenuItemSpec, onPick func(id int), x, y float32) *menuPopover {
@@ -222,6 +226,11 @@ func openMenuPopover(u *UI, items []MenuItemSpec, onPick func(id int), x, y floa
 	p := &menuPopover{rows: rows, onPick: onPick, hoverRow: -1}
 	p.self = p
 	p.UI = u
+	for _, r := range rows {
+		if r.item.Checked {
+			p.gutter = 14
+		}
+	}
 	w := float32(160)
 	h := float32(mbPad * 2)
 	for _, r := range rows {
@@ -230,7 +239,7 @@ func openMenuPopover(u *UI, items []MenuItemSpec, onPick func(id int), x, y floa
 			continue
 		}
 		h += mbRowH()
-		label := ceil32(u.Measure(barFont, r.item.Title).Width) + float32(r.indent*12)
+		label := ceil32(u.Measure(barFont, r.item.Title).Width) + float32(r.indent*12) + p.gutter
 		key := float32(0)
 		if r.item.Key != "" {
 			key = ceil32(u.Measure(barFont, ComboLabel(r.item.Key)).Width) + 24
@@ -260,7 +269,7 @@ func (p *menuPopover) PaintSelf(dl *gfx.DisplayList) {
 			y += mbSepH
 			continue
 		}
-		x := b.X + 14 + float32(r.indent*12)
+		x := b.X + 14 + p.gutter + float32(r.indent*12)
 		if r.section {
 			mm := p.UI.Measure(sectionFont, it.Title)
 			dl.Text(it.Title, x, y+(mbRowH()-(mm.Ascent+mm.Descent))/2, sectionFont, *Theme["inkFaint"])
@@ -270,12 +279,19 @@ func (p *menuPopover) PaintSelf(dl *gfx.DisplayList) {
 		if i == p.hoverRow {
 			dl.Fill(gfx.R(b.X+4, y, b.W-8, mbRowH()), gfx.WithAlpha(*Theme["accent"], 0.25), gfx.CornerRadius(Metrics.RadiusControl))
 		}
+		ink, keyInk := *Theme["ink"], *Theme["inkFaint"]
+		if it.Disabled {
+			ink, keyInk = *Theme["inkFaint"], gfx.WithAlpha(keyInk, 0.5)
+		}
+		if it.Checked {
+			PaintCheck(dl, b.X+14+4, y+mbRowH()/2, ink)
+		}
 		mm := p.UI.Measure(barFont, it.Title)
-		dl.Text(it.Title, x, y+(mbRowH()-(mm.Ascent+mm.Descent))/2, barFont, *Theme["ink"])
+		dl.Text(it.Title, x, y+(mbRowH()-(mm.Ascent+mm.Descent))/2, barFont, ink)
 		if it.Key != "" {
 			label := ComboLabel(it.Key)
 			km := p.UI.Measure(barFont, label)
-			dl.Text(label, b.X+b.W-14-km.Width, y+(mbRowH()-(km.Ascent+km.Descent))/2, barFont, *Theme["inkFaint"])
+			dl.Text(label, b.X+b.W-14-km.Width, y+(mbRowH()-(km.Ascent+km.Descent))/2, barFont, keyInk)
 		}
 		y += mbRowH()
 	}
@@ -283,7 +299,7 @@ func (p *menuPopover) PaintSelf(dl *gfx.DisplayList) {
 
 func (p *menuPopover) OnPointerDown(_, y float32, _ int) {
 	i := p.rowAt(y)
-	if i < 0 || p.rows[i].section || p.rows[i].item.ID == 0 {
+	if i < 0 || p.rows[i].section || p.rows[i].item.ID == 0 || p.rows[i].item.Disabled {
 		return
 	}
 	id := p.rows[i].item.ID
@@ -294,7 +310,7 @@ func (p *menuPopover) OnPointerDown(_, y float32, _ int) {
 
 func (p *menuPopover) OnPointerHover(_, y float32) {
 	i := p.rowAt(y)
-	if i >= 0 && p.rows[i].section {
+	if i >= 0 && (p.rows[i].section || p.rows[i].item.Disabled) {
 		i = -1
 	}
 	if i != p.hoverRow {
@@ -322,46 +338,21 @@ func (p *menuPopover) rowAt(absY float32) int {
 }
 
 func CanonicalMenuCombo(spec string) string {
-	parts := strings.Split(strings.ToLower(spec), "+")
-	key := parts[len(parts)-1]
-	mods := map[string]bool{}
-	for _, p := range parts[:len(parts)-1] {
-		mods[p] = true
-	}
-	has := func(names ...string) bool {
-		for _, n := range names {
-			if mods[n] {
-				return true
-			}
-		}
-		return false
-	}
-	out := ""
-	if len(mods) == 0 || has("cmd", "command", "super") {
-		out += "cmd+"
-	}
-	if has("ctrl", "control") {
-		out += "ctrl+"
-	}
-	if has("opt", "option", "alt") {
-		out += "alt+"
-	}
-	if has("shift") {
-		out += "shift+"
-	}
-	if key == " " {
-		key = "space"
-	}
-	return out + key
+	out, _ := wire.MenuCombo(spec)
+	return out
 }
 
 func ComboLabel(spec string) string {
 	canonical := CanonicalMenuCombo(spec)
-	parts := strings.Split(canonical, "+")
-	key := parts[len(parts)-1]
+	if canonical == "" {
+		return spec
+	}
+	key := canonical
 	set := map[string]bool{}
-	for _, p := range parts[:len(parts)-1] {
-		set[p] = true
+	for _, m := range [...]string{"cmd", "ctrl", "alt", "shift"} {
+		if rest, ok := strings.CutPrefix(key, m+"+"); ok {
+			key, set[m] = rest, true
+		}
 	}
 	out := ""
 	for _, m := range [...][2]string{{"ctrl", "Ctrl"}, {"alt", "Alt"}, {"shift", "Shift"}, {"cmd", "Cmd"}} {

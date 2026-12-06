@@ -132,3 +132,78 @@ func TestUniformDamage(t *testing.T) {
 		t.Fatal("a uniform set left the last frame's display list equal to the next, so the pane never repaints")
 	}
 }
+
+type clickSink struct{ ids []int }
+
+func (s *clickSink) Event(id int, ev wire.Event, _ any) {
+	if ev == wire.EvClick {
+		s.ids = append(s.ids, id)
+	}
+}
+func (s *clickSink) Debounce(int, wire.Event, any, time.Duration) {}
+
+func TestPanelClick(t *testing.T) {
+	sink := &clickSink{}
+	ns := NewNodeStore(sink)
+	root := ns.Build(nodeJSON{ID: 1, Type: "panel", P: props{"on": []any{"click"}}, Kids: []nodeJSON{
+		{ID: 2, Type: "label", P: props{"text": "hi"}},
+	}})
+	u := ui.New()
+	u.Root = root
+	root.Base().UI = u
+	root.Base().Bounds = gfx.R(0, 0, 100, 50)
+	label := root.Base().Kids[0]
+	label.Base().UI = u
+	label.Base().Bounds = gfx.R(10, 10, 40, 20)
+
+	u.PointerDown(20, 15)
+	u.PointerUp(20, 15)
+	u.PointerDown(20, 15)
+	u.PointerUp(200, 15)
+	u.KeyDown(ui.Key{Name: "Tab"})
+	u.KeyDown(ui.Key{Name: "Enter"})
+	if len(sink.ids) != 2 || sink.ids[0] != 1 || sink.ids[1] != 1 {
+		t.Fatalf("clicks = %v, want [1 1]", sink.ids)
+	}
+
+	ns.Apply(root, 1, props{"on": []any{}})
+	u.PointerDown(20, 15)
+	u.PointerUp(20, 15)
+	if len(sink.ids) != 2 {
+		t.Fatalf("click fired after unsubscribe: %v", sink.ids)
+	}
+}
+
+func TestDisabled(t *testing.T) {
+	sink := &clickSink{}
+	ns := NewNodeStore(sink)
+	root := ns.Build(nodeJSON{ID: 1, Type: "panel", Kids: []nodeJSON{
+		{ID: 2, Type: "button", P: props{"label": "go", "on": []any{"click"}, "disabled": true}},
+	}})
+	u := ui.New()
+	u.Root = root
+	btn := root.Base().Kids[0]
+	for _, w := range []ui.Widget{root, btn} {
+		w.Base().UI = u
+	}
+	root.Base().Bounds = gfx.R(0, 0, 100, 50)
+	btn.Base().Bounds = gfx.R(10, 10, 40, 20)
+
+	u.PointerDown(20, 15)
+	u.PointerUp(20, 15)
+	u.KeyDown(ui.Key{Name: "Tab"})
+	u.KeyDown(ui.Key{Name: "Enter"})
+	if len(sink.ids) != 0 || u.IsFocused(btn) {
+		t.Fatalf("disabled button fired %v, focused %v", sink.ids, u.IsFocused(btn))
+	}
+	if s := u.Semantics(); len(s) != 1 || !s[0].Disabled {
+		t.Fatalf("semantics = %+v, want one disabled node", s)
+	}
+
+	ns.Apply(btn, 2, props{"disabled": false})
+	u.PointerDown(20, 15)
+	u.PointerUp(20, 15)
+	if len(sink.ids) != 1 {
+		t.Fatalf("enabled button clicks = %v, want [2]", sink.ids)
+	}
+}

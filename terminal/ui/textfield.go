@@ -67,7 +67,7 @@ func (t *TextField) IntrinsicSize() Size {
 }
 
 func (t *TextField) Interactive() bool { return true }
-func (t *TextField) Focusable() bool   { return true }
+func (t *TextField) Focusable() bool   { return !t.Disabled }
 func (t *TextField) Cursor() string    { return "text" }
 
 func (t *TextField) touch() { t.lastActivity = time.Now() }

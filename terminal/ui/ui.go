@@ -674,6 +674,9 @@ func (u *UI) pointerDown(x, y float32) {
 			}
 			return
 		}
+		if hit.Base().Disabled {
+			return
+		}
 		u.active = hit
 		hit.OnPointerDown(x, y, 1)
 		return
@@ -693,6 +696,10 @@ func (u *UI) pointerDown(x, y float32) {
 		d.count = 1
 	}
 	d.t, d.x, d.y, d.target = now, x, y, hit
+	if hit != nil && hit.Base().Disabled {
+		u.setFocus(nil, false)
+		return
+	}
 	u.active = hit
 	var focusTarget Widget
 	if hit != nil && hit.Focusable() {
@@ -729,6 +736,10 @@ func (u *UI) pointerMove(x, y float32) {
 	if hit == nil && u.Root != nil {
 		hit = u.Root.HitTest(x, y)
 	}
+	u.tipCandidate(hit, x, y)
+	if hit != nil && hit.Base().Disabled {
+		hit = nil
+	}
 	if hit != u.hovered {
 		if u.hovered != nil {
 			u.hovered.OnHoverChange(false)
@@ -738,7 +749,6 @@ func (u *UI) pointerMove(x, y float32) {
 			hit.OnHoverChange(true)
 		}
 	}
-	u.tipCandidate(hit, x, y)
 	if hit != nil {
 		hit.OnPointerHover(x, y)
 	}
@@ -753,9 +763,12 @@ func (u *UI) pointerMove(x, y float32) {
 
 func (u *UI) pointerUp(x, y float32) {
 	u.edgeScroll = nil
-	if u.active != nil {
-		u.active.OnPointerUp(x, y)
+	if w := u.active; w != nil {
+		w.OnPointerUp(x, y)
 		u.active = nil
+		if b := w.Base(); b.OnClick != nil && Contains(b.Bounds, x, y) {
+			b.OnClick()
+		}
 	}
 }
 

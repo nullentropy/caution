@@ -8,7 +8,7 @@ package terminal
 void *caution_menu_new(void **appMenu);
 void  caution_menu_app_tail(void *appMenu);
 void *caution_menu_add_submenu(void *menu, const char *title);
-void  caution_menu_add_item(void *menu, const char *title, const char *key, unsigned long mods, long tag);
+void  caution_menu_add_item(void *menu, const char *title, const char *key, unsigned long mods, long tag, int checked, int disabled);
 void  caution_menu_add_sep(void *menu);
 void  caution_menu_install(void *root);
 int   caution_menu_perform(long tag);
@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"github.com/nullentropy/caution/terminal/proto"
+	"github.com/nullentropy/caution/wire"
 )
 
 var menuOnPick func(id int)
@@ -50,7 +51,7 @@ func installMenu(menus []proto.MenuSpec, onPick func(id int)) {
 				key, mods := parseMenuKey(it.Key)
 				ct := C.CString(it.Title)
 				ck := C.CString(key)
-				C.caution_menu_add_item(m, ct, ck, C.ulong(mods), C.long(it.ID))
+				C.caution_menu_add_item(m, ct, ck, C.ulong(mods), C.long(it.ID), cbool(it.Checked), cbool(it.Disabled))
 				C.free(unsafe.Pointer(ct))
 				C.free(unsafe.Pointer(ck))
 			}
@@ -79,6 +80,13 @@ func installMenu(menus []proto.MenuSpec, onPick func(id int)) {
 	C.caution_menu_install(root)
 }
 
+func cbool(b bool) C.int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func menuPerform(id int) bool {
 	return C.caution_menu_perform(C.long(id)) != 0
 }
@@ -91,27 +99,32 @@ const (
 	modCommand = 1 << 20
 )
 
+// appkit wants the character a named key types, with arrows and the like in the private use area
+var menuKeyChars = map[string]string{
+	"space": " ", "enter": "\r", "tab": "\t", "escape": "\x1b", "backspace": "\b",
+	"delete": "\uf728", "up": "\uf700", "down": "\uf701", "left": "\uf702", "right": "\uf703",
+	"home": "\uf729", "end": "\uf72b", "pageup": "\uf72c", "pagedown": "\uf72d",
+	"f1": "\uf704", "f2": "\uf705", "f3": "\uf706", "f4": "\uf707", "f5": "\uf708", "f6": "\uf709",
+	"f7": "\uf70a", "f8": "\uf70b", "f9": "\uf70c", "f10": "\uf70d", "f11": "\uf70e", "f12": "\uf70f",
+}
+
 func parseMenuKey(spec string) (string, uint) {
-	if spec == "" {
+	combo, err := wire.MenuCombo(spec)
+	if err != nil {
 		return "", 0
 	}
-	parts := strings.Split(strings.ToLower(spec), "+")
-	key := parts[len(parts)-1]
+	key := combo
 	var mods uint
-	for _, p := range parts[:len(parts)-1] {
-		switch p {
-		case "cmd", "command", "super":
-			mods |= modCommand
-		case "shift":
-			mods |= modShift
-		case "ctrl", "control":
-			mods |= modControl
-		case "opt", "option", "alt":
-			mods |= modOption
+	for _, m := range []struct {
+		prefix string
+		bit    uint
+	}{{"cmd+", modCommand}, {"ctrl+", modControl}, {"alt+", modOption}, {"shift+", modShift}} {
+		if rest, ok := strings.CutPrefix(key, m.prefix); ok {
+			key, mods = rest, mods|m.bit
 		}
 	}
-	if mods == 0 {
-		mods = modCommand
+	if c, ok := menuKeyChars[key]; ok {
+		key = c
 	}
 	return key, mods
 }

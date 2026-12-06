@@ -160,6 +160,8 @@ func fxProps(fx FX) map[string]any {
 
 func (n *Node) Effect(fx FX) *Node { return n.set(wire.PropEffect, fxProps(fx)) }
 
+func (n *Node) ClearEffect() *Node { return n.set(wire.PropEffect, nil) }
+
 func Shader(fx FX) *Node {
 	sh := newNode(wire.Shader).set(wire.PropFrag, fx.Frag)
 	if fx.Animate {
@@ -260,7 +262,9 @@ type GridCol struct {
 	Align  Align
 }
 
-func Grid(cols []GridCol) *Node {
+func Grid(cols []GridCol) *Node { return newNode(wire.Grid).SetColumns(cols) }
+
+func (n *Node) SetColumns(cols []GridCol) *Node {
 	arr := make([]map[string]any, 0, len(cols))
 	for _, c := range cols {
 		m := map[string]any{}
@@ -280,7 +284,7 @@ func Grid(cols []GridCol) *Node {
 		}
 		arr = append(arr, m)
 	}
-	return newNode(wire.Grid).set(wire.PropColumns, arr)
+	return n.set(wire.PropColumns, arr)
 }
 
 type ColKind string
@@ -353,6 +357,75 @@ func (n *Node) Kids(kids ...*Node) *Node {
 		n.Add(k)
 	}
 	return n
+}
+
+func (n *Node) SetKids(want ...*Node) *Node {
+	wanted := make(map[*Node]bool, len(want))
+	for _, k := range want {
+		if wanted[k] {
+			panic("caution: SetKids got the same node twice")
+		}
+		wanted[k] = true
+	}
+	for _, k := range n.Children() {
+		if !wanted[k] {
+			k.Remove()
+		}
+	}
+	at := make(map[*Node]int, len(n.kids))
+	for i, k := range n.kids {
+		at[k] = i
+	}
+	var seq, idx []int
+	for i, k := range want {
+		if p, ok := at[k]; ok {
+			seq, idx = append(seq, p), append(idx, i)
+		}
+	}
+	stay := make(map[*Node]bool, len(seq))
+	for _, j := range increasingRun(seq) {
+		stay[want[idx[j]]] = true
+	}
+	for i, k := range want {
+		if stay[k] {
+			continue
+		}
+		pos := 0
+		if i > 0 {
+			pos = slices.Index(n.kids, want[i-1]) + 1
+		}
+		if c := slices.Index(n.kids, k); c >= 0 && c < pos {
+			pos--
+		}
+		n.Insert(pos, k)
+	}
+	return n
+}
+
+func increasingRun(seq []int) []int {
+	var tails []int
+	prev := make([]int, len(seq))
+	for i, v := range seq {
+		j, _ := slices.BinarySearchFunc(tails, v, func(t, v int) int { return seq[t] - v })
+		prev[i] = -1
+		if j > 0 {
+			prev[i] = tails[j-1]
+		}
+		if j == len(tails) {
+			tails = append(tails, i)
+		} else {
+			tails[j] = i
+		}
+	}
+	out := make([]int, len(tails))
+	if len(tails) > 0 {
+		k := tails[len(tails)-1]
+		for i := len(out) - 1; i >= 0; i-- {
+			out[i] = k
+			k = prev[k]
+		}
+	}
+	return out
 }
 
 func (n *Node) unlink() {
@@ -669,6 +742,7 @@ func (n *Node) SetText(s string) *Node       { return n.set(wire.PropText, s) }
 func (n *Node) SetSpans(spans ...Span) *Node { return n.set(wire.PropSpans, spans) }
 func (n *Node) SetLabel(s string) *Node      { return n.set(wire.PropLabel, s) }
 func (n *Node) SetChecked(b bool) *Node      { return n.set(wire.PropChecked, b) }
+func (n *Node) SetDisabled(b bool) *Node     { return n.set(wire.PropDisabled, b) }
 func (n *Node) SetColor(c string) *Node      { return n.set(wire.PropColor, c) }
 func (n *Node) Placeholder(s string) *Node   { return n.set(wire.PropPlaceholder, s) }
 
@@ -734,6 +808,18 @@ func (n *Node) SetValueNow(v string) *Node {
 func (n *Node) RowsFunc(fn func(start, end int) [][]string) *Node {
 	n.rowsFn = fn
 	return n
+}
+
+type SortDir string
+
+const (
+	SortAsc  SortDir = "asc"
+	SortDesc SortDir = "desc"
+)
+
+func (n *Node) SortBy(key string, dir SortDir) *Node {
+	mustBeOneOf("sort direction", dir, SortAsc, SortDesc)
+	return n.set(wire.PropSortKey, key).set(wire.PropSortDir, string(dir))
 }
 
 func (n *Node) OnSort(fn func(key string, asc bool)) *Node {

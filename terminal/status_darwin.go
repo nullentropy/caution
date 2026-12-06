@@ -9,7 +9,7 @@ void  caution_status_remove(void);
 void *caution_status_set(const char *title, double size, const void *image, long imageLen, int imageTemplate);
 void  caution_status_add_span(const char *text, int tone);
 void  caution_status_commit_spans(void);
-void  caution_status_add_item(void *menu, const char *title, long tag);
+void  caution_status_add_item(void *menu, const char *title, long tag, int checked);
 void *caution_menu_add_submenu(void *menu, const char *title);
 void  caution_menu_add_sep(void *menu);
 void  caution_window_order_out(void *nswindow);
@@ -76,7 +76,7 @@ func installStatus(st *proto.StatusSpec, onPick func(id int)) {
 			case len(it.Items) > 0:
 				add(C.caution_menu_add_submenu(m, ct), it.Items)
 			default:
-				C.caution_status_add_item(m, ct, C.long(it.ID))
+				C.caution_status_add_item(m, ct, C.long(it.ID), cbool(it.Checked))
 			}
 			C.free(unsafe.Pointer(ct))
 		}

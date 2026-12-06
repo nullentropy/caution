@@ -161,3 +161,22 @@ func TestMenubarPerform(t *testing.T) {
 		t.Fatalf("picked = %v, want [3]", picked)
 	}
 }
+
+func TestMenubarDisabled(t *testing.T) {
+	u := fakeUi()
+	u.Root = NewPanel()
+	var picked []int
+	menus, pick := demoMenus(&picked)
+	menus[0].Items[0].Disabled = true
+	u.SetMenubar(menus, pick)
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	u.PointerDown(20, 13)
+	pop := u.Overlay.(*menuPopover)
+	y := pop.Bounds.Y + mbPad + 13
+	u.PointerDown(pop.Bounds.X+20, y)
+	u.CloseOverlay()
+	u.KeyDown(Key{Name: "n", Meta: true})
+	if len(picked) != 0 || u.Menubar.Perform(1) {
+		t.Fatalf("disabled item picked %v", picked)
+	}
+}

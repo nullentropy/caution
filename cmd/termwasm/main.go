@@ -130,6 +130,7 @@ func main() {
 		Play:         func(src string, loop bool) { call("play", src, loop) },
 		Stop:         func(src string) { call("stop", src) },
 		OnMount:      func(sid string) { call("mounted", sid) },
+		OnBundle:     func(hash string) { call("bundle", hash) },
 		Fonts:        r.Fonts,
 		Fetch:        fetchBytes,
 	})
@@ -326,6 +327,7 @@ type semJSON struct {
 	Role     string       `json:"role"`
 	Label    string       `json:"label"`
 	Checked  bool         `json:"checked,omitempty"`
+	Disabled bool         `json:"disabled,omitempty"`
 	Value    string       `json:"value,omitempty"`
 	RowCount int          `json:"rowCount,omitempty"`
 	Focused  bool         `json:"focused,omitempty"`
@@ -347,7 +349,7 @@ func semantics(js.Value, []js.Value) any {
 	out := make([]semJSON, 0, len(semNodes))
 	for _, n := range semNodes {
 		j := semJSON{
-			ID: n.ID, Role: string(n.Role), Label: n.Label, Checked: n.Checked, Value: n.Value,
+			ID: n.ID, Role: string(n.Role), Label: n.Label, Checked: n.Checked, Disabled: n.Disabled, Value: n.Value,
 			RowCount: n.RowCount, Focused: n.Focused, Bounds: rectJSON(n.Bounds),
 		}
 		for _, r := range n.Rows {

@@ -84,7 +84,7 @@ void caution_status_commit_spans(void) {
 	cautionSpans = nil;
 }
 
-void caution_status_add_item(void *menuPtr, const char *title, long tag) {
+void caution_status_add_item(void *menuPtr, const char *title, long tag, int checked) {
 	static CautionStatusTarget *target = nil;
 	if (!target) target = [[CautionStatusTarget alloc] init];
 	NSMenu *menu = (NSMenu *)menuPtr;
@@ -96,6 +96,7 @@ void caution_status_add_item(void *menuPtr, const char *title, long tag) {
 		item.target = target;
 		item.tag = tag;
 	}
+	if (checked) item.state = NSControlStateValueOn;
 }
 
 extern void cautionAppResigned(void);
