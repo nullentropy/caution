@@ -27,13 +27,13 @@ func paintBlock(dl *gfx.DisplayList, r rune, c gfx.Rect, fg gfx.Color) {
 		x0, x1 = snap(c.X+c.W*x0), snap(c.X+c.W*x1)
 		y0, y1 = snap(c.Y+c.H*y0), snap(c.Y+c.H*y1)
 		if x1 > x0 && y1 > y0 {
-			dl.Fill(gfx.R(x0, y0, x1-x0, y1-y0), fg, gfx.Corners{})
+			dl.FillCrisp(gfx.R(x0, y0, x1-x0, y1-y0), fg)
 		}
 	}
 	shade := func(a float32) {
 		ink := fg
 		ink.A *= a
-		dl.Fill(c, ink, gfx.Corners{})
+		dl.FillCrisp(c, ink)
 	}
 	const ul, ur, ll, lr = 1, 2, 4, 8
 	quads := func(q int) {
@@ -99,12 +99,12 @@ func paintBox(dl *gfx.DisplayList, a arms, c gfx.Rect, fg gfx.Color) {
 	vertDouble, horizDouble := anyDouble(0, 2), anyDouble(1, 3)
 	hline := func(x0, x1, y, h float32) {
 		if x1 > x0 {
-			dl.Fill(gfx.R(x0, y, x1-x0, h), fg, gfx.Corners{})
+			dl.FillCrisp(gfx.R(x0, y, x1-x0, h), fg)
 		}
 	}
 	vline := func(y0, y1, x, w float32) {
 		if y1 > y0 {
-			dl.Fill(gfx.R(x, y0, w, y1-y0), fg, gfx.Corners{})
+			dl.FillCrisp(gfx.R(x, y0, w, y1-y0), fg)
 		}
 	}
 

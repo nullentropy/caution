@@ -698,6 +698,10 @@ func (r *Renderer) emitRect(cmd *gfx.Cmd) {
 	if cmd.Rect.W <= 0 || cmd.Rect.H <= 0 || cmd.Clip.W <= 0 || cmd.Clip.H <= 0 {
 		return
 	}
+	if cmd.Crisp {
+		r.inst(instance{rect: cmd.Rect, color: cmd.Color, mode: modeSolid, clip: cmd.Clip})
+		return
+	}
 	r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: cmd.Color, border: cmd.Border, borderWidth: cmd.BorderWidth, mode: modeRect, clip: cmd.Clip})
 }
 

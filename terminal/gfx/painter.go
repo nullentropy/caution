@@ -34,6 +34,7 @@ type Cmd struct {
 	Border      Color
 	BorderWidth float32
 	Blur        float32
+	Crisp       bool
 
 	X, Y float32
 	Text string
@@ -97,6 +98,11 @@ func (dl *DisplayList) Rect(r Rect, color Color, opts RectOpts) {
 
 func (dl *DisplayList) Fill(r Rect, color Color, radius Corners) {
 	dl.Rect(r, color, RectOpts{Radius: radius})
+}
+
+// no antialiasing so rects sharing an edge tile with no seam
+func (dl *DisplayList) FillCrisp(r Rect, color Color) {
+	dl.Cmds = append(dl.Cmds, Cmd{Kind: CmdRect, Rect: r, Clip: dl.clip(), Color: color, Border: color, Crisp: true})
 }
 
 func (dl *DisplayList) Shadow(r Rect, color Color, blur float32, radius Corners, dx, dy float32) {

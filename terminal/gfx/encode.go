@@ -48,6 +48,7 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.color(c.Color)
 			e.color(c.Border)
 			e.f32(c.BorderWidth)
+			e.bool(c.Crisp)
 			e.rect(c.Clip)
 		case CmdShadow:
 			e.rect(c.Rect)
@@ -210,6 +211,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			c.Color = d.color()
 			c.Border = d.color()
 			c.BorderWidth = d.f32()
+			c.Crisp = d.bool()
 			c.Clip = d.rect()
 		case CmdShadow:
 			c.Rect = d.rect()
