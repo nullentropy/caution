@@ -11,6 +11,8 @@ const canHideToStatus = false
 
 func installStatus(_ *proto.StatusSpec, _ func(id int)) {}
 
+func appBackground() {}
+
 func hideWindow(_ *glfw.Window) {}
 
 func showWindow(_ *glfw.Window) {}

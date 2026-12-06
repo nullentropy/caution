@@ -322,6 +322,8 @@ func (s *Session) Pump() {
 	}
 }
 
+func (s *Session) Mounted() bool { return s.everMounted }
+
 func (s *Session) post(fn func()) {
 	s.queue <- fn
 	if s.Wake != nil {

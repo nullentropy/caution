@@ -263,8 +263,21 @@ func Run(o Options) error {
 		o.SettleMs = 1500
 	}
 
+	if o.Shot != "" {
+		planned := time.Duration(o.SettleMs+float64(max(o.Frames, 1)-1)*o.FrameMs) * time.Millisecond
+		watchdog := time.AfterFunc(planned+shotTimeout, func() {
+			fmt.Fprintf(os.Stderr, "shot: timed out after %s with no frame from %s\n", planned+shotTimeout, o.URL)
+			os.Exit(1)
+		})
+		defer watchdog.Stop()
+		// glfw makes the process a regular dock app only when it builds the menu bar
+		glfw.InitHint(glfw.CocoaMenubar, glfw.False)
+	}
 	if err := glfw.Init(); err != nil {
 		return fmt.Errorf("glfw: %w", err)
+	}
+	if o.Shot != "" {
+		appBackground()
 	}
 	// a late PostEmptyEvent on a terminated GLFW panics
 	var gate wakeGate
@@ -441,9 +454,13 @@ func Run(o Options) error {
 		Window: func(cmd wire.Window) {
 			switch cmd {
 			case wire.WindowHide:
-				hideWindow(win)
+				if o.Shot == "" {
+					hideWindow(win)
+				}
 			case wire.WindowShow:
-				showWindow(win)
+				if o.Shot == "" {
+					showWindow(win)
+				}
 			case wire.WindowQuit:
 				markQuitting()
 				win.SetShouldClose(true)
@@ -548,6 +565,8 @@ func Run(o Options) error {
 	}
 	return nil
 }
+
+const shotTimeout = 30 * time.Second
 
 var ErrWindowServerGone = errors.New("caution: the window server went away")
 

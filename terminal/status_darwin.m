@@ -125,6 +125,10 @@ void caution_app_set_accessory(int on) {
 	[NSApp setActivationPolicy:on ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular];
 }
 
+void caution_app_background(void) {
+	[[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyProhibited];
+}
+
 void caution_window_show(void *nswindow) {
 	// macOS may refuse the activation, and the window must still come back
 	[NSApp unhideWithoutActivation];

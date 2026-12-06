@@ -16,6 +16,7 @@ void  caution_window_order_out(void *nswindow);
 int   caution_app_active(void);
 void  caution_app_hide(void);
 void  caution_app_set_accessory(int on);
+void  caution_app_background(void);
 void  caution_window_show(void *nswindow);
 int   caution_quitting(void);
 void  caution_mark_quitting(void);
@@ -134,6 +135,8 @@ func (d *dockHider) show() {
 	d.pending = false
 	d.setAccessory(false)
 }
+
+func appBackground() { C.caution_app_background() }
 
 //export cautionAppResigned
 func cautionAppResigned() { dock.resigned() }

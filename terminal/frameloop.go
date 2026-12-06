@@ -251,7 +251,7 @@ func (f *frameLoop) shot(o Options) error {
 	frames := max(o.Frames, 1)
 	for i := range frames {
 		at := (o.SettleMs + float64(i)*o.FrameMs) / 1000
-		for glfw.GetTime()-start < at {
+		for glfw.GetTime()-start < at || !f.sess.Mounted() {
 			f.sess.Pump()
 			for len(inputs) > 0 && (glfw.GetTime()-start)*1000 >= inputs[0].atMs {
 				f.replay(inputs[0])
