@@ -220,6 +220,7 @@ func (n *Node) OnDrop(fn func(x, y float64)) *Node {
 const (
 	URate     = wire.URate
 	URateEase = wire.URateEase
+	UFPS      = wire.UFPS
 )
 
 func (n *Node) SetUniforms(u map[string]float64) *Node {

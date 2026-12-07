@@ -208,6 +208,7 @@ const (
 const (
 	URate     = "u_rate"
 	URateEase = "u_rateEase"
+	UFPS      = "u_fps"
 )
 
 type Msg string

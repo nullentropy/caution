@@ -70,6 +70,7 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.rect(c.Rect)
 			e.str(c.Frag)
 			e.bool(c.Animated)
+			e.f32(c.FPS)
 			e.uniforms(c.Uniforms)
 		case CmdShaderQuad:
 			e.rect(c.Rect)
@@ -78,6 +79,7 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			}
 			e.str(c.Frag)
 			e.bool(c.Animated)
+			e.f32(c.FPS)
 			e.uniforms(c.Uniforms)
 		case CmdImage:
 			e.rect(c.Rect)
@@ -233,6 +235,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			c.Rect = d.rect()
 			c.Frag = d.str()
 			c.Animated = d.bool()
+			c.FPS = d.f32()
 			c.Uniforms = d.uniforms()
 		case CmdShaderQuad:
 			c.Rect = d.rect()
@@ -241,6 +244,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			}
 			c.Frag = d.str()
 			c.Animated = d.bool()
+			c.FPS = d.f32()
 			c.Uniforms = d.uniforms()
 		case CmdImage:
 			c.Rect = d.rect()

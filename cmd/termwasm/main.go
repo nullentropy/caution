@@ -192,7 +192,7 @@ func paint(_ js.Value, a []js.Value) any {
 	devW, devH := int32(a[2].Int()), int32(a[3].Int())
 	now := float32(a[4].Float())
 	if w == 0 || h == 0 {
-		return []any{0, frameSkipped}
+		return []any{0, frameSkipped, 0}
 	}
 	if d := float32(devW) / w; d != dpr {
 		dpr = d
@@ -210,7 +210,7 @@ func paint(_ js.Value, a []js.Value) any {
 	}
 	if r.Lost() {
 		sess.Pump()
-		return []any{0, frameSkipped}
+		return []any{0, frameSkipped, 0}
 	}
 	if r.Images.Upload() {
 		u.InvalidateAll()
@@ -243,7 +243,7 @@ func paint(_ js.Value, a []js.Value) any {
 	if animating {
 		on = 1
 	}
-	return []any{on, kind}
+	return []any{on, kind, float64(r.AnimationEvery()) / float64(time.Millisecond)}
 }
 
 func focus(_ js.Value, a []js.Value) any {

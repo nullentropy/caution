@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/nullentropy/caution/terminal/gfx"
 	"github.com/nullentropy/caution/terminal/gpu"
@@ -366,6 +367,13 @@ func (r *Renderer) compositeCached(end *gfx.Cmd, cached, parent target) {
 func (r *Renderer) AnimationIsInvisible() bool {
 	return r.retained != nil && r.retained.WantsAnimation() &&
 		!r.retained.GeomAnimation && len(r.plan.Rects) == 0
+}
+
+func (r *Renderer) AnimationEvery() time.Duration {
+	if r.retained == nil || r.retained.GeomAnimation {
+		return 0
+	}
+	return time.Duration(float64(r.plan.Every) * float64(time.Second))
 }
 
 func (r *Renderer) RenderPartial(background gfx.Color, fr Frame) bool {

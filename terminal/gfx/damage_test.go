@@ -388,3 +388,40 @@ func BenchmarkDiffDamageMoved(b *testing.B) {
 		DiffDamage(prev, next, view, nil)
 	}
 }
+
+func TestPlanEvery(t *testing.T) {
+	quad := func(dl *DisplayList, r Rect, fps float32) {
+		dl.ClockedShaderQuad(r, "f", nil, true, fps, nil)
+	}
+	cases := []struct {
+		name  string
+		build func(dl *DisplayList)
+		want  float32
+	}{
+		{"none", func(dl *DisplayList) {}, 0},
+		{"one capped", func(dl *DisplayList) { quad(dl, R(0, 0, 10, 10), 20) }, 1.0 / 20},
+		{"fastest wins", func(dl *DisplayList) {
+			quad(dl, R(0, 0, 10, 10), 20)
+			quad(dl, R(50, 0, 10, 10), 30)
+		}, 1.0 / 30},
+		{"uncapped", func(dl *DisplayList) {
+			quad(dl, R(0, 0, 10, 10), 20)
+			quad(dl, R(50, 0, 10, 10), 0)
+		}, 0},
+		{"offscreen uncapped", func(dl *DisplayList) {
+			quad(dl, R(0, 0, 10, 10), 20)
+			quad(dl, R(2000, 0, 10, 10), 0)
+		}, 1.0 / 20},
+		{"capped layer", func(dl *DisplayList) {
+			dl.BeginLayer(R(0, 0, 10, 10))
+			dl.EndLayerAt("f", nil, true, 15)
+		}, 1.0 / 15},
+	}
+	for _, c := range cases {
+		dl := &DisplayList{}
+		c.build(dl)
+		if got := PlanDamage(dl, testView).Every; got != c.want {
+			t.Errorf("%s: Every = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

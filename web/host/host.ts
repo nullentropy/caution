@@ -85,7 +85,7 @@ export class Host {
       canvas.height = dh;
     }
     const t0 = performance.now();
-    const [animating, kind] = this.term.paint(lw, lh, dw, dh, t0 / 1000);
+    const [animating, kind, everyMs] = this.term.paint(lw, lh, dw, dh, t0 / 1000);
     const c = probe();
     c.frames = ++this.frames;
     if (kind === FRAME_DAMAGE) c.damaged = (c.damaged ?? 0) + 1;
@@ -94,9 +94,10 @@ export class Host {
     this.funnel.sync();
     this.semantics.schedule();
     if (!animating) return;
-    if (this.maxFps > 0) {
+    const every = Math.max(this.maxFps > 0 ? 1000 / this.maxFps : 0, everyMs);
+    if (every > 0) {
       if (this.animTimer == null) {
-        const wait = Math.max(0, 1000 / this.maxFps - (performance.now() - t0));
+        const wait = Math.max(0, every - (performance.now() - t0));
         this.animTimer = setTimeout(() => {
           this.animTimer = null;
           this.invalidate();

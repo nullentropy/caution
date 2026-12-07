@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/nullentropy/caution/terminal/gfx"
+	"github.com/nullentropy/caution/wire"
 )
 
 type Size struct{ W, H float32 }
@@ -341,7 +342,7 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 		dl.EndLayer(fadeFrag, map[string]float32{"u_fade": 0.45}, false)
 	}
 	if fx != nil && fx.Frag != "" {
-		dl.EndLayer(fx.Frag, fx.Uniforms, fx.Animate)
+		dl.EndLayerAt(fx.Frag, fx.Uniforms, fx.Animate, fx.Uniforms[wire.UFPS])
 	}
 	if fading {
 		t := 1 - b.fadeR

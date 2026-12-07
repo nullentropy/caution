@@ -199,7 +199,10 @@ type loopWait struct {
 	retrying            bool
 }
 
-const pacerFloor = time.Second / 60
+const (
+	pacerFloor = time.Second / 60
+	frameSlack = 2 * time.Millisecond
+)
 
 func nextStep(w loopWait) (d time.Duration, ok bool) {
 	switch {
@@ -218,12 +221,20 @@ func pacerDelay(w loopWait) (time.Duration, bool) {
 	return max(d, pacerFloor), ok
 }
 
+func (f *frameLoop) animEvery() time.Duration {
+	return max(f.minFrame, f.r.AnimationEvery())
+}
+
+func (f *frameLoop) animDue() bool {
+	return time.Since(f.lastDraw)+frameSlack >= f.animEvery()
+}
+
 func (f *frameLoop) loopWait() loopWait {
 	retry, retrying := f.out.retryIn(time.Now())
 	return loopWait{
 		animating: f.animatingVisibly(),
 		hidden:    f.hidden,
-		minFrame:  f.minFrame,
+		minFrame:  f.animEvery(),
 		sinceDraw: time.Since(f.lastDraw),
 		tick:      f.u.TickIn(),
 		retry:     retry,
@@ -253,7 +264,7 @@ func (f *frameLoop) step() {
 	if (f.dirty || pending && retry == 0) && !f.hidden {
 		f.dirty = false
 		f.fullDraw()
-	} else if f.animatingVisibly() && !f.partialDraw() {
+	} else if f.animatingVisibly() && f.animDue() && !f.partialDraw() {
 		f.fullDraw()
 	}
 }

@@ -8,6 +8,7 @@ type LayerSpan struct {
 type DamagePlan struct {
 	Rects  []Rect
 	Layers map[int]LayerSpan
+	Every  float32
 }
 
 const maxDamageRects = 12
@@ -17,14 +18,23 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 	var open []int
 	cacheable := make(map[int]bool)
 	var rects []Rect
+	every, uncapped := float32(0), false
 
-	damage := func(r Rect) {
+	damage := func(c *Cmd) {
+		r := c.Rect
 		if len(open) > 0 {
 			r = dl.Cmds[open[0]].Rect
 		}
 		r = Intersect(r, view)
-		if r.W > 0 && r.H > 0 {
-			rects = append(rects, r)
+		if r.W <= 0 || r.H <= 0 {
+			return
+		}
+		rects = append(rects, r)
+		switch d := 1 / c.FPS; {
+		case c.FPS <= 0:
+			uncapped = true
+		case every == 0 || d < every:
+			every = d
 		}
 	}
 	poison := func() {
@@ -48,17 +58,20 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 			plan.Layers[begin] = LayerSpan{End: i, Cacheable: cacheable[begin]}
 			if c.Animated {
 				poison()
-				damage(c.Rect)
+				damage(c)
 			}
 		case CmdShaderQuad:
 			if c.Animated {
 				poison()
-				damage(c.Rect)
+				damage(c)
 			}
 		}
 	}
 
 	plan.Rects = mergeRects(rects)
+	if !uncapped {
+		plan.Every = every
+	}
 	return plan
 }
 
@@ -220,7 +233,7 @@ func commonEnds(a, b []Cmd) (prefix, suffix int) {
 
 func CmdEqual(a, b *Cmd) bool {
 	if a.Kind != b.Kind || a.Rect != b.Rect || a.Radii != b.Radii || a.Clip != b.Clip ||
-		a.Animated != b.Animated || a.Color != b.Color || a.Border != b.Border ||
+		a.Animated != b.Animated || a.FPS != b.FPS || a.Color != b.Color || a.Border != b.Border ||
 		a.BorderWidth != b.BorderWidth || a.Blur != b.Blur || a.Crisp != b.Crisp ||
 		a.X != b.X || a.Y != b.Y || a.Text != b.Text || a.Font != b.Font ||
 		a.Src != b.Src || a.Fit != b.Fit || a.Frag != b.Frag || a.UV != b.UV || a.Clock != b.Clock {

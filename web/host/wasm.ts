@@ -2,7 +2,7 @@ import '../vendor/wasm_exec.js';
 import type { PlatformCallbacks } from './platform';
 
 export interface WasmTerm {
-  paint(w: number, h: number, devW: number, devH: number, time: number): [number, number];
+  paint(w: number, h: number, devW: number, devH: number, time: number): [number, number, number];
   tickIn(): number;
   tick(): void;
   pointerDown(x: number, y: number): void;

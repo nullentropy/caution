@@ -29,6 +29,7 @@ type Cmd struct {
 	Clip  Rect
 
 	Animated bool
+	FPS      float32
 
 	Color       Color
 	Border      Color
@@ -152,26 +153,30 @@ func (dl *DisplayList) BeginLayer(r Rect) {
 }
 
 func (dl *DisplayList) EndLayer(frag string, uniforms map[string]float32, animate bool) {
+	dl.EndLayerAt(frag, uniforms, animate, 0)
+}
+
+func (dl *DisplayList) EndLayerAt(frag string, uniforms map[string]float32, animate bool, fps float32) {
 	n := len(dl.layers)
 	if n == 0 {
 		return
 	}
 	r := dl.layers[n-1]
 	dl.layers = dl.layers[:n-1]
-	dl.Cmds = append(dl.Cmds, Cmd{Kind: CmdLayerEnd, Rect: r, Frag: frag, Uniforms: uniforms, Animated: animate})
+	dl.Cmds = append(dl.Cmds, Cmd{Kind: CmdLayerEnd, Rect: r, Frag: frag, Uniforms: uniforms, Animated: animate, FPS: fps})
 }
 
 func (dl *DisplayList) ShaderQuad(r Rect, frag string, uniforms map[string]float32, animate bool) {
-	dl.ClockedShaderQuad(r, frag, uniforms, animate, nil)
+	dl.ClockedShaderQuad(r, frag, uniforms, animate, 0, nil)
 }
 
-func (dl *DisplayList) ClockedShaderQuad(r Rect, frag string, uniforms map[string]float32, animate bool, clock *Clock) {
+func (dl *DisplayList) ClockedShaderQuad(r Rect, frag string, uniforms map[string]float32, animate bool, fps float32, clock *Clock) {
 	c := Intersect(dl.clip(), r)
 	if c.W <= 0 || c.H <= 0 || r.W <= 0 || r.H <= 0 {
 		return
 	}
 	dl.Cmds = append(dl.Cmds, Cmd{
-		Kind: CmdShaderQuad, Rect: c, Frag: frag, Uniforms: uniforms, Animated: animate, Clock: clock,
+		Kind: CmdShaderQuad, Rect: c, Frag: frag, Uniforms: uniforms, Animated: animate, FPS: fps, Clock: clock,
 		UV: [4]float32{(c.X - r.X) / r.W, (c.Y - r.Y) / r.H, (c.X + c.W - r.X) / r.W, (c.Y + c.H - r.Y) / r.H},
 	})
 }

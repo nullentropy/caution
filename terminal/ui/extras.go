@@ -24,7 +24,7 @@ func (s *ShaderPane) PaintSelf(dl *gfx.DisplayList) {
 		if _, ok := s.Uniforms[wire.URate]; ok {
 			clock = &s.clock
 		}
-		dl.ClockedShaderQuad(s.Bounds, s.Frag, s.Uniforms, s.Animate, clock)
+		dl.ClockedShaderQuad(s.Bounds, s.Frag, s.Uniforms, s.Animate, s.Uniforms[wire.UFPS], clock)
 	}
 }
 
