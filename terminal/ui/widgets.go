@@ -436,6 +436,7 @@ type Button struct {
 	Core
 	Label   string
 	Primary bool
+	Default bool
 	Radius  *float32
 	Icon    string
 	Color   *gfx.Color

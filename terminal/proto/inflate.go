@@ -465,6 +465,7 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	case *ui.Button:
 		set(p, wire.PropLabel, &t.Label)
 		set(p, wire.PropPrimary, &t.Primary)
+		set(p, wire.PropDefault, &t.Default)
 		set(p, wire.PropRadius, &t.Radius)
 		set(p, wire.PropIcon, &t.Icon)
 		if v, ok := p[wire.PropColor]; ok {

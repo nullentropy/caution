@@ -975,6 +975,10 @@ func (u *UI) keyDown(k Key) bool {
 	if u.rawFocused() && u.focused.OnKey(k) {
 		return true
 	}
+	if b := u.defaultButton(k); b != nil {
+		b.Activate()
+		return true
+	}
 	if k.Name == "Tab" {
 		if tf := u.focusedText(); tf != nil && tf.OnTab != nil && !k.Meta && !k.Ctrl && !k.Alt {
 			tf.OnTab(k.Shift, tf.Value, tf.selEnd)
@@ -1042,6 +1046,32 @@ func (u *UI) keyDown(k Key) bool {
 		return true
 	}
 	return false
+}
+
+func (u *UI) defaultButton(k Key) *Button {
+	if k.Name != "Enter" || k.Meta || k.Ctrl || k.Alt || k.Shift || u.Overlay != nil || u.focusedText() != nil {
+		return nil
+	}
+	if b, ok := u.focused.(*Button); ok && u.focusRing && !b.Disabled {
+		return nil
+	}
+	d := lastDialog(u.Root)
+	if d == nil {
+		return nil
+	}
+	return findDefault(d)
+}
+
+func findDefault(w Widget) *Button {
+	if b, ok := w.(*Button); ok && b.Default && !b.Disabled {
+		return b
+	}
+	for _, c := range w.Base().Kids {
+		if b := findDefault(c); b != nil {
+			return b
+		}
+	}
+	return nil
 }
 
 func lastDialog(w Widget) *Dialog {

@@ -685,6 +685,7 @@ func (n *Node) Selectable() *Node        { return n.set(wire.PropSelectable, tru
 func (n *Node) ClickThrough() *Node      { return n.set(wire.PropClickThrough, true) }
 func (n *Node) SingleLine() *Node        { return n.set(wire.PropSingleLine, true) }
 func (n *Node) Primary() *Node           { return n.set(wire.PropPrimary, true) }
+func (n *Node) Default() *Node           { return n.set(wire.PropDefault, true) }
 
 func (n *Node) Wrap() *Node { return n.set(wire.PropWrap, true) }
 
