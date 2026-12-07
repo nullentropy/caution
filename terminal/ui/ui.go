@@ -62,6 +62,7 @@ type UI struct {
 	buttonDown     Widget
 
 	tipW       Widget
+	tipText    string
 	tipX, tipY float32
 	tipAt      time.Time
 
@@ -800,19 +801,37 @@ func (u *UI) wheel(x, y, dx, dy float32) {
 
 const tipDelay = 600 * time.Millisecond
 
+type PointTipper interface {
+	TipAt(x, y float32) string
+}
+
+func tipFor(hit Widget, x, y float32) string {
+	if pt, ok := hit.(PointTipper); ok {
+		if tip := pt.TipAt(x, y); tip != "" {
+			return tip
+		}
+	}
+	return hit.Base().Tip
+}
+
 func (u *UI) tipCandidate(hit Widget, x, y float32) {
-	if hit == nil || hit.Base().Tip == "" {
+	if hit == nil {
 		u.clearTip()
 		return
 	}
-	if u.tipW == hit {
+	tip := tipFor(hit, x, y)
+	if tip == "" {
+		u.clearTip()
+		return
+	}
+	if u.tipW == hit && u.tipText == tip {
 		if !u.tipShown() {
 			u.tipX, u.tipY = x, y
 		}
 		return
 	}
 	u.clearTip()
-	u.tipW = hit
+	u.tipW, u.tipText = hit, tip
 	u.tipX, u.tipY = x, y
 	u.tipAt = time.Now().Add(tipDelay)
 	u.InvalidateAll()
@@ -836,7 +855,7 @@ func (u *UI) paintTip(dl *gfx.DisplayList, vw, vh float32) {
 	if !u.tipShown() {
 		return
 	}
-	text := u.tipW.Base().Tip
+	text := u.tipText
 	f := gfx.NewFont(12, gfx.FontOpts{})
 	m := u.Measure(f, text)
 	const padX, padY = 8, 5

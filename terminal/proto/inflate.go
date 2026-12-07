@@ -286,6 +286,8 @@ func spans(v any) []ui.Span {
 		s.Bg = color(o["bg"])
 		s.Action, _ = str(o["action"])
 		s.Font, _ = str(o["font"])
+		s.Underline, _ = boolean(o["underline"])
+		s.Tip, _ = str(o["tip"])
 		out = append(out, s)
 	}
 	return out
@@ -455,6 +457,8 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 			}
 		}
 		set(p, wire.PropSelectable, &t.Selectable)
+		set(p, wire.PropClickThrough, &t.ClickThrough)
+		set(p, wire.PropSingleLine, &t.SingleLine)
 		if subscribed(p, wire.EvSpanClick) {
 			t.OnSpanClick = func(action string) { ns.sink.Event(id, wire.EvSpanClick, action) }
 		}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -15,14 +16,18 @@ type Span struct {
 	Color              *gfx.Color
 	Bg                 *gfx.Color
 	Action             string
+	Underline          bool
+	Tip                string
 }
 
 type RichText struct {
 	Core
-	Font        gfx.Font
-	Color       *gfx.Color
-	Selectable  bool
-	OnSpanClick func(action string)
+	Font         gfx.Font
+	Color        *gfx.Color
+	Selectable   bool
+	ClickThrough bool
+	SingleLine   bool
+	OnSpanClick  func(action string)
 
 	spans []Span
 	text  string
@@ -60,6 +65,8 @@ type richLayout struct {
 	lines      []richLine
 	fonts      []gfx.Font
 	shift      []float32
+	singleLine bool
+	elided     bool
 }
 
 func NewRichText(f gfx.Font, color *gfx.Color) *RichText {
@@ -140,7 +147,7 @@ func (r *RichText) pieces(fonts []gfx.Font, a, b int) []fragment {
 
 func (r *RichText) layout(w float32) *richLayout {
 	if c := r.lastLayout; c != nil && c.rev == r.rev && c.fontKey == r.Font.Key &&
-		c.epoch == r.UI.MeasureEpoch() && abs32(c.w-w) < 0.5 {
+		c.epoch == r.UI.MeasureEpoch() && abs32(c.w-w) < 0.5 && c.singleLine == r.SingleLine {
 		return c
 	}
 	l := &richLayout{rev: r.rev, epoch: r.UI.MeasureEpoch(), fontKey: r.Font.Key, w: w}
@@ -151,11 +158,40 @@ func (r *RichText) layout(w float32) *richLayout {
 		l.shift = append(l.shift, base-r.UI.Measure(f, "Mg").Ascent)
 	}
 	measure := func(a, b int) float32 { return r.measureRange(l.fonts, a, b) }
-	for _, ln := range text.WrapRanges(measure, r.text, max(1, w)) {
+	wrapW := max(1, w)
+	if r.SingleLine {
+		wrapW = math.MaxFloat32
+	}
+	for _, ln := range text.WrapRanges(measure, r.text, wrapW) {
 		l.lines = append(l.lines, richLine{Line: ln, frags: r.fragments(l.fonts, ln)})
+	}
+	l.singleLine = r.SingleLine
+	if r.SingleLine && len(l.lines) > 0 && w > 0 {
+		if ln := l.lines[0].Line; measure(ln.Start, ln.End) > w {
+			ln.End = fitEnd(measure, r.text, ln, w-r.UI.Measure(r.Font, "…").Width)
+			l.lines = []richLine{{Line: ln, frags: r.fragments(l.fonts, ln)}}
+			l.elided = true
+		}
 	}
 	r.lastLayout = l
 	return l
+}
+
+func fitEnd(measure func(a, b int) float32, s string, ln text.Line, w float32) int {
+	var ends []int
+	for i := range s[ln.Start:ln.End] {
+		ends = append(ends, ln.Start+i)
+	}
+	lo, hi := 0, len(ends)-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if measure(ln.Start, ends[mid]) <= w {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return ends[lo]
 }
 
 func (r *RichText) IntrinsicSize() Size {
@@ -173,6 +209,9 @@ func (r *RichText) IntrinsicSize() Size {
 }
 
 func (r *RichText) MinContentWidth() (float32, bool) {
+	if r.SingleLine {
+		return 0, false
+	}
 	fonts := make([]gfx.Font, len(r.spans))
 	for i, s := range r.spans {
 		fonts[i] = r.spanFont(s)
@@ -185,6 +224,9 @@ func (r *RichText) MinContentWidth() (float32, bool) {
 }
 
 func (r *RichText) HeightForWidth(w float32) (float32, bool) {
+	if r.SingleLine {
+		return 0, false
+	}
 	return wrappedHeight(r.UI, r.Font, len(r.layout(w).lines)), true
 }
 
@@ -270,16 +312,37 @@ func (r *RichText) actionSpanAt(x, y float32) int {
 	return -1
 }
 
-func (r *RichText) hasActions() bool {
+func (r *RichText) pointerSpanAt(x, y float32) int {
+	if i := r.spanAt(x, y); i >= 0 && (r.spans[i].Action != "" || r.spans[i].Tip != "") {
+		return i
+	}
+	return -1
+}
+
+func (r *RichText) hasPointerSpans() bool {
 	for _, s := range r.spans {
-		if s.Action != "" {
+		if s.Action != "" || s.Tip != "" {
 			return true
 		}
 	}
 	return false
 }
 
-func (r *RichText) Interactive() bool { return r.Selectable || r.hasActions() }
+func (r *RichText) Interactive() bool { return r.Selectable || r.hasPointerSpans() }
+
+func (r *RichText) HitTest(x, y float32) Widget {
+	if r.ClickThrough && r.pointerSpanAt(x, y) < 0 {
+		return nil
+	}
+	return r.Core.HitTest(x, y)
+}
+
+func (r *RichText) TipAt(x, y float32) string {
+	if i := r.spanAt(x, y); i >= 0 {
+		return r.spans[i].Tip
+	}
+	return ""
+}
 
 func (r *RichText) Cursor() string {
 	switch {
@@ -329,6 +392,14 @@ func (r *RichText) PaintSelf(dl *gfx.DisplayList) {
 				color = sp.Color
 			}
 			dl.Text(r.text[f.start:f.end], r.Bounds.X+f.x, y+l.shift[f.span], l.fonts[f.span], *color)
+			if sp.Underline {
+				baseline := y + l.shift[f.span] + r.UI.Measure(l.fonts[f.span], "Mg").Ascent
+				dl.FillCrisp(gfx.R(r.Bounds.X+f.x, baseline+1, f.w, 1), *color)
+			}
+		}
+		if l.elided && len(ln.frags) > 0 {
+			end := ln.frags[len(ln.frags)-1]
+			dl.Text("…", r.Bounds.X+end.x+end.w, y, r.Font, *r.Color)
 		}
 	}
 }

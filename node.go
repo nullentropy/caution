@@ -503,14 +503,16 @@ func (n *Node) Clear() *Node {
 }
 
 type Span struct {
-	Text   string `json:"text"`
-	Bold   bool   `json:"bold,omitempty"`
-	Italic bool   `json:"italic,omitempty"`
-	Mono   bool   `json:"mono,omitempty"`
-	Color  string `json:"color,omitempty"`
-	Bg     string `json:"bg,omitempty"`
-	Action string `json:"action,omitempty"`
-	Font   string `json:"font,omitempty"`
+	Text      string `json:"text"`
+	Bold      bool   `json:"bold,omitempty"`
+	Italic    bool   `json:"italic,omitempty"`
+	Mono      bool   `json:"mono,omitempty"`
+	Color     string `json:"color,omitempty"`
+	Bg        string `json:"bg,omitempty"`
+	Action    string `json:"action,omitempty"`
+	Underline bool   `json:"underline,omitempty"`
+	Tip       string `json:"tip,omitempty"`
+	Font      string `json:"font,omitempty"`
 }
 
 func RichText(spans ...Span) *Node { return newNode(wire.RichText).set(wire.PropSpans, spans) }
@@ -680,6 +682,8 @@ func (n *Node) Mono() *Node              { return n.set(wire.PropMono, true) }
 func (n *Node) Font(family string) *Node { return n.set(wire.PropFont, family) }
 func (n *Node) Sensitive() *Node         { return n.set(wire.PropSensitive, true) }
 func (n *Node) Selectable() *Node        { return n.set(wire.PropSelectable, true) }
+func (n *Node) ClickThrough() *Node      { return n.set(wire.PropClickThrough, true) }
+func (n *Node) SingleLine() *Node        { return n.set(wire.PropSingleLine, true) }
 func (n *Node) Primary() *Node           { return n.set(wire.PropPrimary, true) }
 
 func (n *Node) Wrap() *Node { return n.set(wire.PropWrap, true) }

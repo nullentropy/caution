@@ -202,3 +202,31 @@ func TestMonoTabs(t *testing.T) {
 		t.Fatalf("x at %v, want the tab and 8 spaces to land on the same column", xs)
 	}
 }
+
+func TestSpanClickThrough(t *testing.T) {
+	u := richUi()
+	r := mountRich(u, 200, Span{Text: "see "}, Span{Text: "here", Action: "open", Tip: "https://h2g2.example/42"})
+	r.ClickThrough = true
+	if hit := u.Root.HitTest(10, 5); hit == Widget(r) {
+		t.Fatal("plain text of a click-through RichText took the pointer")
+	}
+	if hit := u.Root.HitTest(40, 5); hit != Widget(r) {
+		t.Fatalf("the span should take the pointer, hit %T", hit)
+	}
+	if tip := tipFor(r, 40, 5); tip != "https://h2g2.example/42" {
+		t.Fatalf("tip over the span is %q", tip)
+	}
+}
+
+func TestRichSingleLine(t *testing.T) {
+	u := richUi()
+	r := mountRich(u, 60, Span{Text: "Mostly harmless, "}, Span{Text: "https://h2g2.example/earth", Action: "open"})
+	r.SingleLine = true
+	l := r.layout(60)
+	if len(l.lines) != 1 || !l.elided {
+		t.Fatalf("single line laid out %d lines, elided %v", len(l.lines), l.elided)
+	}
+	if got := r.text[l.lines[0].Start:l.lines[0].End]; got != "Mostly " {
+		t.Fatalf("kept %q before the ellipsis", got)
+	}
+}

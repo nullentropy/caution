@@ -58,6 +58,8 @@ const (
 	PropRowKey           = "rowKey"
 	PropRows             = "rows"
 	PropSelectable       = "selectable"
+	PropClickThrough     = "clickThrough"
+	PropSingleLine       = "singleLine"
 	PropSelected         = "selected"
 	PropSelectedKey      = "selectedKey"
 	PropSelectionContext = "selectionContext"
