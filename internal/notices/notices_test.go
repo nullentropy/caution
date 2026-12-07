@@ -292,6 +292,22 @@ func TestVendoredApp(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// tidy loads the tests of dependencies, which go test ./... never downloads
+	dl := []string{"mod", "download"}
+	for l := range strings.SplitSeq(string(sum), "\n") {
+		if f := strings.Fields(l); len(f) == 3 && !strings.HasSuffix(f[1], "/go.mod") {
+			dl = append(dl, f[0]+"@"+f[1])
+		}
+	}
+	cmd := exec.Command("go", dl...)
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("go mod download: %v\n%s", err, out)
+	}
 	for _, args := range [][]string{{"mod", "tidy"}, {"mod", "vendor"}, {"build", "-o", "appbin", "."}} {
 		cmd := exec.Command("go", args...)
 		cmd.Dir = app
@@ -308,7 +324,7 @@ func TestVendoredApp(t *testing.T) {
 	if err := Write(&out, builds...); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"\ngithub.com/gorilla/websocket ", "\nNoto Emoji font\n", "\nGo fonts\n"} {
+	for _, name := range []string{"\ngithub.com/gorilla/websocket ", "\ngithub.com/go-text/typesetting ", "\nNoto Emoji font\n", "\nGo fonts\n"} {
 		if !strings.Contains(out.String(), name) {
 			t.Errorf("a vendored app's notices are missing %q", strings.TrimSpace(name))
 		}
