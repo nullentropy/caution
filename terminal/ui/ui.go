@@ -53,6 +53,7 @@ type UI struct {
 	active         Widget
 	focused        Widget
 	focusRing      bool
+	clickFocus     bool
 	windowInactive bool
 	sel            *TextSelection
 	edgeScroll     *ScrollView
@@ -706,6 +707,7 @@ func (u *UI) pointerDown(x, y float32) {
 		focusTarget = hit
 	}
 	u.setFocus(focusTarget, false)
+	u.clickFocus = focusTarget != nil
 	if hit != nil {
 		hit.OnPointerDown(x, y, d.count)
 	}
@@ -1046,6 +1048,7 @@ func (u *UI) setFocus(w Widget, viaKeyboard bool) {
 	old := u.focused
 	u.focused = w
 	u.focusRing = viaKeyboard
+	u.clickFocus = false
 	if old != w {
 		if old != nil {
 			old.OnFocusChange(false)
@@ -1058,6 +1061,8 @@ func (u *UI) setFocus(w Widget, viaKeyboard bool) {
 }
 
 func (u *UI) IsFocused(w Widget) bool { return u.focused == w }
+
+func (u *UI) clickFocused(w Widget) bool { return u != nil && u.clickFocus && u.focused == w }
 
 func (u *UI) ShowFocusRing(w Widget) bool { return u.focused == w && u.focusRing }
 

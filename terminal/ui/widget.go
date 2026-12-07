@@ -367,7 +367,7 @@ func (b *Core) OnHoverChange(_ bool)              {}
 func (b *Core) OnPointerHover(_, _ float32)       {}
 
 func (b *Core) OnKey(k Key) bool {
-	if b.OnClick == nil || !isPressKey(k) {
+	if b.OnClick == nil || !isPressKey(k) || b.UI.clickFocused(b.self) {
 		return false
 	}
 	b.self.Activate()

@@ -163,3 +163,21 @@ func TestGlassFocus(t *testing.T) {
 		t.Fatalf("semantics = %+v", s)
 	}
 }
+
+func TestGlassClickEnter(t *testing.T) {
+	u := fakeUi()
+	root, g, _ := glassFixture(u)
+	u.Root = root
+	u.KeyCombos = map[string]int{"enter": 42}
+	var combos []int
+	u.OnKeyCombo = func(id int) { combos = append(combos, id) }
+	picks := 0
+	g.OnPick = func(_, _ float32, _ int) { picks++ }
+
+	u.PointerDown(60, 55)
+	u.PointerUp(60, 55)
+	u.KeyDown(Key{Name: "Enter"})
+	if picks != 1 || len(combos) != 1 {
+		t.Fatalf("after a click enter picked %d times and fired %v; want the click's pick only and the enter combo", picks, combos)
+	}
+}

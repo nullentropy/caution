@@ -74,7 +74,7 @@ func (g *Glass) Interactive() bool { return g.OnPick != nil }
 func (g *Glass) Focusable() bool   { return g.OnPick != nil || g.OnClick != nil }
 
 func (g *Glass) OnKey(k Key) bool {
-	if !g.Focusable() || !isPressKey(k) {
+	if !g.Focusable() || !isPressKey(k) || g.UI.clickFocused(g) {
 		return false
 	}
 	g.Activate()
