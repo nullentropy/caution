@@ -291,9 +291,9 @@ func (r *RichText) spanAt(x, y float32) int {
 	if li < 0 {
 		return -1
 	}
-	lineH, adv := lineMetrics(r.UI, r.Font)
+	_, adv := lineMetrics(r.UI, r.Font)
 	top := r.Bounds.Y + float32(li)*adv
-	if y < top || y >= top+lineH {
+	if y < top || y >= top+adv {
 		return -1
 	}
 	lx := x - r.Bounds.X
