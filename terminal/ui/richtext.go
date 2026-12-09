@@ -38,6 +38,7 @@ type RichText struct {
 	lastLayout *richLayout
 	pressSpan  int
 	hoverSpan  int
+	overText   bool
 }
 
 type richSize struct {
@@ -348,7 +349,7 @@ func (r *RichText) Cursor() string {
 	switch {
 	case r.hoverSpan >= 0:
 		return "pointer"
-	case r.Selectable:
+	case r.Selectable && r.overText:
 		return "text"
 	}
 	return ""
@@ -410,11 +411,14 @@ func (r *RichText) GlyphText(start, end int) string {
 	return r.text[s:e]
 }
 
-func (r *RichText) OnPointerHover(x, y float32) { r.hoverSpan = r.actionSpanAt(x, y) }
+func (r *RichText) OnPointerHover(x, y float32) {
+	r.hoverSpan = r.actionSpanAt(x, y)
+	r.overText = r.spanAt(x, y) >= 0
+}
 
 func (r *RichText) OnHoverChange(h bool) {
 	if !h {
-		r.hoverSpan = -1
+		r.hoverSpan, r.overText = -1, false
 	}
 }
 
