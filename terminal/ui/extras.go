@@ -105,7 +105,6 @@ func (s *Select) IntrinsicSize() Size {
 
 func (s *Select) Interactive() bool { return true }
 func (s *Select) Focusable() bool   { return true }
-func (s *Select) Cursor() string    { return "pointer" }
 
 func (s *Select) PaintSelf(dl *gfx.DisplayList) {
 	b := s.Bounds
@@ -193,7 +192,6 @@ type selectPopup struct {
 }
 
 func (p *selectPopup) Interactive() bool { return true }
-func (p *selectPopup) Cursor() string    { return "pointer" }
 
 func (p *selectPopup) PaintSelf(dl *gfx.DisplayList) {
 	b := p.Bounds

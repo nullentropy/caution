@@ -42,7 +42,6 @@ func (s *Slider) IntrinsicSize() Size {
 }
 func (s *Slider) Interactive() bool { return true }
 func (s *Slider) Focusable() bool   { return true }
-func (s *Slider) Cursor() string    { return "pointer" }
 
 func (s *Slider) span() float32 {
 	if d := s.Max - s.Min; d != 0 {
@@ -175,7 +174,6 @@ func (r *RadioGroup) IntrinsicSize() Size {
 
 func (r *RadioGroup) Interactive() bool { return true }
 func (r *RadioGroup) Focusable() bool   { return true }
-func (r *RadioGroup) Cursor() string    { return "pointer" }
 
 func (r *RadioGroup) pick(i int) {
 	if i < 0 || i >= len(r.Options) || i == r.Selected {
@@ -287,7 +285,6 @@ func (t *Tabs) IntrinsicSize() Size {
 
 func (t *Tabs) Interactive() bool { return true }
 func (t *Tabs) Focusable() bool   { return true }
-func (t *Tabs) Cursor() string    { return "pointer" }
 
 func (t *Tabs) pick(i int) {
 	if i < 0 || i >= len(t.Options) || i == t.Selected {

@@ -128,7 +128,6 @@ func (m *contextMenu) textX() float32 {
 }
 
 func (m *contextMenu) Interactive() bool { return true }
-func (m *contextMenu) Cursor() string    { return "pointer" }
 
 func (m *contextMenu) PaintSelf(dl *gfx.DisplayList) {
 	b := m.Bounds

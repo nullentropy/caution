@@ -73,13 +73,6 @@ func NewGlass() *Glass {
 func (g *Glass) Interactive() bool { return g.OnPick != nil }
 func (g *Glass) Focusable() bool   { return g.OnPick != nil || g.OnClick != nil }
 
-func (g *Glass) Cursor() string {
-	if g.OnPick != nil && g.HoverFill != nil {
-		return "pointer"
-	}
-	return g.Core.Cursor()
-}
-
 func (g *Glass) OnKey(k Key) bool {
 	if !g.Focusable() || !isPressKey(k) || g.UI.clickFocused(g) {
 		return false

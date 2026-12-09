@@ -478,7 +478,6 @@ func (b *Button) IntrinsicSize() Size {
 
 func (b *Button) Interactive() bool { return true }
 func (b *Button) Focusable() bool   { return !b.Disabled }
-func (b *Button) Cursor() string    { return "pointer" }
 
 func (b *Button) OnKey(k Key) bool {
 	if k.Name == " " || k.Name == "Enter" {
@@ -594,7 +593,6 @@ func (c *Checkbox) IntrinsicSize() Size {
 
 func (c *Checkbox) Interactive() bool { return true }
 func (c *Checkbox) Focusable() bool   { return !c.Disabled }
-func (c *Checkbox) Cursor() string    { return "pointer" }
 
 func (c *Checkbox) OnKey(k Key) bool {
 	if k.Name == " " {

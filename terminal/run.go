@@ -424,15 +424,11 @@ func Run(o Options) error {
 		"col-resize": glfw.CreateStandardCursor(glfw.HResizeCursor),
 		"row-resize": glfw.CreateStandardCursor(glfw.VResizeCursor),
 	}
-	lastCursor := ""
 	u.SetCursor = func(name string) {
 		if _, ok := cursors[name]; !ok {
 			name = ""
 		}
-		if name != lastCursor {
-			lastCursor = name
-			win.SetCursor(cursors[name])
-		}
+		win.SetCursor(cursors[name])
 	}
 
 	interceptClose := false

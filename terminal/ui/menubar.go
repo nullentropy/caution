@@ -255,7 +255,6 @@ func openMenuPopover(u *UI, items []MenuItemSpec, onPick func(id int), x, y floa
 }
 
 func (p *menuPopover) Interactive() bool { return true }
-func (p *menuPopover) Cursor() string    { return "pointer" }
 
 func (p *menuPopover) PaintSelf(dl *gfx.DisplayList) {
 	b := p.Bounds

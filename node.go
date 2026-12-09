@@ -693,6 +693,18 @@ func (n *Node) Wrap() *Node { return n.set(wire.PropWrap, true) }
 
 func (n *Node) Tip(s string) *Node { return n.set(wire.PropTip, s) }
 
+type MouseCursor string
+
+const (
+	MouseArrow     MouseCursor = "arrow"
+	MousePointer   MouseCursor = "pointer"
+	MouseText      MouseCursor = "text"
+	MouseColResize MouseCursor = "col-resize"
+	MouseRowResize MouseCursor = "row-resize"
+)
+
+func (n *Node) MouseCursor(c MouseCursor) *Node { return n.set(wire.PropMouseCursor, string(c)) }
+
 func (n *Node) Sound(token string) *Node { return n.set(wire.PropSound, token) }
 
 type ContextItem struct {

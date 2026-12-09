@@ -42,6 +42,7 @@ const (
 	PropMinA             = "minA"
 	PropMinB             = "minB"
 	PropMono             = "mono"
+	PropMouseCursor      = "mouseCursor"
 	PropNavKeys          = "navKeys"
 	PropNoFade           = "noFade"
 	PropOn               = "on"

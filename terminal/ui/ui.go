@@ -50,6 +50,8 @@ type UI struct {
 	HostText       bool
 
 	hovered        Widget
+	ptrX, ptrY     float32
+	ptrSeen        bool
 	active         Widget
 	focused        Widget
 	focusRing      bool
@@ -413,6 +415,7 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 	u.Root.Base().UI = u
 	u.Root.Base().Bounds = gfx.R(0, barH, w, h-barH)
 	layoutSubtree(u.Root)
+	u.rehover()
 	u.animGeometry(dl)
 	u.paintRoot(dl, u.Root)
 	if u.Menubar != nil {
@@ -720,6 +723,7 @@ func (u *UI) pointerDown(x, y float32) {
 }
 
 func (u *UI) pointerMove(x, y float32) {
+	u.ptrX, u.ptrY, u.ptrSeen = x, y, true
 	if u.rightGlass != nil {
 		u.rightGlass.RDragAt(x, y)
 		return
@@ -734,6 +738,16 @@ func (u *UI) pointerMove(x, y float32) {
 		u.edgeScroll = u.selectionEdgeScroll()
 		return
 	}
+	u.hoverAt(x, y)
+}
+
+func (u *UI) rehover() {
+	if u.ptrSeen && u.rightGlass == nil && u.buttonDown == nil && u.active == nil {
+		u.hoverAt(u.ptrX, u.ptrY)
+	}
+}
+
+func (u *UI) hoverAt(x, y float32) {
 	var hit Widget
 	if u.Overlay != nil {
 		hit = u.Overlay.HitTest(x, y)
@@ -763,9 +777,20 @@ func (u *UI) pointerMove(x, y float32) {
 	if u.SetCursor != nil {
 		cur := ""
 		if hit != nil {
-			cur = hit.Cursor()
+			cur = cursorOf(hit)
 		}
 		u.SetCursor(cur)
+	}
+}
+
+func cursorOf(w Widget) string {
+	switch c := w.Base().MouseCursor; c {
+	case "":
+		return w.Cursor()
+	case "arrow":
+		return ""
+	default:
+		return c
 	}
 }
 

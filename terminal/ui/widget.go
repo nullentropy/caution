@@ -99,6 +99,7 @@ type Core struct {
 	Effect          *Effect
 	WindowDrag      bool
 	Tip             string
+	MouseCursor     string
 	SoundToken      string
 	ContextItems    []ContextItem
 	OnContextPick   func(id int)
@@ -399,12 +400,7 @@ func (b *Core) Semantics() *Semantic {
 	return &Semantic{Role: RoleButton, Label: b.Tip}
 }
 
-func (b *Core) Cursor() string {
-	if b.OnClick != nil || len(b.PopMenuItems) > 0 {
-		return "pointer"
-	}
-	return ""
-}
+func (b *Core) Cursor() string { return "" }
 
 func (b *Core) paintClickRing(dl *gfx.DisplayList) {
 	if b.OnClick != nil && b.UI != nil && b.UI.ShowFocusRing(b.self) {
