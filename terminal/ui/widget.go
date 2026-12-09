@@ -400,7 +400,7 @@ func (b *Core) Semantics() *Semantic {
 }
 
 func (b *Core) Cursor() string {
-	if b.OnClick != nil {
+	if b.OnClick != nil || len(b.PopMenuItems) > 0 {
 		return "pointer"
 	}
 	return ""
