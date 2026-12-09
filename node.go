@@ -648,6 +648,10 @@ func (n *Node) FadeIn(d time.Duration) *Node { return n.set(wire.PropFadeIn, d.M
 
 func (n *Node) FadeOut(d time.Duration) *Node { return n.set(wire.PropFadeOut, d.Milliseconds()) }
 
+func (n *Node) SlideIn(d time.Duration) *Node { return n.set(wire.PropSlideIn, d.Milliseconds()) }
+
+func (n *Node) SlideOut(d time.Duration) *Node { return n.set(wire.PropSlideOut, d.Milliseconds()) }
+
 func (n *Node) Pad(p float64) *Node     { return n.set(wire.PropPadding, p) }
 func (n *Node) Gap(g float64) *Node     { return n.set(wire.PropSpacing, g) }
 func (n *Node) DockGap(g float64) *Node { return n.set(wire.PropGap, g) }

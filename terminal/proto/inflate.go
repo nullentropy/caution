@@ -246,6 +246,12 @@ func applyCommon(w ui.Widget, p props) {
 	if f, ok := num(p[wire.PropFadeOut]); ok {
 		b.StartFadeOut(time.Duration(f) * time.Millisecond)
 	}
+	if f, ok := num(p[wire.PropSlideIn]); ok {
+		b.SlideIn = time.Duration(f) * time.Millisecond
+	}
+	if f, ok := num(p[wire.PropSlideOut]); ok {
+		b.StartSlideOut(time.Duration(f) * time.Millisecond)
+	}
 	set(p, wire.PropTip, &b.Tip)
 	set(p, wire.PropMouseCursor, &b.MouseCursor)
 	set(p, wire.PropSound, &b.SoundToken)

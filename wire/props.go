@@ -68,6 +68,8 @@ const (
 	PropSelectionContext = "selectionContext"
 	PropSensitive        = "sensitive"
 	PropShadow           = "shadow"
+	PropSlideIn          = "slideIn"
+	PropSlideOut         = "slideOut"
 	PropSize             = "size"
 	PropSortDir          = "sortDir"
 	PropSortKey          = "sortKey"

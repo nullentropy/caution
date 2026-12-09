@@ -84,6 +84,7 @@ type UI struct {
 
 	structural bool
 	animating  bool
+	sliding    bool
 	frameAt    time.Time
 	inNew      bool
 	inNoFade   bool
@@ -259,11 +260,15 @@ func (u *UI) animGeometry(dl *gfx.DisplayList) {
 	}
 	u.frameAt = now
 	u.animating = false
+	u.sliding = false
 	if u.structural && u.reducedMotion() {
 		u.structural = false
 	}
 	u.animWalk(u.Root, dt)
 	u.structural = false
+	if u.sliding {
+		slideWalk(u.Root, 0)
+	}
 	if u.animating {
 		dl.GeomAnimation = true
 	}
@@ -300,9 +305,12 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	isNew := !b.hadFrame
 	if isNew {
 		b.hadFrame = true
+		if b.SlideIn > 0 && !b.slideOut {
+			b.slideR, b.slideFor = 1, b.SlideIn
+		}
 		if b.FadeIn > 0 && !b.fadeOut {
 			b.fadeR, b.fadeFor = 1, b.FadeIn
-		} else if u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
+		} else if b.SlideIn == 0 && u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
 			b.fadeR = 1
 		}
 	} else if u.structural && (bb.X != b.prevX || bb.Y != b.prevY) {
@@ -335,6 +343,18 @@ func (u *UI) animWalk(w Widget, dt float32) {
 			u.animating = true
 		}
 	}
+	if b.slideR > 0 {
+		step := dt / float32(b.slideFor.Seconds())
+		if isNew {
+			step = 0
+		}
+		if b.slideR -= step; b.slideR <= 0 || u.reducedMotion() {
+			b.slideR = 0
+			b.dirty = true
+		} else {
+			u.animating, u.sliding = true, true
+		}
+	}
 	b.takeRequests()
 	need := b.selfNeedsPaint()
 	b.dirty = false
@@ -349,6 +369,15 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	}
 	u.inNew, u.inNoFade = outer, outerNoFade
 	b.needsPaint = need
+}
+
+func slideWalk(w Widget, dy float32) {
+	b := w.Base()
+	dy += b.slideDy()
+	b.Bounds.Y += dy
+	for _, c := range b.Kids {
+		slideWalk(c, dy)
+	}
 }
 
 func (u *UI) advanceTween() {

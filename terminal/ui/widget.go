@@ -85,11 +85,15 @@ type Core struct {
 	Width     *float32
 	Height    *float32
 
-	Clips   bool
-	NoFade  bool
-	FadeIn  time.Duration
-	fadeFor time.Duration
-	fadeOut bool
+	Clips    bool
+	NoFade   bool
+	FadeIn   time.Duration
+	fadeFor  time.Duration
+	fadeOut  bool
+	SlideIn  time.Duration
+	slideFor time.Duration
+	slideOut bool
+	slideR   float32
 
 	prevX, prevY    float32
 	hadFrame        bool
@@ -302,7 +306,7 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	}
 	start := len(dl.Cmds)
 	b.cacheBounds, b.cacheClip, b.cacheClipR = b.Bounds, dl.Clip(), dl.ClipRadius()
-	if b.FadedOut() {
+	if b.FadedOut() || b.SlidOut() {
 		return
 	}
 	fading := b.fadeR > 0
@@ -409,6 +413,9 @@ func (b *Core) paintClickRing(dl *gfx.DisplayList) {
 }
 
 func (b *Core) HitTest(x, y float32) Widget {
+	if b.slideOut {
+		return nil
+	}
 	inside := Contains(b.Bounds, x, y)
 	if b.Clips && !inside {
 		return nil
@@ -425,7 +432,7 @@ func (b *Core) HitTest(x, y float32) Widget {
 }
 
 func (b *Core) selfNeedsPaint() bool {
-	return b.dirty || !b.cacheOK || b.Bounds != b.cacheBounds || b.animR > 0 || b.fadeR > 0
+	return b.dirty || !b.cacheOK || b.Bounds != b.cacheBounds || b.animR > 0 || b.fadeR > 0 || b.slideR > 0
 }
 
 func (b *Core) StartFadeOut(d time.Duration) {
@@ -437,6 +444,27 @@ func (b *Core) StartFadeOut(d time.Duration) {
 }
 
 func (b *Core) FadedOut() bool { return b.fadeOut && b.fadeR == 0 }
+
+func (b *Core) StartSlideOut(d time.Duration) {
+	if b.slideOut {
+		return
+	}
+	b.slideOut, b.slideFor, b.slideR = true, d, 1
+	b.InvalidateWidget()
+}
+
+func (b *Core) SlidOut() bool { return b.slideOut && b.slideR == 0 }
+
+func (b *Core) slideDy() float32 {
+	if b.slideR <= 0 {
+		return 0
+	}
+	t := 1 - b.slideR
+	if b.slideOut {
+		return b.Bounds.H * t * t
+	}
+	return b.Bounds.H * (1 - easeOut(t))
+}
 
 func (b *Core) InvalidateWidget() {
 	b.markDirty()
