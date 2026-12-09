@@ -702,6 +702,11 @@ func (u *UI) pointerDown(x, y float32) {
 		u.setFocus(nil, false)
 		return
 	}
+	if hit != nil && len(hit.Base().PopMenuItems) > 0 {
+		u.active = nil
+		u.openPopMenu(hit)
+		return
+	}
 	u.active = hit
 	var focusTarget Widget
 	if hit != nil && hit.Focusable() {

@@ -5,9 +5,11 @@ import (
 )
 
 type ContextItem struct {
-	ID    int
-	Title string
-	Sep   bool
+	ID       int
+	Title    string
+	Sep      bool
+	Checked  bool
+	Disabled bool
 }
 
 var ctxFont = gfx.NewFont(13, gfx.FontOpts{})
@@ -24,6 +26,7 @@ type contextMenu struct {
 	items    []ContextItem
 	onPick   func(id int)
 	hoverRow int
+	checks   bool
 }
 
 func (u *UI) contextClick(x, y float32) {
@@ -67,11 +70,14 @@ func (u *UI) selectionWithin(w Widget) (start, end int, ok bool) {
 	return 0, 0, false
 }
 
-func (u *UI) openContextMenu(items []ContextItem, onPick func(id int), x, y float32) {
+func (u *UI) newContextMenu(items []ContextItem, onPick func(id int), minW float32) (*contextMenu, float32, float32) {
 	m := &contextMenu{items: items, onPick: onPick, hoverRow: -1}
 	m.self = m
 	m.UI = u
-	w := float32(140)
+	for _, it := range items {
+		m.checks = m.checks || it.Checked
+	}
+	w := max(140, minW)
 	h := float32(ctxPad * 2)
 	for _, it := range items {
 		if it.Sep {
@@ -79,9 +85,13 @@ func (u *UI) openContextMenu(items []ContextItem, onPick func(id int), x, y floa
 			continue
 		}
 		h += ctxRowH()
-		w = max(w, ceil32(u.Measure(ctxFont, it.Title).Width)+40)
+		w = max(w, ceil32(u.Measure(ctxFont, it.Title).Width)+m.textX()+26)
 	}
-	w = min(w, 340)
+	return m, min(w, 340), h
+}
+
+func (u *UI) openContextMenu(items []ContextItem, onPick func(id int), x, y float32) {
+	m, w, h := u.newContextMenu(items, onPick, 0)
 	px := max(8, min(x, u.lastW-w-8))
 	py := y
 	if y+h > u.lastH-8 {
@@ -90,6 +100,31 @@ func (u *UI) openContextMenu(items []ContextItem, onPick func(id int), x, y floa
 	m.Bounds = gfx.R(px, py, w, h)
 	u.OpenOverlay(m)
 	u.Sound("open")
+}
+
+func (u *UI) openPopMenu(owner Widget) {
+	b := owner.Base()
+	pick := b.OnPopMenuPick
+	if pick == nil {
+		pick = func(int) {}
+	}
+	a := b.Bounds
+	m, w, h := u.newContextMenu(b.PopMenuItems, pick, a.W)
+	px := max(8, min(a.X, u.lastW-w-8))
+	py := a.Y + a.H + 4
+	if py+h > u.lastH-8 {
+		py = max(8, a.Y-4-h)
+	}
+	m.Bounds = gfx.R(px, py, w, h)
+	u.OpenOverlay(m)
+	u.Sound("open")
+}
+
+func (m *contextMenu) textX() float32 {
+	if m.checks {
+		return 26
+	}
+	return 14
 }
 
 func (m *contextMenu) Interactive() bool { return true }
@@ -109,8 +144,15 @@ func (m *contextMenu) PaintSelf(dl *gfx.DisplayList) {
 		if i == m.hoverRow {
 			dl.Fill(gfx.R(b.X+4, y, b.W-8, ctxRowH()), gfx.WithAlpha(*Theme["accent"], 0.25), gfx.CornerRadius(Metrics.RadiusControl))
 		}
+		ink := *Theme["ink"]
+		if it.Disabled {
+			ink = *Theme["inkDim"]
+		}
 		mm := m.UI.Measure(ctxFont, it.Title)
-		dl.Text(it.Title, b.X+14, y+(ctxRowH()-(mm.Ascent+mm.Descent))/2, ctxFont, *Theme["ink"])
+		dl.Text(it.Title, b.X+m.textX(), y+(ctxRowH()-(mm.Ascent+mm.Descent))/2, ctxFont, ink)
+		if it.Checked {
+			PaintCheck(dl, b.X+14, y+ctxRowH()/2, *Theme["accent"])
+		}
 		y += ctxRowH()
 	}
 }
@@ -141,7 +183,7 @@ func (m *contextMenu) rowAt(absY float32) int {
 			h = ctxSepH
 		}
 		if absY >= y && absY < y+h {
-			if it.Sep {
+			if it.Sep || it.Disabled {
 				return -1
 			}
 			return i

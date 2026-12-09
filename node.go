@@ -69,6 +69,7 @@ type Node struct {
 	term *termHandlers
 
 	contextHandlers   map[int]func()
+	popMenuHandlers   map[int]func()
 	selectionHandlers map[int]func(start, end int)
 }
 
@@ -695,14 +696,16 @@ func (n *Node) Tip(s string) *Node { return n.set(wire.PropTip, s) }
 func (n *Node) Sound(token string) *Node { return n.set(wire.PropSound, token) }
 
 type ContextItem struct {
-	Title  string
-	Sep    bool
-	OnPick func()
+	Title    string
+	Sep      bool
+	Checked  bool
+	Disabled bool
+	OnPick   func()
 }
 
-func (n *Node) Context(items ...ContextItem) *Node {
+func contextSpecs(items []ContextItem) ([]any, map[int]func()) {
 	specs := make([]any, 0, len(items))
-	n.contextHandlers = map[int]func(){}
+	handlers := map[int]func(){}
 	id := 0
 	for _, it := range items {
 		if it.Sep {
@@ -710,11 +713,31 @@ func (n *Node) Context(items ...ContextItem) *Node {
 			continue
 		}
 		id++
-		specs = append(specs, map[string]any{"id": id, "title": it.Title})
-		n.contextHandlers[id] = it.OnPick
+		m := map[string]any{"id": id, "title": it.Title}
+		if it.Checked {
+			m["checked"] = true
+		}
+		if it.Disabled {
+			m["disabled"] = true
+		}
+		specs = append(specs, m)
+		handlers[id] = it.OnPick
 	}
+	return specs, handlers
+}
+
+func (n *Node) Context(items ...ContextItem) *Node {
+	specs, handlers := contextSpecs(items)
+	n.contextHandlers = handlers
 	n.set(wire.PropContext, specs)
 	return n.subscribe(wire.EvContext)
+}
+
+func (n *Node) PopMenu(items ...ContextItem) *Node {
+	specs, handlers := contextSpecs(items)
+	n.popMenuHandlers = handlers
+	n.set(wire.PropPopMenu, specs)
+	return n.subscribe(wire.EvPopMenu)
 }
 
 type SelectionItem struct {

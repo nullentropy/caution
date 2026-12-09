@@ -50,12 +50,14 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.f32(c.BorderWidth)
 			e.bool(c.Crisp)
 			e.rect(c.Clip)
+			e.f32(c.ClipR)
 		case CmdShadow:
 			e.rect(c.Rect)
 			e.corners(c.Radii)
 			e.color(c.Color)
 			e.f32(c.Blur)
 			e.rect(c.Clip)
+			e.f32(c.ClipR)
 		case CmdText:
 			e.f32(c.X)
 			e.f32(c.Y)
@@ -64,6 +66,7 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.font(c.Font)
 			e.color(c.Color)
 			e.rect(c.Clip)
+			e.f32(c.ClipR)
 		case CmdLayerBegin:
 			e.rect(c.Rect)
 		case CmdLayerEnd:
@@ -87,6 +90,7 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.u8(fitCode(c.Fit))
 			e.corners(c.Radii)
 			e.rect(c.Clip)
+			e.f32(c.ClipR)
 		}
 	}
 	return e.buf
@@ -215,12 +219,14 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			c.BorderWidth = d.f32()
 			c.Crisp = d.bool()
 			c.Clip = d.rect()
+			c.ClipR = d.f32()
 		case CmdShadow:
 			c.Rect = d.rect()
 			c.Radii = d.corners()
 			c.Color = d.color()
 			c.Blur = d.f32()
 			c.Clip = d.rect()
+			c.ClipR = d.f32()
 		case CmdText:
 			c.X = d.f32()
 			c.Y = d.f32()
@@ -229,6 +235,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			c.Font = d.font()
 			c.Color = d.color()
 			c.Clip = d.rect()
+			c.ClipR = d.f32()
 		case CmdLayerBegin:
 			c.Rect = d.rect()
 		case CmdLayerEnd:
@@ -252,6 +259,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			c.Fit = fitName(d.u8())
 			c.Radii = d.corners()
 			c.Clip = d.rect()
+			c.ClipR = d.f32()
 		default:
 			return nil, Color{}, errors.New("gfx: unknown command kind")
 		}

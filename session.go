@@ -1094,6 +1094,10 @@ func (s *Session) dispatch(m clientMsg) {
 		if fn := n.contextHandlers[toInt(m.Value)]; fn != nil {
 			fn()
 		}
+	case wire.EvPopMenu:
+		if fn := n.popMenuHandlers[toInt(m.Value)]; fn != nil {
+			fn()
+		}
 	case wire.EvSelContext:
 		if v, ok := m.Value.(map[string]any); ok {
 			if fn := n.selectionHandlers[toInt(v["id"])]; fn != nil {

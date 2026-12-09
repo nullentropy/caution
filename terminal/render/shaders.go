@@ -75,6 +75,10 @@ void main() {
   vec2 cmax = v_clip.xy + v_clip.zw;
   vec2 cc = clamp(min(v_pos - v_clip.xy, cmax - v_pos) + 0.5, 0.0, 1.0);
   float clipCov = cc.x * cc.y;
+  if (v_params.w > 0.0) {
+    vec2 chs = v_clip.zw * 0.5;
+    clipCov = clamp(0.5 - sdRoundRect(v_pos - (v_clip.xy + chs), chs, vec4(v_params.w)), 0.0, 1.0);
+  }
 
   vec4 result;
   if (mode == 3) {

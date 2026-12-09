@@ -102,6 +102,8 @@ type Core struct {
 	SoundToken      string
 	ContextItems    []ContextItem
 	OnContextPick   func(id int)
+	PopMenuItems    []ContextItem
+	OnPopMenuPick   func(id int)
 	SelectionItems  []ContextItem
 	OnSelectionPick func(id, start, end int)
 	OnClick         func()
@@ -114,6 +116,7 @@ type Core struct {
 	cacheOff, cacheLen     int32
 	cacheOK                bool
 	cacheBounds, cacheClip gfx.Rect
+	cacheClipR             float32
 
 	layoutDirty bool
 	laidOut     bool
@@ -291,13 +294,13 @@ func (b *Core) PaintOverlay(_ *gfx.DisplayList) {}
 
 func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	if u := b.UI; u != nil && u.reuse != nil && oldBase >= 0 && !b.needsPaint &&
-		b.cacheClip == dl.Clip() && oldBase+int(b.cacheLen) <= len(u.reuse.Cmds) {
+		b.cacheClip == dl.Clip() && b.cacheClipR == dl.ClipRadius() && oldBase+int(b.cacheLen) <= len(u.reuse.Cmds) {
 		dl.Cmds = append(dl.Cmds, u.reuse.Cmds[oldBase:oldBase+int(b.cacheLen)]...)
 		u.reused += int(b.cacheLen)
 		return
 	}
 	start := len(dl.Cmds)
-	b.cacheBounds, b.cacheClip = b.Bounds, dl.Clip()
+	b.cacheBounds, b.cacheClip, b.cacheClipR = b.Bounds, dl.Clip(), dl.ClipRadius()
 	if b.FadedOut() {
 		return
 	}
@@ -315,13 +318,17 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	b.self.PaintSelf(dl)
 	b.paintClickRing(dl)
 	if b.Clips {
-		dl.PushClip(b.Bounds)
+		var rad float32
+		if rc, ok := b.self.(interface{ clipRadius() float32 }); ok {
+			rad = rc.clipRadius()
+		}
+		dl.PushRoundClip(b.Bounds, rad)
 	}
 	for _, c := range b.Kids {
 		cb := c.Base()
 		at := len(dl.Cmds)
 		if b.Clips && !gfx.Overlaps(gfx.Inflate(cb.Bounds, cullMargin), dl.Clip()) {
-			cb.cacheBounds, cb.cacheClip, cb.culled = cb.Bounds, dl.Clip(), true
+			cb.cacheBounds, cb.cacheClip, cb.cacheClipR, cb.culled = cb.Bounds, dl.Clip(), dl.ClipRadius(), true
 		} else {
 			oldChild := -1
 			if oldBase >= 0 && cb.cacheOK && !cb.culled {
@@ -415,7 +422,7 @@ func (b *Core) HitTest(x, y float32) Widget {
 			return hit
 		}
 	}
-	if inside && (b.self.Interactive() || b.OnClick != nil || b.Tip != "" || len(b.ContextItems) > 0 || len(b.SelectionItems) > 0) {
+	if inside && (b.self.Interactive() || b.OnClick != nil || b.Tip != "" || len(b.ContextItems) > 0 || len(b.PopMenuItems) > 0 || len(b.SelectionItems) > 0) {
 		return b.self
 	}
 	return nil

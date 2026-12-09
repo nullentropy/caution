@@ -27,6 +27,7 @@ type Cmd struct {
 	Rect  Rect
 	Radii Corners
 	Clip  Rect
+	ClipR float32
 
 	Animated bool
 	FPS      float32
@@ -55,16 +56,30 @@ type DisplayList struct {
 	GeomAnimation bool
 	Measure       func(f Font, s string) (w, ascent, descent float32)
 
-	clips  []Rect
+	clips  []clipRect
 	layers []Rect
+}
+
+type clipRect struct {
+	r   Rect
+	rad float32
 }
 
 func (dl *DisplayList) clip() Rect {
 	if n := len(dl.clips); n > 0 {
-		return dl.clips[n-1]
+		return dl.clips[n-1].r
 	}
 	return NoClip
 }
+
+func (dl *DisplayList) clipR() float32 {
+	if n := len(dl.clips); n > 0 {
+		return dl.clips[n-1].rad
+	}
+	return 0
+}
+
+func (dl *DisplayList) ClipRadius() float32 { return dl.clipR() }
 
 func (dl *DisplayList) WantsAnimation() bool {
 	if dl.GeomAnimation {
@@ -92,7 +107,7 @@ func (dl *DisplayList) Rect(r Rect, color Color, opts RectOpts) {
 		border = *opts.BorderColor
 	}
 	dl.Cmds = append(dl.Cmds, Cmd{
-		Kind: CmdRect, Rect: r, Radii: opts.Radius, Clip: dl.clip(),
+		Kind: CmdRect, Rect: r, Radii: opts.Radius, Clip: dl.clip(), ClipR: dl.clipR(),
 		Color: color, Border: border, BorderWidth: opts.BorderWidth,
 	})
 }
@@ -103,13 +118,13 @@ func (dl *DisplayList) Fill(r Rect, color Color, radius Corners) {
 
 // no antialiasing so rects sharing an edge tile with no seam
 func (dl *DisplayList) FillCrisp(r Rect, color Color) {
-	dl.Cmds = append(dl.Cmds, Cmd{Kind: CmdRect, Rect: r, Clip: dl.clip(), Color: color, Border: color, Crisp: true})
+	dl.Cmds = append(dl.Cmds, Cmd{Kind: CmdRect, Rect: r, Clip: dl.clip(), ClipR: dl.clipR(), Color: color, Border: color, Crisp: true})
 }
 
 func (dl *DisplayList) Shadow(r Rect, color Color, blur float32, radius Corners, dx, dy float32) {
 	dl.Cmds = append(dl.Cmds, Cmd{
 		Kind: CmdShadow, Rect: Rect{r.X + dx, r.Y + dy, r.W, r.H}, Radii: radius,
-		Clip: dl.clip(), Color: color, Blur: blur,
+		Clip: dl.clip(), ClipR: dl.clipR(), Color: color, Blur: blur,
 	})
 }
 
@@ -120,18 +135,36 @@ func (dl *DisplayList) Text(s string, x, y float32, f Font, color Color) {
 		box = Rect{x, y, w, ascent + descent}
 	}
 	dl.Cmds = append(dl.Cmds, Cmd{
-		Kind: CmdText, Rect: box, X: x, Y: y, Text: s, Font: f, Color: color, Clip: dl.clip(),
+		Kind: CmdText, Rect: box, X: x, Y: y, Text: s, Font: f, Color: color, Clip: dl.clip(), ClipR: dl.clipR(),
 	})
 }
 
 func (dl *DisplayList) Image(r Rect, src string, fit Fit, radius Corners) {
 	dl.Cmds = append(dl.Cmds, Cmd{
-		Kind: CmdImage, Rect: r, Src: src, Fit: fit, Radii: radius, Clip: dl.clip(),
+		Kind: CmdImage, Rect: r, Src: src, Fit: fit, Radii: radius, Clip: dl.clip(), ClipR: dl.clipR(),
 	})
 }
 
-func (dl *DisplayList) PushClip(r Rect) {
-	dl.clips = append(dl.clips, Intersect(dl.clip(), r))
+func (dl *DisplayList) PushClip(r Rect) { dl.PushRoundClip(r, 0) }
+
+func (dl *DisplayList) PushRoundClip(r Rect, rad float32) {
+	outer, outerR := dl.clip(), dl.clipR()
+	inside, covers := within(r, outer), within(outer, r)
+	switch {
+	case inside && covers:
+		rad = max(rad, outerR)
+	case covers:
+		rad = outerR
+	case !inside:
+		rad = 0
+	}
+	dl.clips = append(dl.clips, clipRect{Intersect(outer, r), rad})
+}
+
+func within(in, out Rect) bool {
+	const eps = 0.01
+	return in.X >= out.X-eps && in.Y >= out.Y-eps &&
+		in.X+in.W <= out.X+out.W+eps && in.Y+in.H <= out.Y+out.H+eps
 }
 
 func (dl *DisplayList) PopClip() {

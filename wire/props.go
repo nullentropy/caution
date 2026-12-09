@@ -48,6 +48,7 @@ const (
 	PropOptions          = "options"
 	PropPad              = "pad"
 	PropPadding          = "padding"
+	PropPopMenu          = "popMenu"
 	PropPinEnd           = "pinEnd"
 	PropPlaceholder      = "placeholder"
 	PropPos              = "pos"

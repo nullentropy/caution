@@ -122,8 +122,10 @@ local interaction, and declares which events it can send.
 | `Shader` | a pane painted by an app-supplied fragment shader | |
 | `Glass` | transparent pointer capture for custom interaction | `OnPick`, `OnDragTo`, `OnDrop`, `OnWheel`, right-button set |
 
-Two props work on every widget: `Tip("...")` shows a tooltip after hover
-idle, and `Context(items)` attaches a right-click menu.
+Three props work on every widget: `Tip("...")` shows a tooltip after hover
+idle, `Context(items)` attaches a right-click menu, and `PopMenu(items)` opens
+a menu anchored below the widget on a left click. Menu items can be `Checked`
+or `Disabled`. Escape or a click outside closes the menu.
 
 `RichText` is one block of text whose spans carry their own style:
 

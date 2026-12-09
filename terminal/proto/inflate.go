@@ -264,6 +264,8 @@ func contextItems(v any) []ui.ContextItem {
 		}
 		it.Title, _ = str(o["title"])
 		it.Sep, _ = boolean(o["sep"])
+		it.Checked, _ = boolean(o["checked"])
+		it.Disabled, _ = boolean(o["disabled"])
 		out = append(out, it)
 	}
 	return out
@@ -369,6 +371,12 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	}
 	if subscribed(p, wire.EvContext) {
 		w.Base().OnContextPick = func(cid int) { ns.sink.Event(id, wire.EvContext, cid) }
+	}
+	if v, ok := p[wire.PropPopMenu]; ok {
+		w.Base().PopMenuItems = contextItems(v)
+	}
+	if subscribed(p, wire.EvPopMenu) {
+		w.Base().OnPopMenuPick = func(cid int) { ns.sink.Event(id, wire.EvPopMenu, cid) }
 	}
 	if v, ok := p[wire.PropSelectionContext]; ok {
 		w.Base().SelectionItems = contextItems(v)

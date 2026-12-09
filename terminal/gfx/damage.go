@@ -232,7 +232,7 @@ func commonEnds(a, b []Cmd) (prefix, suffix int) {
 }
 
 func CmdEqual(a, b *Cmd) bool {
-	if a.Kind != b.Kind || a.Rect != b.Rect || a.Radii != b.Radii || a.Clip != b.Clip ||
+	if a.Kind != b.Kind || a.Rect != b.Rect || a.Radii != b.Radii || a.Clip != b.Clip || a.ClipR != b.ClipR ||
 		a.Animated != b.Animated || a.FPS != b.FPS || a.Color != b.Color || a.Border != b.Border ||
 		a.BorderWidth != b.BorderWidth || a.Blur != b.Blur || a.Crisp != b.Crisp ||
 		a.X != b.X || a.Y != b.Y || a.Text != b.Text || a.Font != b.Font ||

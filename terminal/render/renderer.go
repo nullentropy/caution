@@ -524,12 +524,12 @@ func (r *Renderer) drawImage(cmd *gfx.Cmd, t target) {
 		if img.state == imgError {
 			tint = imgErrorTint
 		}
-		r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: tint, mode: modeRect, clip: cmd.Clip})
+		r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: tint, mode: modeRect, clip: cmd.Clip, clipR: cmd.ClipR})
 		return
 	}
 	r.flushBatch(t, nil)
 	quad, u0, v0, u1, v1 := fitImage(cmd.Rect, img.w, img.h, cmd.Fit)
-	r.inst(instance{rect: quad, radii: cmd.Radii, color: gfx.White, mode: modeTextured, uv: [4]float32{u0, v0, u1, v1}, clip: cmd.Clip})
+	r.inst(instance{rect: quad, radii: cmd.Radii, color: gfx.White, mode: modeTextured, uv: [4]float32{u0, v0, u1, v1}, clip: cmd.Clip, clipR: cmd.ClipR})
 	r.flushBatch(t, img.tex)
 }
 
@@ -744,17 +744,17 @@ func (r *Renderer) emitRect(cmd *gfx.Cmd) {
 		return
 	}
 	if cmd.Crisp {
-		r.inst(instance{rect: cmd.Rect, color: cmd.Color, mode: modeSolid, clip: cmd.Clip})
+		r.inst(instance{rect: cmd.Rect, color: cmd.Color, mode: modeSolid, clip: cmd.Clip, clipR: cmd.ClipR})
 		return
 	}
-	r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: cmd.Color, border: cmd.Border, borderWidth: cmd.BorderWidth, mode: modeRect, clip: cmd.Clip})
+	r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: cmd.Color, border: cmd.Border, borderWidth: cmd.BorderWidth, mode: modeRect, clip: cmd.Clip, clipR: cmd.ClipR})
 }
 
 func (r *Renderer) emitShadow(cmd *gfx.Cmd) {
 	if cmd.Rect.W <= 0 || cmd.Rect.H <= 0 || cmd.Clip.W <= 0 || cmd.Clip.H <= 0 {
 		return
 	}
-	r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: cmd.Color, mode: modeShadow, blur: cmd.Blur, clip: cmd.Clip})
+	r.inst(instance{rect: cmd.Rect, radii: cmd.Radii, color: cmd.Color, mode: modeShadow, blur: cmd.Blur, clip: cmd.Clip, clipR: cmd.ClipR})
 }
 
 func (r *Renderer) emitText(cmd *gfx.Cmd, dpr float32) {
@@ -786,7 +786,7 @@ func (r *Renderer) emitText(cmd *gfx.Cmd, dpr float32) {
 		if glyph.Colored {
 			color = gfx.White
 		}
-		r.inst(instance{rect: quad, color: color, mode: modeTextured, clip: cmd.Clip, uv: [4]float32{
+		r.inst(instance{rect: quad, color: color, mode: modeTextured, clip: cmd.Clip, clipR: cmd.ClipR, uv: [4]float32{
 			float32(glyph.X0) / text.AtlasSize, float32(glyph.Y0) / text.AtlasSize,
 			float32(glyph.X1) / text.AtlasSize, float32(glyph.Y1) / text.AtlasSize,
 		}})
@@ -803,6 +803,7 @@ type instance struct {
 	blur        float32
 	uv          [4]float32
 	clip        gfx.Rect
+	clipR       float32
 }
 
 func (r *Renderer) inst(in instance) {
@@ -817,7 +818,7 @@ func (r *Renderer) inst(in instance) {
 	d[o+4], d[o+5], d[o+6], d[o+7] = in.radii.TL, in.radii.TR, in.radii.BR, in.radii.BL
 	d[o+8], d[o+9], d[o+10], d[o+11] = in.color.R, in.color.G, in.color.B, in.color.A
 	d[o+12], d[o+13], d[o+14], d[o+15] = in.border.R, in.border.G, in.border.B, in.border.A
-	d[o+16], d[o+17], d[o+18], d[o+19] = in.borderWidth, float32(in.mode), in.blur, 0
+	d[o+16], d[o+17], d[o+18], d[o+19] = in.borderWidth, float32(in.mode), in.blur, in.clipR
 	d[o+20], d[o+21], d[o+22], d[o+23] = in.uv[0], in.uv[1], in.uv[2], in.uv[3]
 	d[o+24], d[o+25], d[o+26], d[o+27] = in.clip.X, in.clip.Y, in.clip.W, in.clip.H
 	r.count++

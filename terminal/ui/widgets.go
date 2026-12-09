@@ -26,6 +26,11 @@ type Shadow struct {
 
 func NewPanel() *Panel { p := &Panel{BorderWidth: 1}; p.self = p; return p }
 
+func (p *Panel) clipRadius() float32 {
+	r := p.Radius
+	return min(r.TL, r.TR, r.BR, r.BL)
+}
+
 func (p *Panel) PaintSelf(dl *gfx.DisplayList) {
 	if s := p.DropShadow; s != nil {
 		dl.Shadow(p.Bounds, s.Color, s.Blur, p.Radius, s.Dx, s.Dy)

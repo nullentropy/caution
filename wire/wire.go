@@ -74,6 +74,7 @@ const (
 	EvVisibleRange Event = "visible-range"
 	EvContext      Event = "context"
 	EvSelContext   Event = "selection-context"
+	EvPopMenu      Event = "pop-menu"
 	EvSpanClick    Event = "span-click"
 	EvBounds       Event = "bounds"
 
