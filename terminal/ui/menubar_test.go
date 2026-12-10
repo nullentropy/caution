@@ -180,3 +180,76 @@ func TestMenubarDisabled(t *testing.T) {
 		t.Fatalf("disabled item picked %v", picked)
 	}
 }
+
+func hiddenBar(t *testing.T) (*UI, *Panel, *[]int) {
+	u := fakeUi()
+	root := NewPanel()
+	u.Root = root
+	u.MenuAutoHide = true
+	picked := &[]int{}
+	menus, pick := demoMenus(picked)
+	u.SetMenubar(menus, pick)
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	wantBounds(t, root, 0, 0, 800, 600)
+	return u, root, picked
+}
+
+func TestAutoHide(t *testing.T) {
+	u, root, picked := hiddenBar(t)
+	u.ToggleMenubar()
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	wantBounds(t, root, 0, MenubarH(), 800, 600-MenubarH())
+	u.PointerDown(20, 13)
+	u.PointerUp(20, 13)
+	pop := u.Overlay.(*menuPopover)
+	y := pop.Bounds.Y + mbPad + 13
+	u.PointerDown(pop.Bounds.X+20, y)
+	u.PointerUp(pop.Bounds.X+20, y)
+	if len(*picked) != 1 || u.bar() != nil {
+		t.Fatalf("picked = %v, bar shown = %v; a pick must hide the bar", *picked, u.bar() != nil)
+	}
+	u.ToggleMenubar()
+	u.ToggleMenubar()
+	if u.bar() != nil {
+		t.Fatal("a second alt must hide the bar")
+	}
+}
+
+func TestAutoHideEsc(t *testing.T) {
+	u, _, _ := hiddenBar(t)
+	u.ToggleMenubar()
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	u.PointerDown(20, 13)
+	u.PointerUp(20, 13)
+	u.KeyDown(Key{Name: "Escape"})
+	if u.bar() != nil || u.Overlay != nil {
+		t.Fatal("escape must close the menu and hide the bar")
+	}
+}
+
+func TestAutoHideClick(t *testing.T) {
+	u, _, picked := hiddenBar(t)
+	u.ToggleMenubar()
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	u.PointerDown(400, 300)
+	u.PointerUp(400, 300)
+	if u.bar() != nil {
+		t.Fatal("a click elsewhere must hide the bar")
+	}
+	u.ToggleMenubar()
+	u.BuildFrame(&gfx.DisplayList{}, 800, 600)
+	u.PointerDown(20, 13)
+	u.PointerUp(20, 13)
+	u.PointerDown(700, 500)
+	u.PointerUp(700, 500)
+	if u.bar() != nil || u.Overlay != nil || len(*picked) != 0 {
+		t.Fatal("a click outside an open menu must close it and hide the bar")
+	}
+}
+
+func TestAutoHideKeys(t *testing.T) {
+	u, _, picked := hiddenBar(t)
+	if u.KeyDown(Key{Name: "h", Ctrl: true, Alt: true}); len(*picked) != 1 || (*picked)[0] != 4 {
+		t.Fatalf("picked = %v, want [4]; shortcuts must work while hidden", *picked)
+	}
+}

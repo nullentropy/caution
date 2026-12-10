@@ -42,6 +42,7 @@ type MenuBar struct {
 	hoverIdx int
 	openIdx  int
 	popover  *menuPopover
+	shown    bool
 }
 
 func (u *UI) SetMenubar(menus []MenuSpec, onPick func(id int)) {
@@ -54,11 +55,43 @@ func (u *UI) SetMenubar(menus []MenuSpec, onPick func(id int)) {
 	if len(withItems) == 0 {
 		u.Menubar = nil
 	} else {
-		mb := &MenuBar{menus: withItems, onPick: onPick, hoverIdx: -1, openIdx: -1}
+		mb := &MenuBar{menus: withItems, onPick: onPick, hoverIdx: -1, openIdx: -1, shown: u.Menubar != nil && u.Menubar.shown}
 		mb.self = mb
 		mb.UI = u
 		u.Menubar = mb
 	}
+	u.InvalidateAll()
+}
+
+func (u *UI) bar() *MenuBar {
+	if u.Menubar == nil || u.MenuAutoHide && !u.Menubar.shown {
+		return nil
+	}
+	return u.Menubar
+}
+
+func (u *UI) ToggleMenubar() {
+	if u.Menubar == nil || !u.MenuAutoHide {
+		return
+	}
+	if u.Menubar.shown {
+		u.HideMenubar()
+		return
+	}
+	u.Menubar.shown = true
+	u.InvalidateAll()
+}
+
+func (u *UI) HideMenubar() {
+	m := u.Menubar
+	if m == nil || !u.MenuAutoHide || !m.shown {
+		return
+	}
+	m.shown = false
+	if m.popover != nil && u.Overlay == Widget(m.popover) {
+		u.dismissOverlay()
+	}
+	m.popover, m.openIdx, m.hoverIdx = nil, -1, -1
 	u.InvalidateAll()
 }
 
@@ -97,6 +130,7 @@ func (m *MenuBar) Perform(id int) bool {
 	}
 	if found {
 		m.sound("select")
+		m.UI.HideMenubar()
 		m.onPick(id)
 	}
 	return found
@@ -304,6 +338,7 @@ func (p *menuPopover) OnPointerDown(_, y float32, _ int) {
 	id := p.rows[i].item.ID
 	p.UI.dismissOverlay()
 	p.sound("select")
+	p.UI.HideMenubar()
 	p.onPick(id)
 }
 

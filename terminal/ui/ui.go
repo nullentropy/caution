@@ -34,10 +34,11 @@ type selectionOwner interface {
 }
 
 type UI struct {
-	Root    Widget
-	Overlay Widget
-	Banner  Widget
-	Menubar *MenuBar
+	Root         Widget
+	Overlay      Widget
+	Banner       Widget
+	Menubar      *MenuBar
+	MenuAutoHide bool
 
 	Measure        func(f gfx.Font, s string) *text.Run
 	OnInvalidate   func()
@@ -438,7 +439,7 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 		return
 	}
 	barH := float32(0)
-	if u.Menubar != nil {
+	if u.bar() != nil {
 		barH = MenubarH()
 	}
 	u.Root.Base().UI = u
@@ -447,7 +448,7 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 	u.rehover()
 	u.animGeometry(dl)
 	u.paintRoot(dl, u.Root)
-	if u.Menubar != nil {
+	if u.bar() != nil {
 		u.Menubar.Base().UI = u
 		u.Menubar.Base().Bounds = gfx.R(0, 0, w, barH)
 		u.markPaint(u.Menubar)
@@ -701,11 +702,13 @@ func (u *UI) pointerDown(x, y float32) {
 		hit := u.Overlay.HitTest(x, y)
 		if hit == nil {
 			u.CloseOverlay()
-			if u.Menubar != nil {
-				if bar := u.Menubar.HitTest(x, y); bar != nil {
+			if b := u.bar(); b != nil {
+				if bar := b.HitTest(x, y); bar != nil {
 					bar.OnPointerDown(x, y, 1)
+					return
 				}
 			}
+			u.HideMenubar()
 			return
 		}
 		if hit.Base().Disabled {
@@ -716,8 +719,11 @@ func (u *UI) pointerDown(x, y float32) {
 		return
 	}
 	var hit Widget
-	if u.Menubar != nil {
-		hit = u.Menubar.HitTest(x, y)
+	if b := u.bar(); b != nil {
+		hit = b.HitTest(x, y)
+	}
+	if hit == nil {
+		u.HideMenubar()
 	}
 	if hit == nil && u.Root != nil {
 		hit = u.Root.HitTest(x, y)
@@ -781,8 +787,8 @@ func (u *UI) hoverAt(x, y float32) {
 	if u.Overlay != nil {
 		hit = u.Overlay.HitTest(x, y)
 	}
-	if hit == nil && u.Menubar != nil {
-		hit = u.Menubar.HitTest(x, y)
+	if b := u.bar(); hit == nil && b != nil {
+		hit = b.HitTest(x, y)
 	}
 	if hit == nil && u.Root != nil {
 		hit = u.Root.HitTest(x, y)
@@ -1031,6 +1037,10 @@ func (u *UI) rawFocused() bool {
 }
 
 func (u *UI) keyDown(k Key) bool {
+	if k.Name == "Escape" && u.MenuAutoHide && u.bar() != nil {
+		u.HideMenubar()
+		return true
+	}
 	if u.rawFocused() && u.focused.OnKey(k) {
 		return true
 	}
@@ -1241,7 +1251,7 @@ func (u *UI) WindowDragAt(x, y float32) bool {
 	if u.Root == nil || u.Overlay != nil {
 		return false
 	}
-	if u.Menubar != nil && y < MenubarH() {
+	if u.bar() != nil && y < MenubarH() {
 		return false
 	}
 	if u.Root.HitTest(x, y) != nil {
