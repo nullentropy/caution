@@ -428,6 +428,11 @@ func Run(o Options) error {
 		if _, ok := cursors[name]; !ok {
 			name = ""
 		}
+		// glfw on macOS sets the global NSCursor whenever the pointer is inside
+		// the content rect, even under another app's window
+		if runtime.GOOS == "darwin" && win.GetAttrib(glfw.Focused) != glfw.True {
+			return
+		}
 		win.SetCursor(cursors[name])
 	}
 
@@ -555,6 +560,13 @@ func Run(o Options) error {
 		sess.NoteFocus(focused)
 		if focused {
 			noteSystem()
+			if runtime.GOOS == "darwin" {
+				// cocoa sends no moves while unfocused, so the last pointer position is stale
+				x, y := win.GetCursorPos()
+				k := fl.toView
+				ptr.x, ptr.y = float32(x)*k, float32(y)*k
+				u.PointerMove(ptr.x, ptr.y)
+			}
 		}
 	})
 	win.SetDropCallback(func(_ *glfw.Window, paths []string) {
