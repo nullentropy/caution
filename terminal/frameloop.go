@@ -359,7 +359,11 @@ func (f *frameLoop) replay(in shotInput) {
 			u.CharInput(r)
 		}
 	case inputKey:
-		u.KeyDown(parseKeyChord(in.key))
+		if strings.EqualFold(in.key, "alt") {
+			u.ToggleMenubar()
+		} else {
+			u.KeyDown(parseKeyChord(in.key))
+		}
 	case inputMove:
 		u.PointerMove(in.x, in.y)
 	case inputRightClick:

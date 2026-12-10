@@ -16,6 +16,7 @@ type pointer struct{ x, y float32 }
 func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() float32) *pointer {
 	p := &pointer{}
 	inputExits, moveExits := exitTriggers(win, exitOnInput)
+	var tap altTap
 
 	var winDrag struct {
 		active           bool
@@ -43,6 +44,7 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 			return
 		}
 		if a == glfw.Press {
+			tap.cancel()
 			noteGesture()
 		}
 		x, y := p.x, p.y
@@ -104,6 +106,7 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		if inputExits() {
 			return
 		}
+		tap.cancel()
 		// GLFW reports scrolling up as positive y
 		u.Wheel(p.x, p.y, float32(-xoff*12), float32(-yoff*12))
 	})
@@ -114,6 +117,9 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		u.CharInput(r)
 	})
 	win.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, mods glfw.ModifierKey) {
+		if tap.key(key, action, mods) {
+			u.ToggleMenubar()
+		}
 		if action != glfw.Press && action != glfw.Repeat {
 			return
 		}

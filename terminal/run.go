@@ -42,6 +42,7 @@ type Options struct {
 	MaxFPS int
 
 	InWindowMenu bool
+	MenuAutoHide bool
 
 	// it has no effect on native Wayland because GLFW 3.3 never calls
 	// xdg_toplevel.set_app_id
@@ -449,6 +450,7 @@ func Run(o Options) error {
 		SetMenu: func(menus []proto.MenuSpec) {
 			pick := func(id int) { sess.Event(0, wire.EvMenu, id) }
 			if o.InWindowMenu || runtime.GOOS != "darwin" {
+				u.MenuAutoHide = o.MenuAutoHide || runtime.GOOS == "linux" && !o.InWindowMenu
 				u.SetMenubar(proto.MenubarSpec(menus), pick)
 				return
 			}
@@ -558,6 +560,9 @@ func Run(o Options) error {
 	}
 	win.SetFocusCallback(func(_ *glfw.Window, focused bool) {
 		sess.NoteFocus(focused)
+		if !focused {
+			u.HideMenubar()
+		}
 		if focused {
 			noteSystem()
 			if runtime.GOOS == "darwin" {
