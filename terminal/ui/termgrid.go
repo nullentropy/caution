@@ -99,17 +99,18 @@ func (t *TermGrid) PaintSelf(dl *gfx.DisplayList) {
 	cw, ch := t.cell()
 	ox, oy := t.Bounds.X+t.Pad, t.Bounds.Y+t.Pad
 	colX := func(c int) float32 { return float32(math.Round(float64(ox + float32(c)*cw))) }
+	rowY := func(r int) float32 { return float32(math.Round(float64(oy + float32(r)*ch))) }
 	dl.PushClip(t.Bounds)
 	defer dl.PopClip()
 	for y := 0; y < t.rows; y++ {
 		runs := t.Lines[y]
-		top := oy + float32(y)*ch
+		top, bottom := rowY(y), rowY(y+1)
 		for _, r := range runs {
 			if r.Bg == nil {
 				continue
 			}
 			n := runCells(r)
-			dl.Fill(gfx.R(colX(r.X), top, colX(r.X+n)-colX(r.X), ch), *r.Bg, gfx.Corners{})
+			dl.FillCrisp(gfx.R(colX(r.X), top, colX(r.X+n)-colX(r.X), bottom-top), *r.Bg)
 		}
 		for _, r := range runs {
 			fg := t.Fg
@@ -134,7 +135,7 @@ func (t *TermGrid) PaintSelf(dl *gfx.DisplayList) {
 			}
 		}
 	}
-	t.paintCursor(dl, colX, oy, cw, ch)
+	t.paintCursor(dl, colX, rowY, cw, ch)
 }
 
 func paintUnderline(dl *gfx.DisplayList, style string, x, y, w, cw float32, c gfx.Color) {
@@ -198,7 +199,7 @@ func (t *TermGrid) paintRunText(dl *gfx.DisplayList, r TermRun, colX func(int) f
 	flush()
 }
 
-func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX func(int) float32, oy, cw, ch float32) {
+func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX, rowY func(int) float32, cw, ch float32) {
 	c := t.Caret
 	if !c.Visible || c.Y >= t.rows || c.X >= t.cols || !t.caretOn() {
 		return
@@ -207,7 +208,7 @@ func (t *TermGrid) paintCursor(dl *gfx.DisplayList, colX func(int) float32, oy, 
 	if n <= 0 {
 		n = max(1, uniseg.StringWidth(c.Ch))
 	}
-	x, y := colX(c.X), oy+float32(c.Y)*ch
+	x, y := colX(c.X), rowY(c.Y)
 	w := colX(c.X+n) - x
 	ink := t.Fg
 	if c.Fg != nil {
