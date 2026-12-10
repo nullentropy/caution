@@ -26,6 +26,7 @@ func main() {
 	customTitlebar := flag.Bool("customtitlebar", false, "hide the system window chrome; the app draws its own titlebar (mark it with WindowDrag)")
 	titlebarStyle := flag.String("titlebarstyle", "", `traffic-light placement with -customtitlebar: "" (top-left inset), "compact" (centered, ~40pt strip), "tall" (centered, ~66pt strip)`)
 	menubar := flag.Bool("menubar", false, "realize menus as the in-window bar widget (the default off macOS)")
+	menuAutoHide := flag.Bool("menuautohide", false, "hide the in-window menu bar until Alt is pressed and released alone (the default on Linux)")
 	cpuprofile := flag.String("cpuprofile", "", "write a pprof CPU profile here (profiles the whole run; pair with -shot -settle N)")
 	flag.Parse()
 
@@ -50,7 +51,7 @@ func main() {
 		Title: *title,
 		URL:   *url, W: *width, H: *height, MaxFPS: *fps,
 		Shot: *shot, SettleMs: *settle, Clicks: *clicks, Frames: *frames, FrameMs: *every,
-		InWindowMenu: *menubar, Fullscreen: *fullscreen,
+		InWindowMenu: *menubar, MenuAutoHide: *menuAutoHide, Fullscreen: *fullscreen,
 		AppID: *appID, CustomTitlebar: *customTitlebar, TitlebarStyle: *titlebarStyle,
 	}
 	if *sceneFlag {
