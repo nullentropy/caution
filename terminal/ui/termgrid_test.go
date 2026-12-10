@@ -85,3 +85,33 @@ func TestChordSwallow(t *testing.T) {
 		t.Fatalf("chars %q, want just x", got)
 	}
 }
+
+func TestRowSeams(t *testing.T) {
+	_, g := termGrid(t)
+	g.Bounds.Y = 0.3
+	g.Pad = 6.25
+	bg := gfx.Hex("#424449")
+	for y := 0; y < g.rows; y++ {
+		g.Lines[y] = []TermRun{{X: 0, Text: "  ", Bg: &bg}}
+	}
+	var dl gfx.DisplayList
+	g.PaintSelf(&dl)
+
+	var rows []gfx.Cmd
+	for _, cmd := range dl.Cmds {
+		if cmd.Kind == gfx.CmdRect && cmd.Color == bg {
+			rows = append(rows, cmd)
+		}
+	}
+	if len(rows) != g.rows {
+		t.Fatalf("%d fills, want %d", len(rows), g.rows)
+	}
+	for i, c := range rows {
+		if !c.Crisp {
+			t.Errorf("row %d fill is antialiased", i)
+		}
+		if i > 0 && rows[i-1].Rect.Y+rows[i-1].Rect.H != c.Rect.Y {
+			t.Errorf("row %d starts at %v, row above ends at %v", i, c.Rect.Y, rows[i-1].Rect.Y+rows[i-1].Rect.H)
+		}
+	}
+}
