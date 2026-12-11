@@ -20,6 +20,7 @@ type TextField struct {
 	Sensitive   bool
 	Focused     bool
 	NavKeys     bool
+	Debounce    *float32
 
 	OnInput   func(v string)
 	OnCommit  func(v string)

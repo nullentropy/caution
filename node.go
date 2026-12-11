@@ -784,6 +784,10 @@ func (n *Node) EnterSends() *Node    { return n.set(wire.PropEnterSends, true) }
 
 func (n *Node) NavKeys(on bool) *Node { return n.set(wire.PropNavKeys, on) }
 
+func (n *Node) Debounce(d time.Duration) *Node {
+	return n.set(wire.PropDebounce, float64(d)/float64(time.Millisecond))
+}
+
 func (n *Node) SetText(s string) *Node       { return n.set(wire.PropText, s) }
 func (n *Node) SetSpans(spans ...Span) *Node { return n.set(wire.PropSpans, spans) }
 func (n *Node) SetLabel(s string) *Node      { return n.set(wire.PropLabel, s) }

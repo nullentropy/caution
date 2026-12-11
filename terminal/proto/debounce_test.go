@@ -58,3 +58,14 @@ func TestDebounceQuiet(t *testing.T) {
 		t.Fatalf("sent %v; want %v", got, want)
 	}
 }
+
+func TestDebounceZero(t *testing.T) {
+	c := &sentConn{}
+	s := &Session{ui: ui.New(), conn: c}
+	tf := &ui.TextField{}
+	NewNodeStore(s).applyText(tf, 42, props{wire.PropDebounce: 0.0, wire.PropOn: []any{string(wire.EvInput)}})
+	tf.OnInput("arthur")
+	if got, want := c.events(), []string{"42 input arthur"}; !slices.Equal(got, want) {
+		t.Fatalf("sent %v; want %v", got, want)
+	}
+}
