@@ -376,6 +376,9 @@ func slideWalk(w Widget, dy float32) {
 	b := w.Base()
 	dy += b.slideDy()
 	b.Bounds.Y += dy
+	if b.Bounds != b.cacheBounds {
+		b.needsPaint = true
+	}
 	for _, c := range b.Kids {
 		slideWalk(c, dy)
 	}
