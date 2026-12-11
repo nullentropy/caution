@@ -751,8 +751,19 @@ func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
 	set(p, wire.PropFont, &t.Family)
 	set(p, wire.PropSensitive, &t.Sensitive)
 	set(p, wire.PropNavKeys, &t.NavKeys)
+	set(p, wire.PropDebounce, &t.Debounce)
 	if subscribed(p, wire.EvInput) {
-		t.OnInput = func(v string) { ns.sink.Debounce(id, wire.EvInput, v, 150*time.Millisecond) }
+		t.OnInput = func(v string) {
+			d := 150 * time.Millisecond
+			if t.Debounce != nil {
+				d = time.Duration(*t.Debounce * float32(time.Millisecond))
+			}
+			if d <= 0 {
+				ns.sink.Event(id, wire.EvInput, v)
+				return
+			}
+			ns.sink.Debounce(id, wire.EvInput, v, d)
+		}
 	}
 	if subscribed(p, wire.EvCommit) {
 		t.OnCommit = func(v string) { ns.sink.Event(id, wire.EvCommit, v) }

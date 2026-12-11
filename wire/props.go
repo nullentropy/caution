@@ -18,6 +18,7 @@ const (
 	PropColumns          = "columns"
 	PropContext          = "context"
 	PropCursor           = "cursor"
+	PropDebounce         = "debounce"
 	PropDefault          = "default"
 	PropDisabled         = "disabled"
 	PropDock             = "dock"
