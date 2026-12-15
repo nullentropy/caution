@@ -325,6 +325,9 @@ func (a *TextArea) pasteMultiline() {
 		return
 	}
 	raw := a.UI.ReadClipboard()
+	if a.refusePaste(raw) {
+		return
+	}
 	if raw == "" {
 		if a.UI.PasteImage != nil {
 			b := a.Bounds

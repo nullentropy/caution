@@ -110,3 +110,37 @@ func (d *dropAssembly) apply(v map[string]any, maxBytes int64) ([]File, float64,
 	}
 	return nil, 0, 0
 }
+
+type pasteAssembly struct {
+	id   int
+	size int
+	buf  []byte
+}
+
+func (p *pasteAssembly) apply(id int, v map[string]any, maxBytes int64) (string, bool) {
+	phase, _ := v["p"].(string)
+	switch wire.DropPhase(phase) {
+	case wire.DropStart:
+		size, _ := v["size"].(float64)
+		*p = pasteAssembly{}
+		if size <= 0 || size > float64(maxBytes) {
+			log.Debug().Msgf("caution: paste of %v bytes refused", size)
+			return "", false
+		}
+		*p = pasteAssembly{id: id, size: int(size), buf: make([]byte, 0, int(size))}
+	case wire.DropData:
+		b, _ := v["b"].(string)
+		buf, err := base64.StdEncoding.DecodeString(b)
+		if p.id != id || p.buf == nil || err != nil || len(p.buf)+len(buf) > p.size {
+			*p = pasteAssembly{}
+			return "", false
+		}
+		p.buf = append(p.buf, buf...)
+	case wire.DropEnd:
+		done := p.id == id && p.buf != nil && len(p.buf) == p.size
+		text := string(p.buf)
+		*p = pasteAssembly{}
+		return text, done
+	}
+	return "", false
+}

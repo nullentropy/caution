@@ -735,6 +735,13 @@ func (s *Session) command(w ui.Widget, cmd wire.Cmd, value string) {
 			dir = -1
 		}
 		s.ui.TabOut(w, dir)
+	case wire.CmdInsert:
+		switch t := w.(type) {
+		case *ui.TextField:
+			t.Insert(value)
+		case *ui.TextArea:
+			t.Insert(value)
+		}
 	case wire.CmdValue:
 		switch t := w.(type) {
 		case *ui.TextField:

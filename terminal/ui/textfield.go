@@ -29,6 +29,8 @@ type TextField struct {
 	OnNav     func(dir int)
 	OnDismiss func()
 
+	OnLargePaste func(text string)
+
 	selStart, selEnd int
 	anchor           int
 	scrollX          float32
@@ -45,6 +47,8 @@ type tfSnapshot struct {
 }
 
 const tfUndoCap = 200
+
+var MaxPaste = 64 << 10
 
 const tfBlink = 530 * time.Millisecond
 
@@ -291,6 +295,10 @@ func (t *TextField) OnChar(r rune) bool {
 func (t *TextField) hostEdited() bool { return t.UI != nil && t.UI.HostText }
 
 func (t *TextField) SyncFromHost(value string, selStart, selEnd int, typed bool) {
+	if len(value)-len(t.Value) > MaxPaste && t.refusePaste(inserted(t.Value, value)) {
+		t.InvalidateWidget()
+		return
+	}
 	n := len([]rune(value))
 	selStart, selEnd = clampInt(selStart, 0, n), clampInt(selEnd, 0, n)
 	changed := value != t.Value
@@ -425,11 +433,29 @@ func (t *TextField) writeClipboard(s, e int) {
 	t.UI.WriteClipboard(string(rs[s:e]))
 }
 
+func (t *TextField) Insert(s string) {
+	a, b := t.selRange()
+	t.edit(a, b, s)
+}
+
+func (t *TextField) refusePaste(text string) bool {
+	if len(text) <= MaxPaste {
+		return false
+	}
+	if t.OnLargePaste != nil {
+		t.OnLargePaste(text)
+	}
+	return true
+}
+
 func (t *TextField) paste() {
 	if t.UI.ReadClipboard == nil {
 		return
 	}
 	raw := t.UI.ReadClipboard()
+	if t.refusePaste(raw) {
+		return
+	}
 	if raw == "" {
 		if t.UI.PasteImage != nil {
 			b := t.Bounds
@@ -605,4 +631,16 @@ func clampInt(v, lo, hi int) int {
 		return hi
 	}
 	return v
+}
+
+func inserted(old, next string) string {
+	p := 0
+	for p < len(old) && old[p] == next[p] {
+		p++
+	}
+	q := 0
+	for q < len(old)-p && old[len(old)-1-q] == next[len(next)-1-q] {
+		q++
+	}
+	return strings.ToValidUTF8(next[p:len(next)-q], "")
 }

@@ -20,14 +20,15 @@ type Node struct {
 	sess   *Session
 	born   int
 
-	onClick     func()
-	onToggle    func(bool)
-	onInput     func(string)
-	onCommit    func(string)
-	onSubmit    func(string)
-	onTab       func(shift bool, value string, caret int) bool
-	onNav       func(dir int)
-	onSpanClick func(action string)
+	onClick      func()
+	onToggle     func(bool)
+	onInput      func(string)
+	onCommit     func(string)
+	onSubmit     func(string)
+	onTab        func(shift bool, value string, caret int) bool
+	onLargePaste func(text string) string
+	onNav        func(dir int)
+	onSpanClick  func(action string)
 
 	onSelect      func(index int)
 	onDismiss     func()
@@ -553,6 +554,11 @@ func (n *Node) OnNav(fn func(dir int)) *Node {
 func (n *Node) OnTab(fn func(shift bool, value string, caret int) bool) *Node {
 	n.onTab = fn
 	return n.subscribe(wire.EvTab)
+}
+
+func (n *Node) OnLargePaste(fn func(text string) string) *Node {
+	n.onLargePaste = fn
+	return n.subscribe(wire.EvLargePaste)
 }
 
 func (n *Node) OnSelect(fn func(index int)) *Node {

@@ -62,6 +62,7 @@ const (
 	EvCommit       Event = "commit"
 	EvSubmit       Event = "submit"
 	EvTab          Event = "tab"
+	EvLargePaste   Event = "large-paste"
 	EvNav          Event = "nav"
 	EvSelect       Event = "select"
 	EvDismiss      Event = "dismiss"
@@ -193,6 +194,7 @@ const (
 	CmdReveal Cmd = "reveal"
 	CmdClear  Cmd = "clear"
 	CmdValue  Cmd = "value"
+	CmdInsert Cmd = "insert"
 	CmdTabOut Cmd = "tabout"
 	CmdBounds Cmd = "bounds"
 )

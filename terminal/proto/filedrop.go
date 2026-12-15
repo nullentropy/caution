@@ -60,4 +60,27 @@ func (s *Session) PasteImage(data []byte, x, y float64) {
 	go s.NoteFileDrop([]DropFile{{Name: "image.png", Type: "image/png", Data: data}}, x, y)
 }
 
+func (s *Session) LargePaste(id int, text string) {
+	if c := s.FileDropCap(); int64(len(text)) > c {
+		s.notice(fmt.Sprintf("text not pasted: %s is over the %s upload limit", megabytes(int64(len(text))), megabytes(c)))
+		return
+	}
+	go func() {
+		s.dropMu.Lock()
+		defer s.dropMu.Unlock()
+		send := func(v map[string]any) bool { return s.send(id, wire.EvLargePaste, v) }
+		if !send(map[string]any{"p": wire.DropStart, "size": len(text)}) {
+			return
+		}
+		for data := text; len(data) > 0; {
+			n := min(len(data), wire.MaxChunk)
+			if !send(map[string]any{"p": wire.DropData, "b": base64.StdEncoding.EncodeToString([]byte(data[:n]))}) {
+				return
+			}
+			data = data[n:]
+		}
+		send(map[string]any{"p": wire.DropEnd})
+	}()
+}
+
 func megabytes(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/(1<<20)) }

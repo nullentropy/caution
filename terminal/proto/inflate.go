@@ -771,6 +771,9 @@ func (ns *NodeStore) applyText(t *ui.TextField, id int, p props) {
 	if subscribed(p, wire.EvSubmit) {
 		t.OnSubmit = func(v string) { ns.sink.Event(id, wire.EvSubmit, v) }
 	}
+	if lp, ok := ns.sink.(interface{ LargePaste(int, string) }); ok && subscribed(p, wire.EvLargePaste) {
+		t.OnLargePaste = func(v string) { lp.LargePaste(id, v) }
+	}
 	if subscribed(p, wire.EvNav) {
 		t.OnNav = func(dir int) { ns.sink.Event(id, wire.EvNav, dir) }
 	}

@@ -72,6 +72,7 @@ type Session struct {
 	onFileDrop   func(files []File, x, y float64)
 	onFileDrag   func(over bool)
 	drop         dropAssembly
+	paste        pasteAssembly
 	maxDropBytes int64
 
 	preloads      []string
@@ -847,7 +848,7 @@ func (s *Session) dispatch(m clientMsg) {
 	if m.T != wire.MsgEvent {
 		return
 	}
-	if m.Ev != wire.EvFileDrop && !s.bucket(m).take() {
+	if m.Ev != wire.EvFileDrop && m.Ev != wire.EvLargePaste && !s.bucket(m).take() {
 		log.Debug().Msgf("caution: session %d event flood - dropping %s", s.sid, m.Ev)
 		return
 	}
@@ -1009,6 +1010,13 @@ func (s *Session) dispatch(m clientMsg) {
 				dir = "-1"
 			}
 			s.queueCmd(n.id, wire.CmdTabOut, dir)
+		}
+	case wire.EvLargePaste:
+		v, _ := m.Value.(map[string]any)
+		if text, ok := s.paste.apply(n.id, v, s.maxDropBytes); ok && n.onLargePaste != nil {
+			if ins := n.onLargePaste(text); ins != "" {
+				s.queueCmd(n.id, wire.CmdInsert, ins)
+			}
 		}
 	case wire.EvVisibleRange:
 		v, _ := m.Value.(map[string]any)

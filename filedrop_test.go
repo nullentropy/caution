@@ -149,3 +149,37 @@ func TestDropRoundTrip(t *testing.T) {
 	c.NoteFileDrop([]proto.DropFile{{Name: "over", Data: make([]byte, 3<<20+1)}}, 0, 0)
 	expectQuiet(t, fired)
 }
+
+func TestPasteAssembly(t *testing.T) {
+	chunk := func(s string) map[string]any {
+		return map[string]any{"p": string(wire.DropData), "b": base64.StdEncoding.EncodeToString([]byte(s))}
+	}
+	start := func(n int) map[string]any { return map[string]any{"p": string(wire.DropStart), "size": float64(n)} }
+	end := map[string]any{"p": string(wire.DropEnd)}
+
+	var p pasteAssembly
+	p.apply(7, start(6), 10)
+	p.apply(7, chunk("abc"), 10)
+	p.apply(7, chunk("def"), 10)
+	if text, ok := p.apply(7, end, 10); !ok || text != "abcdef" {
+		t.Fatalf("whole paste: got %q, %v; want abcdef", text, ok)
+	}
+
+	p.apply(7, start(11), 10)
+	p.apply(7, chunk("abcdefghijk"), 10)
+	if _, ok := p.apply(7, end, 10); ok {
+		t.Fatal("paste over the cap was delivered")
+	}
+
+	p.apply(7, start(3), 10)
+	p.apply(7, chunk("abcd"), 10)
+	if _, ok := p.apply(7, end, 10); ok {
+		t.Fatal("paste longer than its declared size was delivered")
+	}
+
+	p.apply(7, start(3), 10)
+	p.apply(8, chunk("abc"), 10)
+	if _, ok := p.apply(7, end, 10); ok {
+		t.Fatal("paste with a chunk from another field was delivered")
+	}
+}
