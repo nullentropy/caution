@@ -61,6 +61,7 @@ const (
 	PropRowHeight        = "rowHeight"
 	PropRowKey           = "rowKey"
 	PropRows             = "rows"
+	PropMaxRows          = "maxRows"
 	PropSelectable       = "selectable"
 	PropClickThrough     = "clickThrough"
 	PropSingleLine       = "singleLine"

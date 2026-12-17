@@ -999,6 +999,11 @@ func (s *Session) dispatch(m clientMsg) {
 		if n.onNav != nil {
 			n.onNav(toInt(m.Value))
 		}
+	case wire.EvHeight:
+		if n.onHeight != nil {
+			v, _ := m.Value.(float64)
+			n.onHeight(v)
+		}
 	case wire.EvTab:
 		v, _ := m.Value.(map[string]any)
 		text, _ := v["value"].(string)

@@ -28,6 +28,7 @@ type Node struct {
 	onTab        func(shift bool, value string, caret int) bool
 	onLargePaste func(text string) string
 	onNav        func(dir int)
+	onHeight     func(h float64)
 	onSpanClick  func(action string)
 
 	onSelect      func(index int)
@@ -551,6 +552,11 @@ func (n *Node) OnNav(fn func(dir int)) *Node {
 	return n.subscribe(wire.EvNav)
 }
 
+func (n *Node) OnHeight(fn func(h float64)) *Node {
+	n.onHeight = fn
+	return n.subscribe(wire.EvHeight)
+}
+
 func (n *Node) OnTab(fn func(shift bool, value string, caret int) bool) *Node {
 	n.onTab = fn
 	return n.subscribe(wire.EvTab)
@@ -785,8 +791,9 @@ func (n *Node) SelectionContext(items ...SelectionItem) *Node {
 	return n.subscribe(wire.EvSelContext)
 }
 
-func (n *Node) Rows(lines int) *Node { return n.set(wire.PropRows, lines) }
-func (n *Node) EnterSends() *Node    { return n.set(wire.PropEnterSends, true) }
+func (n *Node) Rows(lines int) *Node    { return n.set(wire.PropRows, lines) }
+func (n *Node) MaxRows(lines int) *Node { return n.set(wire.PropMaxRows, lines) }
+func (n *Node) EnterSends() *Node       { return n.set(wire.PropEnterSends, true) }
 
 func (n *Node) NavKeys(on bool) *Node { return n.set(wire.PropNavKeys, on) }
 

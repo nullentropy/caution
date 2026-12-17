@@ -13,12 +13,19 @@ const taPadY = 8
 type TextArea struct {
 	TextField
 	Rows       int
+	MaxRows    int
 	EnterSends bool
+	OnHeight   func(h float32)
 
-	scrollY float32
-	goalX   *float32
-	cache   *taCache
-	wrap    text.WrapCache
+	scrollY   float32
+	shownH    float32
+	thumbGrab *float32
+	seenSel   int
+	seenValue string
+	seenH     float32
+	goalX     *float32
+	cache     *taCache
+	wrap      text.WrapCache
 }
 
 type taCache struct {
@@ -43,9 +50,35 @@ func (a *TextArea) metrics() (lineH, advance float32) {
 }
 
 func (a *TextArea) IntrinsicSize() Size {
+	return Size{280, a.heightOf(a.rowsAt(a.Bounds.W))}
+}
+
+func (a *TextArea) HeightForWidth(w float32) (float32, bool) {
+	if a.MaxRows <= a.Rows {
+		return 0, false
+	}
+	return a.heightOf(a.rowsAt(w)), true
+}
+
+func (a *TextArea) heightOf(rows int) float32 {
 	lineH, adv := a.metrics()
-	rows := max(1, a.Rows)
-	return Size{280, ceil32(taPadY*2 + lineH + float32(rows-1)*adv)}
+	return ceil32(taPadY*2 + lineH + float32(rows-1)*adv)
+}
+
+func (a *TextArea) rowsAt(w float32) int {
+	lo := max(1, a.Rows)
+	hi := max(lo, a.MaxRows)
+	if hi == lo || w <= 0 {
+		return lo
+	}
+	var n int
+	if abs32(w-a.Bounds.W) < 0.5 {
+		n = len(a.lines().lines)
+	} else {
+		f := a.font()
+		n = len(text.Wrap(func(s string) float32 { return a.UI.Measure(f, s).Width }, a.Value, max(1, w-tfPadX()*2)))
+	}
+	return min(max(n, lo), hi)
 }
 
 func (a *TextArea) ForceClear() {
@@ -363,8 +396,24 @@ func (a *TextArea) Scrollable() bool {
 	return a.UI != nil && a.contentH() > a.Bounds.H-taPadY*2
 }
 
+func (a *TextArea) maxScroll() float32 {
+	return max(0, a.contentH()-(a.Bounds.H-taPadY*2))
+}
+
+func (a *TextArea) thumbRect() (gfx.Rect, bool) {
+	maxS := a.maxScroll()
+	if maxS <= 0.5 {
+		return gfx.Rect{}, false
+	}
+	b := a.Bounds
+	track := b.H - 8
+	h := max(28, track*((b.H-taPadY*2)/a.contentH()))
+	y := b.Y + 4 + (a.scrollY/maxS)*(track-h)
+	return gfx.R(b.X+b.W-scrollGutter, y, 6, h), true
+}
+
 func (a *TextArea) ScrollBy(dy float32) {
-	maxS := max(0, a.contentH()-(a.Bounds.H-taPadY*2))
+	maxS := a.maxScroll()
 	next := min(max(a.scrollY+dy, 0), maxS)
 	if next != a.scrollY {
 		a.scrollY = next
@@ -391,7 +440,9 @@ func (a *TextArea) PaintSelf(dl *gfx.DisplayList) {
 	c := a.lines()
 	innerH := b.H - taPadY*2
 
-	if a.Focused && len(c.lines) > 0 {
+	moved := a.selEnd != a.seenSel || a.Value != a.seenValue || b.H != a.seenH
+	a.seenSel, a.seenValue, a.seenH = a.selEnd, a.Value, b.H
+	if a.Focused && moved && len(c.lines) > 0 {
 		li, _ := a.caretPos(c, a.selEnd)
 		cy := float32(li) * adv
 		if cy-a.scrollY < 0 {
@@ -402,6 +453,12 @@ func (a *TextArea) PaintSelf(dl *gfx.DisplayList) {
 		}
 	}
 	a.scrollY = min(max(a.scrollY, 0), max(0, a.contentH()-innerH))
+	if h := a.heightOf(a.rowsAt(b.W)); h != a.shownH {
+		a.shownH = h
+		if a.OnHeight != nil {
+			a.OnHeight(h)
+		}
+	}
 
 	textX := b.X + tfPadX()
 	topY := b.Y + taPadY - a.scrollY
@@ -440,10 +497,23 @@ func (a *TextArea) PaintSelf(dl *gfx.DisplayList) {
 			*Theme["accent"], gfx.Corners{})
 	}
 	dl.PopClip()
+	if t, ok := a.thumbRect(); ok {
+		alpha := float32(0.25)
+		if a.thumbGrab != nil {
+			alpha = 0.5
+		}
+		dl.Fill(t, gfx.WithAlpha(*Theme["ink"], alpha), gfx.CornerRadius(3))
+	}
 }
 
 func (a *TextArea) OnPointerDown(x, y float32, detail int) {
 	a.goalX = nil
+	if t, ok := a.thumbRect(); ok && Contains(t, x, y) {
+		grab := y - t.Y
+		a.thumbGrab = &grab
+		a.InvalidateWidget()
+		return
+	}
 	i := a.runeAtPoint(x, y)
 	switch {
 	case detail >= 3:
@@ -472,11 +542,26 @@ func (a *TextArea) OnPointerDown(x, y float32, detail int) {
 }
 
 func (a *TextArea) OnPointerDrag(x, y float32) {
+	if a.thumbGrab != nil {
+		t, _ := a.thumbRect()
+		if rng := a.Bounds.H - 8 - t.H; rng > 0 {
+			a.scrollY = min(max((y-*a.thumbGrab-(a.Bounds.Y+4))/rng*a.maxScroll(), 0), a.maxScroll())
+			a.InvalidateWidget()
+		}
+		return
+	}
 	a.goalX = nil
 	i := a.runeAtPoint(x, y)
 	if a.selStart != a.anchor || a.selEnd != i {
 		a.selStart, a.selEnd = a.anchor, i
 		a.touch()
+		a.InvalidateWidget()
+	}
+}
+
+func (a *TextArea) OnPointerUp(_, _ float32) {
+	if a.thumbGrab != nil {
+		a.thumbGrab = nil
 		a.InvalidateWidget()
 	}
 }

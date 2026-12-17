@@ -500,6 +500,10 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	case *ui.TextArea:
 		ns.applyText(&t.TextField, id, p)
 		setOr(p, wire.PropRows, &t.Rows, 4)
+		set(p, wire.PropMaxRows, &t.MaxRows)
+		if subscribed(p, wire.EvHeight) {
+			t.OnHeight = func(h float32) { ns.sink.Event(id, wire.EvHeight, h) }
+		}
 		set(p, wire.PropEnterSends, &t.EnterSends)
 	case *ui.Stack:
 		set(p, wire.PropPadding, &t.Padding)

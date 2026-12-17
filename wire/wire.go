@@ -64,6 +64,7 @@ const (
 	EvTab          Event = "tab"
 	EvLargePaste   Event = "large-paste"
 	EvNav          Event = "nav"
+	EvHeight       Event = "height"
 	EvSelect       Event = "select"
 	EvDismiss      Event = "dismiss"
 	EvSort         Event = "sort"
