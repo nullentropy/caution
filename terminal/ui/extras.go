@@ -193,6 +193,8 @@ type selectPopup struct {
 
 func (p *selectPopup) Interactive() bool { return true }
 
+func (p *selectPopup) visualBounds() gfx.Rect { return shadowBounds(p.Bounds, 24, 0, 10) }
+
 func (p *selectPopup) PaintSelf(dl *gfx.DisplayList) {
 	b := p.Bounds
 	dl.Shadow(b, gfx.WithAlpha(gfx.Black, 0.45), 24, gfx.CornerRadius(Metrics.RadiusPopover), 0, 10)

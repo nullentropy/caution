@@ -89,6 +89,7 @@ type UI struct {
 	frameAt    time.Time
 	inNew      bool
 	inNoFade   bool
+	inHidden   bool
 
 	motion        Motion
 	systemReduced bool
@@ -111,6 +112,8 @@ type UI struct {
 
 	dpr          float32
 	measureEpoch int
+	sizeEpoch    int
+	volatile     int
 
 	semSeq int
 }
@@ -166,6 +169,7 @@ func New() *UI { return &UI{} }
 
 func (u *UI) InvalidateAll() {
 	u.full = true
+	u.sizeEpoch++
 	u.wake()
 }
 
@@ -280,12 +284,16 @@ func (u *UI) markPaint(w Widget) bool {
 	b.takeRequests()
 	need := b.selfNeedsPaint()
 	b.dirty = false
+	outerHidden := u.inHidden
+	u.noteVeil(w)
 	for _, c := range b.Kids {
 		if u.markPaint(c) {
 			need = true
 		}
 	}
+	u.inHidden = outerHidden
 	b.needsPaint = need
+	b.noteVisualBounds()
 	return need
 }
 
@@ -359,7 +367,8 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	b.takeRequests()
 	need := b.selfNeedsPaint()
 	b.dirty = false
-	outer, outerNoFade := u.inNew, u.inNoFade
+	outer, outerNoFade, outerHidden := u.inNew, u.inNoFade, u.inHidden
+	u.noteVeil(w)
 	u.inNew = outer || isNew
 	u.inNoFade = outerNoFade || b.NoFade
 	for _, c := range b.Kids {
@@ -368,8 +377,9 @@ func (u *UI) animWalk(w Widget, dt float32) {
 			need = true
 		}
 	}
-	u.inNew, u.inNoFade = outer, outerNoFade
+	u.inNew, u.inNoFade, u.inHidden = outer, outerNoFade, outerHidden
 	b.needsPaint = need
+	b.noteVisualBounds()
 }
 
 func slideWalk(w Widget, dy float32) {
@@ -382,6 +392,7 @@ func slideWalk(w Widget, dy float32) {
 	for _, c := range b.Kids {
 		slideWalk(c, dy)
 	}
+	b.noteVisualBounds()
 }
 
 func (u *UI) advanceTween() {

@@ -364,6 +364,14 @@ func (r *RichText) Semantics() *Semantic {
 
 const spanBgPad = 3
 
+func (r *RichText) visualBounds() gfx.Rect {
+	b := r.Bounds
+	if r.UI != nil {
+		b.H = max(b.H, wrappedHeight(r.UI, r.Font, len(r.layout(b.W).lines)))
+	}
+	return gfx.Inflate(b, 2*r.Font.Size+spanBgPad)
+}
+
 func (r *RichText) PaintSelf(dl *gfx.DisplayList) {
 	l := r.layout(r.Bounds.W)
 	lineH, adv := lineMetrics(r.UI, r.Font)

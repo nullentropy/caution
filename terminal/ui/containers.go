@@ -9,7 +9,7 @@ func heightAt(c Widget, w, fallback float32) float32 {
 	if cb.Height != nil {
 		return *cb.Height
 	}
-	if h, ok := c.HeightForWidth(max(0, w)); ok {
+	if h, ok := heightFor(c, max(0, w)); ok {
 		return h
 	}
 	return fallback

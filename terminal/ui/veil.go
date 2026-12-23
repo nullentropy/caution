@@ -3,8 +3,6 @@ package ui
 import (
 	"slices"
 	"time"
-
-	"github.com/nullentropy/caution/terminal/gfx"
 )
 
 const veilOut = 150 * time.Millisecond
@@ -16,9 +14,12 @@ type Veil struct {
 
 func NewVeil() *Veil { v := &Veil{}; v.self = v; return v }
 
-func (v *Veil) PaintSelf(_ *gfx.DisplayList) {
-	if v.UI != nil && !slices.Contains(v.UI.veils, v) {
-		v.UI.veils = append(v.UI.veils, v)
+func (u *UI) noteVeil(w Widget) {
+	b := w.Base()
+	hidden := u.inHidden || b.FadedOut() || b.SlidOut()
+	u.inHidden = hidden
+	if v, ok := w.(*Veil); ok && !hidden && !slices.Contains(u.veils, v) {
+		u.veils = append(u.veils, v)
 	}
 }
 

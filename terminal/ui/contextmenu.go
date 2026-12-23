@@ -129,6 +129,8 @@ func (m *contextMenu) textX() float32 {
 
 func (m *contextMenu) Interactive() bool { return true }
 
+func (m *contextMenu) visualBounds() gfx.Rect { return shadowBounds(m.Bounds, 24, 0, 10) }
+
 func (m *contextMenu) PaintSelf(dl *gfx.DisplayList) {
 	b := m.Bounds
 	dl.Shadow(b, gfx.WithAlpha(gfx.Black, 0.45), 24, gfx.CornerRadius(Metrics.RadiusPopover), 0, 10)

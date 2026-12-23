@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nullentropy/caution/terminal/gfx"
@@ -102,3 +103,99 @@ func TestCullReveal(t *testing.T) {
 }
 
 func cmdEqual(a, b gfx.Cmd) bool { return fmt.Sprint(a) == fmt.Sprint(b) }
+
+func fixedPanel(h float32) *Panel {
+	p := NewPanel()
+	p.Bg = Theme["panel"]
+	p.StackSize = StackSize{Kind: SizeFixed, Px: h}
+	return p
+}
+
+func overflowScene() (*UI, *ScrollView) {
+	u := realUi()
+	sv := NewScrollView()
+	sv.Anchors = &Anchors{Left: f32p(0), Right: f32p(0), Top: f32p(0), Bottom: f32p(0)}
+	outer := NewVStack()
+	outer.Spacing = 0
+	outer.Anchors = &Anchors{Left: f32p(0), Right: f32p(0), Top: f32p(0)}
+	sv.Add(outer)
+	list := NewVStack()
+	list.Spacing = 0
+	outer.Add(list)
+
+	list.Add(fixedPanel(700))
+	tall := NewLabel(strings.Repeat("words that wrap down the page ", 200), gfx.NewFont(13, gfx.FontOpts{}), nil)
+	tall.Wrap = true
+	tall.StackSize = StackSize{Kind: SizeFixed, Px: 20}
+	list.Add(tall)
+	list.Add(fixedPanel(50))
+	big := NewLabel("BIG", gfx.NewFont(120, gfx.FontOpts{}), nil)
+	big.StackSize = StackSize{Kind: SizeFixed, Px: 150}
+	list.Add(big)
+	list.Add(fixedPanel(450))
+	shadowed := fixedPanel(100)
+	shadowed.DropShadow = &Shadow{Blur: 4, Color: gfx.Black, Dy: -150}
+	list.Add(shadowed)
+	host := fixedPanel(40)
+	escaped := NewPanel()
+	escaped.Bg = Theme["accent"]
+	escaped.Height = f32p(40)
+	escaped.Anchors = &Anchors{Left: f32p(0), Right: f32p(0), Top: f32p(-400)}
+	host.Add(escaped)
+	list.Add(host)
+	veilHost := fixedPanel(40)
+	veilHost.Add(NewVeil())
+	list.Add(veilHost)
+	for i := range 2000 {
+		list.Add(NewLabel(fmt.Sprintf("filler %d", i), gfx.NewFont(13, gfx.FontOpts{}), nil))
+	}
+	u.Root = sv
+	return u, sv
+}
+
+func cmdKey(c gfx.Cmd) string {
+	return fmt.Sprint(c.Kind, c.Rect, c.Text, c.Color, c.Blur)
+}
+
+func TestCullVisible(t *testing.T) {
+	const w, h = 400, 300
+	u, sv := overflowScene()
+	u.BuildFrame(&gfx.DisplayList{}, w, h)
+	sv.ScrollY = 1000
+	sv.InvalidateWidget()
+	culled := &gfx.DisplayList{}
+	u.BuildFrame(culled, w, h)
+	if !u.KeyDown(Key{Name: "x"}) {
+		t.Fatal("an offscreen veil did not register, so input no longer dismisses it")
+	}
+
+	u, sv = overflowScene()
+	u.BuildFrame(&gfx.DisplayList{}, w, h)
+	sv.ScrollY = 1000
+	sv.Clips = false
+	sv.InvalidateWidget()
+	all := &gfx.DisplayList{}
+	u.BuildFrame(all, w, h)
+
+	have := map[string]int{}
+	for _, c := range culled.Cmds {
+		have[cmdKey(c)]++
+	}
+	view := gfx.R(0, 0, w, h)
+	visible := 0
+	for _, c := range all.Cmds {
+		if c.Kind == gfx.CmdLayerBegin || c.Kind == gfx.CmdLayerEnd || !gfx.Overlaps(gfx.PaintedBounds(&c), view) {
+			continue
+		}
+		visible++
+		k := cmdKey(c)
+		if have[k] == 0 {
+			t.Fatalf("culling dropped a visible command: %v %v %q", c.Kind, c.Rect, c.Text)
+		}
+		have[k]--
+	}
+	if len(culled.Cmds) >= len(all.Cmds)/4 {
+		t.Fatalf("painted %d of %d commands, so nothing offscreen was culled", len(culled.Cmds), len(all.Cmds))
+	}
+	t.Logf("%d visible commands kept, %d painted of %d", visible, len(culled.Cmds), len(all.Cmds))
+}

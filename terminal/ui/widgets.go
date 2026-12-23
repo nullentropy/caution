@@ -31,6 +31,17 @@ func (p *Panel) clipRadius() float32 {
 	return min(r.TL, r.TR, r.BR, r.BL)
 }
 
+func shadowBounds(r gfx.Rect, blur, dx, dy float32) gfx.Rect {
+	return gfx.Inflate(gfx.R(r.X+dx, r.Y+dy, r.W, r.H), blur*2.5+1)
+}
+
+func (p *Panel) visualBounds() gfx.Rect {
+	if s := p.DropShadow; s != nil {
+		return shadowBounds(p.Bounds, s.Blur, s.Dx, s.Dy)
+	}
+	return p.Bounds
+}
+
 func (p *Panel) PaintSelf(dl *gfx.DisplayList) {
 	if s := p.DropShadow; s != nil {
 		dl.Shadow(p.Bounds, s.Color, s.Blur, p.Radius, s.Dx, s.Dy)
@@ -311,6 +322,14 @@ func (l *Label) Cursor() string {
 		return "text"
 	}
 	return ""
+}
+
+func (l *Label) visualBounds() gfx.Rect {
+	b := l.Bounds
+	if l.Wrap && l.UI != nil {
+		b.H = max(b.H, wrappedHeight(l.UI, l.Font, len(l.wrappedLines(b.W))))
+	}
+	return gfx.Inflate(b, 2*l.Font.Size)
 }
 
 func (l *Label) PaintSelf(dl *gfx.DisplayList) {

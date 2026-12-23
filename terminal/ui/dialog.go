@@ -50,7 +50,7 @@ func (d *Dialog) contentH() float32 {
 			w = min(w, d.CardW-*a.Right)
 		}
 		if cb.Height == nil {
-			if hh, ok := c.HeightForWidth(max(0, w)); ok {
+			if hh, ok := heightFor(c, max(0, w)); ok {
 				h = hh
 			}
 		}
@@ -78,6 +78,10 @@ func (d *Dialog) LayoutChildren() {
 	d.fitH = min(d.contentH(), d.Bounds.H-2*dialogBodyGap)
 	card := d.cardRect()
 	d.LayoutInto(gfx.R(card.X, card.Y+d.titleH(), card.W, card.H-d.titleH()))
+}
+
+func (d *Dialog) visualBounds() gfx.Rect {
+	return gfx.Union(d.Bounds, shadowBounds(d.cardRect(), 40, 0, 18))
 }
 
 func (d *Dialog) PaintSelf(dl *gfx.DisplayList) {

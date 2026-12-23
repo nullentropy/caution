@@ -131,6 +131,16 @@ type Core struct {
 	wantsReveal bool
 	culled      bool
 
+	visual   gfx.Rect
+	visualAt gfx.Rect
+	visualOK bool
+	sizeUI   *UI
+	sizeEp   [2]int
+	sizeOK   bool
+	size     Size
+	hfw      [2]hfwEntry
+	hfwAt    uint8
+
 	semID int
 }
 
@@ -222,11 +232,43 @@ func (b *Core) adopt() {
 	}
 }
 
+type hfwEntry struct {
+	w, h   float32
+	ok, in bool
+}
+
+type volatileSize interface{ volatileSize() }
+
+func (b *Core) sizeKeyed(u *UI) bool {
+	ep := [2]int{u.sizeEpoch, u.measureEpoch}
+	if b.sizeUI == u && b.sizeEp == ep {
+		return true
+	}
+	b.sizeUI, b.sizeEp, b.sizeOK, b.hfw = u, ep, false, [2]hfwEntry{}
+	return false
+}
+
+func measuring(c Widget) (u *UI, mark int) {
+	u = c.Base().UI
+	if u == nil {
+		return nil, 0
+	}
+	if _, ok := c.(volatileSize); ok {
+		u.volatile++
+		return nil, 0
+	}
+	return u, u.volatile
+}
+
 func sizeOf(c Widget) Size {
 	cb := c.Base()
 	if cb.Width != nil && cb.Height != nil {
 		return Size{*cb.Width, *cb.Height}
 	}
+	if u := cb.UI; u != nil && cb.sizeKeyed(u) && cb.sizeOK {
+		return cb.size
+	}
+	u, mark := measuring(c)
 	s := c.IntrinsicSize()
 	if cb.Width != nil {
 		s.W = *cb.Width
@@ -234,7 +276,28 @@ func sizeOf(c Widget) Size {
 	if cb.Height != nil {
 		s.H = *cb.Height
 	}
+	if u != nil && u.volatile == mark && cb.sizeKeyed(u) {
+		cb.size, cb.sizeOK = s, true
+	}
 	return s
+}
+
+func heightFor(c Widget, w float32) (float32, bool) {
+	cb := c.Base()
+	if u := cb.UI; u != nil && cb.sizeKeyed(u) {
+		for _, e := range cb.hfw {
+			if e.in && e.w == w {
+				return e.h, e.ok
+			}
+		}
+	}
+	u, mark := measuring(c)
+	h, ok := c.HeightForWidth(w)
+	if u != nil && u.volatile == mark && cb.sizeKeyed(u) {
+		cb.hfw[cb.hfwAt] = hfwEntry{w: w, h: h, ok: ok, in: true}
+		cb.hfwAt ^= 1
+	}
+	return h, ok
 }
 
 func (b *Core) LayoutChildren() {
@@ -265,7 +328,7 @@ func (b *Core) LayoutInto(p gfx.Rect) {
 				x = p.X
 			}
 			if cb.Height == nil {
-				if hh, ok := c.HeightForWidth(w); ok {
+				if hh, ok := heightFor(c, w); ok {
 					h = hh
 				}
 			}
@@ -332,7 +395,7 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	for _, c := range b.Kids {
 		cb := c.Base()
 		at := len(dl.Cmds)
-		if b.Clips && !gfx.Overlaps(gfx.Inflate(cb.Bounds, cullMargin), dl.Clip()) {
+		if cb.offscreen(b.Clips, dl.Clip()) {
 			cb.cacheBounds, cb.cacheClip, cb.cacheClipR, cb.culled = cb.Bounds, dl.Clip(), dl.ClipRadius(), true
 		} else {
 			oldChild := -1
@@ -366,6 +429,33 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 }
 
 const cullMargin = 64
+
+type hasVisualBounds interface{ visualBounds() gfx.Rect }
+
+func (b *Core) noteVisualBounds() {
+	e := gfx.Inflate(b.Bounds, cullMargin)
+	if p, ok := b.self.(hasVisualBounds); ok {
+		e = gfx.Union(e, p.visualBounds())
+	}
+	if !b.Clips {
+		for _, c := range b.Kids {
+			cb := c.Base()
+			if !cb.visualOK {
+				b.visualOK = false
+				return
+			}
+			e = gfx.Union(e, cb.visual)
+		}
+	}
+	b.visual, b.visualAt, b.visualOK = e, b.Bounds, true
+}
+
+func (b *Core) offscreen(parentClips bool, view gfx.Rect) bool {
+	if b.visualOK && b.visualAt == b.Bounds {
+		return !gfx.Overlaps(b.visual, view)
+	}
+	return parentClips && !gfx.Overlaps(gfx.Inflate(b.Bounds, cullMargin), view)
+}
 
 const fadeFrag = `vec4 effect(vec2 uv) { return src(uv) * u_fade; }`
 
@@ -479,6 +569,12 @@ func (b *Core) markDirty() {
 }
 
 func (b *Core) InvalidateLayout() {
+	for w := b; ; w = w.Parent.Base() {
+		w.sizeUI = nil
+		if w.Parent == nil {
+			break
+		}
+	}
 	for w := b; w != nil && !w.layoutDirty; {
 		w.layoutDirty = true
 		if w.Parent == nil {

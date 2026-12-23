@@ -49,6 +49,8 @@ func (a *TextArea) metrics() (lineH, advance float32) {
 	return lineH, lineH + float32(int(lineH*0.25+0.5))
 }
 
+func (a *TextArea) volatileSize() {}
+
 func (a *TextArea) IntrinsicSize() Size {
 	return Size{280, a.heightOf(a.rowsAt(a.Bounds.W))}
 }

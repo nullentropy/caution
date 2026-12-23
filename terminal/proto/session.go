@@ -612,11 +612,17 @@ func (s *Session) applyOp(op *patchOp) bool {
 		w := s.store.Build(*op.Node)
 		w.Base().Parent = parent
 		insertKid(parent, w, op.Index)
-		return true
+		s.ui.Damage(parent)
 	case wire.OpRemove:
 		s.ui.NoteStructural()
+		w, ok := s.store.ByID[op.ID]
+		if !ok || w.Base().Parent == nil {
+			s.store.Remove(op.ID)
+			return true
+		}
+		parent := w.Base().Parent
 		s.store.Remove(op.ID)
-		return true
+		s.ui.Damage(parent)
 	case wire.OpRows:
 		if w, ok := s.store.ByID[op.ID].(*ui.TableView); ok {
 			w.ApplyRows(op.Start, op.Rows, rowMeta(op.Meta), op.Reset)
@@ -693,10 +699,11 @@ func (s *Session) applyOp(op *patchOp) bool {
 					break
 				}
 			}
+			s.ui.Damage(old)
 		}
 		w.Base().Parent = parent
 		insertKid(parent, w, op.Index)
-		return true
+		s.ui.Damage(parent)
 	}
 	return false
 }
