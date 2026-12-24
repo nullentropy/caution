@@ -90,6 +90,12 @@ type UI struct {
 	inNew      bool
 	inNoFade   bool
 	inHidden   bool
+	walkAll    bool
+
+	win         *measureWin
+	estimates   int
+	corrections int
+	inView      bool
 
 	motion        Motion
 	systemReduced bool
@@ -154,6 +160,15 @@ func (u *UI) SyncText(value string, selStart, selEnd int, typed bool) {
 }
 
 func (u *UI) MeasureEpoch() int { return u.measureEpoch }
+
+type measureWin struct{ y0, y1, cy0, cy1 float32 }
+
+func (u *UI) offWindow(b *Core) bool {
+	if u == nil || u.win == nil {
+		return false
+	}
+	return !b.laidOut || b.Bounds.Y >= u.win.y1 || b.Bounds.Y+b.Bounds.H <= u.win.y0
+}
 
 func (u *UI) NoteDPR(dpr float32) {
 	if dpr > 0 && dpr != u.dpr {
@@ -286,15 +301,29 @@ func (u *UI) markPaint(w Widget) bool {
 	b.dirty = false
 	outerHidden := u.inHidden
 	u.noteVeil(w)
+	clean := true
 	for _, c := range b.Kids {
-		if u.markPaint(c) {
-			need = true
+		cb := c.Base()
+		if u.mustWalk(cb) {
+			u.markPaint(c)
 		}
+		need = need || cb.needsPaint
+		clean = clean && cb.walkClean
 	}
 	u.inHidden = outerHidden
 	b.needsPaint = need
 	b.noteVisualBounds()
+	b.walked(clean)
 	return need
+}
+
+func (u *UI) mustWalk(b *Core) bool {
+	return u.walkAll || !b.walkClean || b.Bounds != b.walkedAt
+}
+
+func (b *Core) walked(kidsClean bool) {
+	b.walkedAt = b.Bounds
+	b.walkClean = kidsClean && b.animR == 0 && b.fadeR == 0 && b.slideR == 0 && !b.wantsFocus && !b.wantsReveal
 }
 
 func (u *UI) paintRoot(dl *gfx.DisplayList, w Widget) {
@@ -371,15 +400,19 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	u.noteVeil(w)
 	u.inNew = outer || isNew
 	u.inNoFade = outerNoFade || b.NoFade
+	clean := true
 	for _, c := range b.Kids {
-		u.animWalk(c, dt)
-		if c.Base().needsPaint {
-			need = true
+		cb := c.Base()
+		if u.mustWalk(cb) {
+			u.animWalk(c, dt)
 		}
+		need = need || cb.needsPaint
+		clean = clean && cb.walkClean
 	}
 	u.inNew, u.inNoFade, u.inHidden = outer, outerNoFade, outerHidden
 	b.needsPaint = need
 	b.noteVisualBounds()
+	b.walked(clean)
 }
 
 func slideWalk(w Widget, dy float32) {
@@ -443,6 +476,7 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 		u.reuse = nil
 	}
 	u.layoutAll = u.full || resized || u.structural || u.animating
+	u.walkAll = u.full || resized || u.structural
 	u.full = false
 	u.reused = 0
 	if p := u.prev; p != nil && cap(dl.Cmds) < len(p.Cmds) {
@@ -1245,7 +1279,9 @@ func (u *UI) moveFocusFrom(from Widget, dir int) {
 	}
 }
 
-func (u *UI) RevealWidget(w Widget) {
+func (u *UI) RevealWidget(w Widget) { u.reveal(w) }
+
+func (u *UI) reveal(w Widget) (estimated bool) {
 	for p := w.Base().Parent; p != nil; p = p.Base().Parent {
 		st, ok := p.(ScrollTarget)
 		if !ok || !st.Scrollable() {
@@ -1253,12 +1289,21 @@ func (u *UI) RevealWidget(w Widget) {
 		}
 		v := p.Base().Bounds
 		b := w.Base().Bounds
+		var dy float32
 		if b.Y < v.Y {
-			st.ScrollBy(b.Y - v.Y - 8)
+			dy = b.Y - v.Y - 8
 		} else if b.Y+b.H > v.Y+v.H {
-			st.ScrollBy(b.Y + b.H - (v.Y + v.H) + 8)
+			dy = b.Y + b.H - (v.Y + v.H) + 8
+		}
+		if dy == 0 {
+			continue
+		}
+		st.ScrollBy(dy)
+		if sv, ok := p.(*ScrollView); ok && sv.estimated {
+			estimated = true
 		}
 	}
+	return estimated
 }
 
 func (u *UI) WindowDragAt(x, y float32) bool {

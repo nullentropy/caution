@@ -209,6 +209,28 @@ func (r *RichText) IntrinsicSize() Size {
 	return sz
 }
 
+func (r *RichText) canEstimate() bool { return true }
+
+func (r *RichText) estimateSize() Size {
+	if c := r.lastSize; c != nil && c.rev == r.rev && c.fontKey == r.Font.Key {
+		return c.size
+	}
+	w, _ := estimateText(r.UI, r.Font, r.text, 1)
+	lineH, _ := lineMetrics(r.UI, r.Font)
+	return Size{w, ceil32(lineH)}
+}
+
+func (r *RichText) estimateHeight(w float32) (float32, bool) {
+	if r.SingleLine {
+		return 0, false
+	}
+	if c := r.lastLayout; c != nil && c.rev == r.rev && c.fontKey == r.Font.Key && abs32(c.w-w) < 0.5 && !c.singleLine {
+		return wrappedHeight(r.UI, r.Font, len(c.lines)), true
+	}
+	_, lines := estimateText(r.UI, r.Font, r.text, w)
+	return wrappedHeight(r.UI, r.Font, lines), true
+}
+
 func (r *RichText) MinContentWidth() (float32, bool) {
 	if r.SingleLine {
 		return 0, false
@@ -366,7 +388,7 @@ const spanBgPad = 3
 
 func (r *RichText) visualBounds() gfx.Rect {
 	b := r.Bounds
-	if r.UI != nil {
+	if r.UI != nil && !r.sizedByEstimate() {
 		b.H = max(b.H, wrappedHeight(r.UI, r.Font, len(r.layout(b.W).lines)))
 	}
 	return gfx.Inflate(b, 2*r.Font.Size+spanBgPad)

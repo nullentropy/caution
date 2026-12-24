@@ -4,6 +4,17 @@ import (
 	"github.com/nullentropy/caution/terminal/gfx"
 )
 
+func heightOr(c Widget, w float32) float32 {
+	cb := c.Base()
+	if cb.Height != nil {
+		return *cb.Height
+	}
+	if h, ok := heightFor(c, max(0, w)); ok {
+		return h
+	}
+	return sizeOf(c).H
+}
+
 func heightAt(c Widget, w, fallback float32) float32 {
 	cb := c.Base()
 	if cb.Height != nil {
@@ -122,12 +133,12 @@ func (s *Stack) HeightForWidth(w float32) (float32, bool) {
 				h += ss.Px
 				continue
 			}
-			h += heightAt(c, s.childWidth(c, inner), sizeOf(c).H)
+			h += heightOr(c, s.childWidth(c, inner))
 		}
 	} else {
 		mains := s.mainSizes(inner, 0)
 		for i, c := range s.Kids {
-			h = max(h, heightAt(c, mains[i], sizeOf(c).H))
+			h = max(h, heightOr(c, mains[i]))
 		}
 	}
 	return h + s.Padding*2, true
@@ -150,13 +161,14 @@ func (s *Stack) mainSizes(mainAvail, crossAvail float32) []float32 {
 			weightSum += ss.Weight
 			continue
 		}
-		sz := sizeOf(c)
-		m := sz.W
-		if s.Axis == AxisV {
-			m = heightAt(c, s.childWidth(c, crossAvail), sz.H)
-		}
-		if ss.Kind == SizeFixed {
+		var m float32
+		switch {
+		case ss.Kind == SizeFixed:
 			m = ss.Px
+		case s.Axis == AxisV:
+			m = heightOr(c, s.childWidth(c, crossAvail))
+		default:
+			m = sizeOf(c).W
 		}
 		mains[i] = m
 		used += m
@@ -188,14 +200,13 @@ func (s *Stack) LayoutChildren() {
 	}
 	for i, c := range s.Kids {
 		main := mains[i]
-		sz := sizeOf(c)
-		crossNat := sz.W
-		if s.Axis == AxisH {
-			crossNat = heightAt(c, main, sz.H)
-		}
-		cross := min(crossNat, crossAvail)
-		if s.Align == AlignStretch {
-			cross = crossAvail
+		cross := crossAvail
+		if s.Align != AlignStretch {
+			crossNat := sizeOf(c).W
+			if s.Axis == AxisH {
+				crossNat = heightOr(c, main)
+			}
+			cross = min(crossNat, crossAvail)
 		}
 		crossPos := r.Y
 		if s.Axis == AxisV {
@@ -475,6 +486,10 @@ type ScrollView struct {
 	StickBottom        bool
 	lastMax            float32
 	gutter             bool
+
+	laidY, laidScroll float32
+	laid              bool
+	estimated         bool
 }
 
 func NewScrollView() *ScrollView {
@@ -484,8 +499,88 @@ func NewScrollView() *ScrollView {
 	return sv
 }
 
+const maxMeasurePasses = 12
+
 func (sv *ScrollView) LayoutChildren() {
 	sv.adopt()
+	u := sv.UI
+	if u == nil {
+		sv.layoutPass()
+		return
+	}
+	outer, all := u.win, u.layoutAll
+	defer func() { u.win, u.layoutAll = outer, all }()
+	pinned := sv.StickBottom && (sv.ContentH == 0 || sv.ScrollY >= sv.lastMax-1)
+	anchor, anchorY := sv.anchor()
+	est0 := u.estimates
+	for pass := 0; ; pass++ {
+		corr0 := u.corrections
+		u.win, u.inView = sv.window(), false
+		u.layoutAll = all && pass == 0
+		sv.layoutPass()
+		sv.laidY, sv.laidScroll, sv.laid = sv.Bounds.Y, sv.ScrollY, true
+		corrected := u.corrections != corr0
+		moved := false
+		if corrected && anchor != nil && !pinned && !u.structural {
+			if d := sv.contentY(anchor) - anchorY; d != 0 {
+				prev := sv.ScrollY
+				sv.ScrollY += d
+				sv.clampScroll()
+				moved = sv.ScrollY != prev
+			}
+		}
+		if !(u.inView || moved) || pass == maxMeasurePasses {
+			break
+		}
+	}
+	sv.estimated = u.estimates != est0
+}
+
+func (sv *ScrollView) window() *measureWin {
+	v := sv.viewport()
+	margin := v.H / 2
+	shift := float32(0)
+	if sv.laid {
+		shift = (sv.laidY - sv.laidScroll) - (sv.Bounds.Y - sv.ScrollY)
+	}
+	return &measureWin{y0: v.Y - margin + shift, y1: v.Y + v.H + margin + shift, cy0: v.Y - margin, cy1: v.Y + v.H + margin}
+}
+
+func (sv *ScrollView) contentY(w Widget) float32 {
+	return w.Base().Bounds.Y - (sv.laidY - sv.laidScroll)
+}
+
+func (sv *ScrollView) anchor() (Widget, float32) {
+	if !sv.laid {
+		return nil, 0
+	}
+	top := sv.laidY
+	var found Widget
+	for kids := sv.Kids; len(kids) > 0; {
+		var next Widget
+		for _, k := range kids {
+			kb := k.Base()
+			if kb.laidOut && kb.Bounds.Y+kb.Bounds.H > top {
+				next = k
+				break
+			}
+		}
+		if next == nil {
+			break
+		}
+		found = next
+		if next.Base().Bounds.Y >= top {
+			break
+		}
+		kids = next.Base().Kids
+	}
+	if found == nil {
+		return nil, 0
+	}
+	return found, sv.contentY(found)
+}
+
+func (sv *ScrollView) layoutPass() {
 	extent, extentW := sv.extent(sv.contentWidth())
 	if over := extent+sv.ContentInsetBottom-sv.viewport().H > 0.5; over != sv.gutter {
 		sv.gutter = over
@@ -513,35 +608,31 @@ func (sv *ScrollView) contentWidth() float32 {
 func (sv *ScrollView) extent(width float32) (extent, extentW float32) {
 	for _, c := range sv.Kids {
 		cb := c.Base()
-		sz := sizeOf(c)
 		var top, h float32
 		if cb.Frame != nil {
 			top, h = cb.Frame.Y, cb.Frame.H
 		} else {
-			wCtx := sz.W
-			if a := cb.Anchors; a != nil {
-				if a.Top != nil {
-					top = *a.Top
-				}
-				if a.Left != nil && a.Right != nil {
-					wCtx = width - *a.Left - *a.Right
-				}
+			a := cb.Anchors
+			if a != nil && a.Top != nil {
+				top = *a.Top
 			}
-			h = heightAt(c, wCtx, sz.H)
+			if a != nil && a.Left != nil && a.Right != nil {
+				h = heightOr(c, width-*a.Left-*a.Right)
+			} else {
+				h = heightOr(c, sizeOf(c).W)
+			}
 		}
 		extent = max(extent, top+h)
 		var left, w float32
 		if cb.Frame != nil {
 			left, w = cb.Frame.X, cb.Frame.W
 		} else {
-			w = sz.W
-			if a := cb.Anchors; a != nil {
-				if a.Right != nil {
-					w = 0
-				}
-				if a.Left != nil {
-					left = *a.Left
-				}
+			a := cb.Anchors
+			if a == nil || a.Right == nil {
+				w = sizeOf(c).W
+			}
+			if a != nil && a.Left != nil {
+				left = *a.Left
 			}
 		}
 		extentW = max(extentW, left+w)

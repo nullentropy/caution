@@ -1,5 +1,7 @@
 package gfx
 
+import "math"
+
 type LayerSpan struct {
 	End       int
 	Cacheable bool
@@ -75,35 +77,48 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 	return plan
 }
 
-func mergeRects(rs []Rect) []Rect {
-	for {
-		merged := false
-		for i := 0; i < len(rs) && !merged; i++ {
+func mergeRects(rs []Rect) []Rect { return reduceRects(rs, maxDamageRects) }
+
+func area(r Rect) float32 { return r.W * r.H }
+
+func joinable(a, b Rect) bool {
+	return a.X <= b.X+b.W && b.X <= a.X+a.W && a.Y <= b.Y+b.H && b.Y <= a.Y+a.H &&
+		area(Union(a, b)) <= area(a)+area(b)
+}
+
+func mergeTouching(rs []Rect) []Rect {
+	for merged := true; merged; {
+		merged = false
+		for i := 0; i < len(rs); i++ {
 			for j := i + 1; j < len(rs); j++ {
-				if Overlaps(rs[i], rs[j]) {
+				if Overlaps(rs[i], rs[j]) || joinable(rs[i], rs[j]) {
 					rs[i] = Union(rs[i], rs[j])
 					rs = append(rs[:j], rs[j+1:]...)
 					merged = true
-					break
+					j = i
 				}
 			}
 		}
-		if !merged {
-			break
-		}
-	}
-	if len(rs) > maxDamageRects {
-		rs = []Rect{boundingBox(rs)}
 	}
 	return rs
 }
 
-func boundingBox(rs []Rect) Rect {
-	box := rs[0]
-	for _, r := range rs[1:] {
-		box = Union(box, r)
+func reduceRects(rs []Rect, limit int) []Rect {
+	rs = mergeTouching(rs)
+	for len(rs) > limit {
+		bi, bj, best := 0, 1, float32(math.MaxFloat32)
+		for i := range rs {
+			for j := i + 1; j < len(rs); j++ {
+				if w := area(Union(rs[i], rs[j])) - area(rs[i]) - area(rs[j]); w < best {
+					bi, bj, best = i, j, w
+				}
+			}
+		}
+		rs[bi] = Union(rs[bi], rs[bj])
+		rs = append(rs[:bj], rs[bj+1:]...)
+		rs = mergeTouching(rs)
 	}
-	return box
+	return rs
 }
 
 func TextInk(f Font) float32 { return max32(2, f.Size) }
@@ -133,16 +148,20 @@ func DiffDamage(prev, next *DisplayList, view Rect, animated []Rect) ([]Rect, bo
 		return nil, false
 	}
 	pc, nc := prev.Cmds, next.Cmds
-	rects := append([]Rect(nil), animated...)
-	if len(pc) == len(nc) {
+	d := &damageSet{view: view}
+	for _, r := range animated {
+		d.add(r)
+	}
+	if len(pc) != len(nc) || !sameLayerShape(pc, nc) {
+		p, s := commonEnds(pc, nc)
+		d.addRange(pc, p, len(pc)-s)
+		d.addRange(nc, p, len(nc)-s)
+	} else {
 		var pOpen, nOpen []int
-		for i := range pc {
+		for i := 0; i < len(pc) && !d.over; i++ {
 			if !CmdEqual(&pc[i], &nc[i]) {
-				if isLayerCmd(pc[i].Kind) != isLayerCmd(nc[i].Kind) {
-					return nil, false
-				}
-				rects = addDamage(rects, pc, pOpen, i, view)
-				rects = addDamage(rects, nc, nOpen, i, view)
+				d.addCmd(pc, pOpen, i)
+				d.addCmd(nc, nOpen, i)
 			}
 			if isLayerCmd(pc[i].Kind) {
 				pOpen = trackLayers(pOpen, pc, i)
@@ -151,35 +170,77 @@ func DiffDamage(prev, next *DisplayList, view Rect, animated []Rect) ([]Rect, bo
 				nOpen = trackLayers(nOpen, nc, i)
 			}
 		}
-	} else {
-		p, s := commonEnds(pc, nc)
-		if hasLayerCmd(pc[p:len(pc)-s]) || hasLayerCmd(nc[p:len(nc)-s]) {
-			return nil, false
-		}
-		rects = addRange(rects, pc, p, len(pc)-s, view)
-		rects = addRange(rects, nc, p, len(nc)-s, view)
 	}
-	rects = mergeRects(rects)
-	var area float32
-	for _, r := range rects {
-		area += r.W * r.H
+	if d.over {
+		return nil, false
 	}
-	if area > diffAreaLimit*view.W*view.H {
+	rects := mergeRects(d.rects)
+	if totalArea(rects) > diffAreaLimit*area(view) {
 		return nil, false
 	}
 	return rects, true
 }
 
-func isLayerCmd(k CmdKind) bool { return k == CmdLayerBegin || k == CmdLayerEnd }
+func totalArea(rs []Rect) float32 {
+	var t float32
+	for _, r := range rs {
+		t += area(r)
+	}
+	return t
+}
 
-func hasLayerCmd(cmds []Cmd) bool {
-	for i := range cmds {
-		if isLayerCmd(cmds[i].Kind) {
-			return true
+type damageSet struct {
+	rects []Rect
+	view  Rect
+	over  bool
+}
+
+func (d *damageSet) add(r Rect) {
+	r = Intersect(r, d.view)
+	if d.over || r.W <= 0 || r.H <= 0 {
+		return
+	}
+	for i, o := range d.rects {
+		if Overlaps(r, o) || joinable(r, o) {
+			d.rects[i] = Union(o, r)
+			return
 		}
 	}
-	return false
+	d.rects = append(d.rects, r)
+	if len(d.rects) > maxDiffRects {
+		d.rects = reduceRects(d.rects, maxDiffRects/2)
+		d.over = totalArea(d.rects) > diffAreaLimit*area(d.view)
+	}
 }
+
+func (d *damageSet) addCmd(cmds []Cmd, open []int, i int) {
+	if len(open) > 0 {
+		d.add(cmds[open[0]].Rect)
+	} else {
+		d.add(PaintedBounds(&cmds[i]))
+	}
+}
+
+func (d *damageSet) addRange(cmds []Cmd, lo, hi int) {
+	var open []int
+	for i := 0; i < hi && !d.over; i++ {
+		if i >= lo {
+			d.addCmd(cmds, open, i)
+		}
+		open = trackLayers(open, cmds, i)
+	}
+}
+
+func sameLayerShape(a, b []Cmd) bool {
+	for i := range a {
+		if (isLayerCmd(a[i].Kind) || isLayerCmd(b[i].Kind)) && a[i].Kind != b[i].Kind {
+			return false
+		}
+	}
+	return true
+}
+
+func isLayerCmd(k CmdKind) bool { return k == CmdLayerBegin || k == CmdLayerEnd }
 
 func trackLayers(open []int, cmds []Cmd, i int) []int {
 	switch cmds[i].Kind {
@@ -191,33 +252,6 @@ func trackLayers(open []int, cmds []Cmd, i int) []int {
 		}
 	}
 	return open
-}
-
-func addDamage(out []Rect, cmds []Cmd, open []int, i int, view Rect) []Rect {
-	r := PaintedBounds(&cmds[i])
-	if len(open) > 0 {
-		r = cmds[open[0]].Rect
-	}
-	r = Intersect(r, view)
-	if r.W <= 0 || r.H <= 0 {
-		return out
-	}
-	out = append(out, r)
-	if len(out) > maxDiffRects {
-		out = []Rect{boundingBox(out)}
-	}
-	return out
-}
-
-func addRange(out []Rect, cmds []Cmd, lo, hi int, view Rect) []Rect {
-	var open []int
-	for i := range hi {
-		if i >= lo {
-			out = addDamage(out, cmds, open, i, view)
-		}
-		open = trackLayers(open, cmds, i)
-	}
-	return out
 }
 
 func commonEnds(a, b []Cmd) (prefix, suffix int) {

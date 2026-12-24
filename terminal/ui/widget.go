@@ -129,17 +129,23 @@ type Core struct {
 
 	wantsFocus  bool
 	wantsReveal bool
+	revealTries uint8
 	culled      bool
 
-	visual   gfx.Rect
-	visualAt gfx.Rect
-	visualOK bool
-	sizeUI   *UI
-	sizeEp   [2]int
-	sizeOK   bool
-	size     Size
-	hfw      [2]hfwEntry
-	hfwAt    uint8
+	visual    gfx.Rect
+	visualAt  gfx.Rect
+	visualOK  bool
+	walkClean bool
+	walkedAt  gfx.Rect
+	sizeUI    *UI
+	sizeEp    [2]int
+	sizeOK    bool
+	sizeEst   bool
+	estimated bool
+	estH      float32
+	size      Size
+	hfw       [2]hfwEntry
+	hfwAt     uint8
 
 	semID int
 }
@@ -158,16 +164,23 @@ func (b *Core) takeRequests() {
 	if b.UI == nil {
 		return
 	}
+	retry := false
 	if b.wantsFocus {
 		b.wantsFocus = false
 		if b.self.Focusable() {
 			b.UI.FocusWidget(b.self)
 		}
-		b.UI.RevealWidget(b.self)
+		retry = b.UI.reveal(b.self)
 	}
 	if b.wantsReveal {
 		b.wantsReveal = false
-		b.UI.RevealWidget(b.self)
+		retry = b.UI.reveal(b.self) || retry
+	}
+	if retry && b.revealTries < 3 {
+		b.revealTries++
+		b.wantsReveal = true
+	} else if !b.wantsReveal {
+		b.revealTries = 0
 	}
 }
 
@@ -233,11 +246,17 @@ func (b *Core) adopt() {
 }
 
 type hfwEntry struct {
-	w, h   float32
-	ok, in bool
+	w, h        float32
+	ok, in, est bool
 }
 
 type volatileSize interface{ volatileSize() }
+
+type estimator interface {
+	canEstimate() bool
+	estimateSize() Size
+	estimateHeight(w float32) (float32, bool)
+}
 
 func (b *Core) sizeKeyed(u *UI) bool {
 	ep := [2]int{u.sizeEpoch, u.measureEpoch}
@@ -260,44 +279,112 @@ func measuring(c Widget) (u *UI, mark int) {
 	return u, u.volatile
 }
 
+func estimating(c Widget) (estimator, bool) {
+	cb := c.Base()
+	if !cb.UI.offWindow(cb) {
+		return nil, false
+	}
+	e, ok := c.(estimator)
+	return e, ok && e.canEstimate()
+}
+
+func (b *Core) exact(u *UI) {
+	if b.estimated {
+		b.estimated = false
+		u.corrections++
+	}
+}
+
 func sizeOf(c Widget) Size {
 	cb := c.Base()
 	if cb.Width != nil && cb.Height != nil {
 		return Size{*cb.Width, *cb.Height}
 	}
-	if u := cb.UI; u != nil && cb.sizeKeyed(u) && cb.sizeOK {
+	u := cb.UI
+	if u != nil && cb.sizeKeyed(u) && cb.sizeOK && (!cb.sizeEst || u.offWindow(cb)) {
+		u.estimates += boolInt(cb.sizeEst)
 		return cb.size
 	}
-	u, mark := measuring(c)
-	s := c.IntrinsicSize()
+	var s Size
+	e, est := estimating(c)
+	mu, mark := measuring(c)
+	var est0 int
+	if u != nil {
+		est0 = u.estimates
+	}
+	if est {
+		s = e.estimateSize()
+		cb.estimated = true
+		u.estimates++
+	} else {
+		s = c.IntrinsicSize()
+		if _, ok := c.(estimator); ok && u != nil {
+			cb.exact(u)
+		}
+	}
 	if cb.Width != nil {
 		s.W = *cb.Width
 	}
 	if cb.Height != nil {
 		s.H = *cb.Height
 	}
-	if u != nil && u.volatile == mark && cb.sizeKeyed(u) {
-		cb.size, cb.sizeOK = s, true
+	if mu != nil && mu.volatile == mark && cb.sizeKeyed(mu) {
+		cb.size, cb.sizeOK, cb.sizeEst = s, true, mu.estimates != est0
 	}
 	return s
 }
 
 func heightFor(c Widget, w float32) (float32, bool) {
 	cb := c.Base()
-	if u := cb.UI; u != nil && cb.sizeKeyed(u) {
+	u := cb.UI
+	if u != nil && cb.sizeKeyed(u) {
 		for _, e := range cb.hfw {
-			if e.in && e.w == w {
+			if e.in && e.w == w && (!e.est || u.offWindow(cb)) {
+				u.estimates += boolInt(e.est)
 				return e.h, e.ok
 			}
 		}
 	}
-	u, mark := measuring(c)
-	h, ok := c.HeightForWidth(w)
-	if u != nil && u.volatile == mark && cb.sizeKeyed(u) {
-		cb.hfw[cb.hfwAt] = hfwEntry{w: w, h: h, ok: ok, in: true}
-		cb.hfwAt ^= 1
+	e, est := estimating(c)
+	mu, mark := measuring(c)
+	var est0 int
+	if u != nil {
+		est0 = u.estimates
+	}
+	var h float32
+	var ok bool
+	if est {
+		h, ok = e.estimateHeight(w)
+		cb.estimated, cb.estH = true, h
+		u.estimates++
+	} else {
+		h, ok = c.HeightForWidth(w)
+		if _, isEst := c.(estimator); isEst && u != nil {
+			cb.exact(u)
+		}
+	}
+	if mu != nil && mu.volatile == mark && cb.sizeKeyed(mu) {
+		slot := cb.hfwAt
+		for i, e := range cb.hfw {
+			if e.in && e.w == w {
+				slot = uint8(i)
+			}
+		}
+		cb.hfw[slot] = hfwEntry{w: w, h: h, ok: ok, in: true, est: mu.estimates != est0}
+		if slot == cb.hfwAt {
+			cb.hfwAt ^= 1
+		}
 	}
 	return h, ok
+}
+
+func (b *Core) sizedByEstimate() bool { return b.estimated && b.Bounds.H == b.estH }
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func (b *Core) LayoutChildren() {
@@ -367,6 +454,7 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 		u.reused += int(b.cacheLen)
 		return
 	}
+	b.needsPaint = false
 	start := len(dl.Cmds)
 	b.cacheBounds, b.cacheClip, b.cacheClipR = b.Bounds, dl.Clip(), dl.ClipRadius()
 	if b.FadedOut() || b.SlidOut() {
@@ -570,7 +658,7 @@ func (b *Core) markDirty() {
 
 func (b *Core) InvalidateLayout() {
 	for w := b; ; w = w.Parent.Base() {
-		w.sizeUI = nil
+		w.sizeUI, w.walkClean = nil, false
 		if w.Parent == nil {
 			break
 		}
@@ -586,12 +674,33 @@ func (b *Core) InvalidateLayout() {
 
 func layoutSubtree(c Widget) {
 	b := c.Base()
+	if u := b.UI; u != nil && u.win != nil && b.estimated && b.Bounds.Y < u.win.cy1 && b.Bounds.Y+b.Bounds.H > u.win.cy0 {
+		u.inView = true
+	}
+	if b.Bounds != b.walkedAt {
+		b.unwalk()
+	}
 	if u := b.UI; u != nil && !u.layoutAll &&
 		b.laidOut && !b.layoutDirty && b.laidOutAt == b.Bounds {
 		return
 	}
 	c.LayoutChildren()
 	b.laidOut, b.laidOutAt, b.layoutDirty = true, b.Bounds, false
+	for _, k := range b.Kids {
+		if kb := k.Base(); kb.Bounds != kb.walkedAt {
+			kb.unwalk()
+		}
+	}
+}
+
+func (b *Core) unwalk() {
+	for w := b; w != nil; {
+		w.walkClean = false
+		if w.Parent == nil {
+			break
+		}
+		w = w.Parent.Base()
+	}
 }
 
 func f32p(v float32) *float32 { return &v }

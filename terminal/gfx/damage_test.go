@@ -137,13 +137,23 @@ func TestPlanClamp(t *testing.T) {
 		dl.ShaderQuad(R(float32(i*70), float32(i*50), 10, 10), "f", nil, true)
 	}
 	p = PlanDamage(dl, testView)
-	if len(p.Rects) != 1 {
-		t.Fatalf("capped rects = %v, want one bounding box", p.Rects)
+	if len(p.Rects) > maxDamageRects {
+		t.Fatalf("capped rects = %v, want at most %d", p.Rects, maxDamageRects)
 	}
-	box := p.Rects[0]
-	if box.X != 0 || box.Y != 0 || box.W != float32(maxDamageRects*70+10) || box.H != float32(maxDamageRects*50+10) {
-		t.Fatalf("bounding box = %v", box)
+	for i := 0; i < maxDamageRects+1; i++ {
+		if !coveredBy(R(float32(i*70), float32(i*50), 10, 10), p.Rects) {
+			t.Fatalf("quad %d is not in %v", i, p.Rects)
+		}
 	}
+}
+
+func coveredBy(r Rect, rs []Rect) bool {
+	for _, o := range rs {
+		if within(r, o) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestPaintedBounds(t *testing.T) {
@@ -336,8 +346,9 @@ func TestDiffNewLayer(t *testing.T) {
 	next.Fill(R(0, 0, 100, 100), White, Corners{})
 	next.EndLayer("f", nil, false)
 
-	if got, ok := DiffDamage(prev, next, testView, nil); ok {
-		t.Fatalf("rects = %v, want the full frame: the target stack moved", got)
+	got, ok := DiffDamage(prev, next, testView, nil)
+	if !ok || !coveredBy(R(0, 0, 100, 100), got) {
+		t.Fatalf("rects = %v (ok=%v), want a partial frame over the layer", got, ok)
 	}
 }
 

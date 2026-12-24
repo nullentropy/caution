@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -154,6 +155,37 @@ func (l *Label) wrappedLines(w float32) []text.Line {
 	lines := text.Wrap(func(s string) float32 { return l.UI.Measure(l.Font, s).Width }, l.Text, max(1, w))
 	l.lastLines = &labelLines{text: l.Text, fontKey: l.Font.Key, epoch: l.UI.MeasureEpoch(), w: w, lines: lines}
 	return lines
+}
+
+const advanceSample = "the quick brown fox jumps over the lazy dog"
+
+func estimateText(u *UI, f gfx.Font, s string, w float32) (widest float32, lines int) {
+	adv := u.Measure(f, advanceSample).Width / float32(len(advanceSample))
+	for para := range strings.SplitSeq(s, "\n") {
+		pw := float32(utf8.RuneCountInString(para)) * adv
+		widest = max(widest, pw)
+		lines += max(1, int(math.Ceil(float64(pw/max(1, w)))))
+	}
+	return ceil32(widest), lines
+}
+
+func (l *Label) canEstimate() bool { return l.Wrap }
+
+func (l *Label) estimateSize() Size {
+	if c := l.lastSize; c != nil && c.text == l.Text && c.fontKey == l.Font.Key {
+		return c.size
+	}
+	w, _ := estimateText(l.UI, l.Font, l.Text, 1)
+	m := l.UI.Measure(l.Font, "Mg")
+	return Size{w, ceil32(m.Ascent + m.Descent)}
+}
+
+func (l *Label) estimateHeight(w float32) (float32, bool) {
+	if c := l.lastLines; c != nil && c.text == l.Text && c.fontKey == l.Font.Key && abs32(c.w-w) < 0.5 {
+		return wrappedHeight(l.UI, l.Font, len(c.lines)), true
+	}
+	_, lines := estimateText(l.UI, l.Font, l.Text, w)
+	return wrappedHeight(l.UI, l.Font, lines), true
 }
 
 func lineMetrics(u *UI, f gfx.Font) (lineH, advance float32) {
@@ -326,7 +358,7 @@ func (l *Label) Cursor() string {
 
 func (l *Label) visualBounds() gfx.Rect {
 	b := l.Bounds
-	if l.Wrap && l.UI != nil {
+	if l.Wrap && l.UI != nil && !l.sizedByEstimate() {
 		b.H = max(b.H, wrappedHeight(l.UI, l.Font, len(l.wrappedLines(b.W))))
 	}
 	return gfx.Inflate(b, 2*l.Font.Size)
