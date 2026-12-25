@@ -6,7 +6,7 @@ import (
 	"os"
 	"runtime/pprof"
 
-	"github.com/nullentropy/caution/terminal"
+	"github.com/nullentropy/caution/internal/terminal"
 )
 
 func main() {

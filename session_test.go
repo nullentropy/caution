@@ -121,7 +121,7 @@ func expectQuiet(t *testing.T, ch chan string) {
 
 func TestClick(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
 	}
 	tc := dialSession(t, mount)
@@ -133,8 +133,8 @@ func TestClick(t *testing.T) {
 func TestClickRemoved(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
-	var doomed *Node
-	mount := func(s *Session) *Node {
+	var doomed *ButtonNode
+	mount := func(s *Session) Node {
 		sessCh <- s
 		doomed = Button("doomed").OnClick(func() { fired <- "doomed" })
 		return Panel().Kids(doomed, Button("safe").OnClick(func() { fired <- "safe" }))
@@ -158,7 +158,7 @@ func TestClickRemoved(t *testing.T) {
 
 func TestResumeAck(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
 	}
 	tc := dialSession(t, mount)
@@ -181,8 +181,8 @@ func TestResumeAck(t *testing.T) {
 
 func TestResumeRemount(t *testing.T) {
 	sessCh := make(chan *Session, 1)
-	var lbl *Node
-	mount := func(s *Session) *Node {
+	var lbl *LabelNode
+	mount := func(s *Session) Node {
 		sessCh <- s
 		lbl = Label("a")
 		return Panel().Kids(lbl)
@@ -210,11 +210,11 @@ func TestResumeRemount(t *testing.T) {
 
 func TestKeyedRowSelect(t *testing.T) {
 	got := make(chan string, 8)
-	var table *Node
-	mount := func(s *Session) *Node {
+	var table *TableNode
+	mount := func(s *Session) Node {
 		table = Table([]Col{{Key: "id", Title: "ID"}}, 100).
 			RowKey(0).
-			OnRowSelectKey(func(key string, row int) { got <- fmt.Sprintf("%s@%d", key, row) })
+			OnRowSelectKey(func(row int, key string) { got <- fmt.Sprintf("%s@%d", key, row) })
 		return Panel().Kids(table)
 	}
 	tc := dialSession(t, mount)
@@ -240,7 +240,7 @@ func TestKeyedRowSelect(t *testing.T) {
 func TestClickRemount(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		sessCh <- s
 		return Panel().Kids(Button("refresh").OnClick(func() { fired <- "refresh" }))
 	}
@@ -274,7 +274,7 @@ func TestRootRemount(t *testing.T) {
 	fired := make(chan string, 8)
 	sessCh := make(chan *Session, 1)
 	towel := Panel().Kids(Button("towel").OnClick(func() { fired <- "towel" }))
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		sessCh <- s
 		return towel
 	}
@@ -305,7 +305,7 @@ func TestTreeToggle(t *testing.T) {
 		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{{Key: "a1", Cells: []string{"a1"}}}},
 		{Key: "b", Cells: []string{"b"}},
 	}
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		return Panel().Kids(Tree([]Col{{Key: "n", Title: "N"}}, items))
 	})
 	m := tc.read()
@@ -357,7 +357,7 @@ func TestTreeToggle(t *testing.T) {
 
 func TestCellActivate(t *testing.T) {
 	got := make(chan string, 1)
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		table := Table([]Col{
 			{Key: "name", Weight: 1},
 			{Key: "ok", Kind: ColCheckbox, Width: 60},
@@ -377,7 +377,7 @@ func TestCellActivate(t *testing.T) {
 }
 
 func TestPreloadMount(t *testing.T) {
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		s.Preload("/warm.png", "/hot.png")
 		return Panel()
 	})
@@ -396,7 +396,7 @@ func TestPreloadMount(t *testing.T) {
 }
 
 func TestMetricsMount(t *testing.T) {
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		s.SetMetrics(map[string]float64{"radius.control": 0, "row.height": 24})
 		return Panel()
 	})
@@ -415,11 +415,11 @@ func TestMetricsMount(t *testing.T) {
 
 func TestGlassPick(t *testing.T) {
 	got := make(chan string, 2)
-	var inner *Node
-	tc := dialSession(t, func(s *Session) *Node {
+	var inner *LabelNode
+	tc := dialSession(t, func(s *Session) Node {
 		inner = Label("hit me")
 		glass := Glass().
-			OnPick(func(x, y float64, target *Node) {
+			OnPick(func(x, y float64, target Node) {
 				name := "nil"
 				if target == inner {
 					name = "inner"
@@ -450,8 +450,8 @@ func TestGlassPick(t *testing.T) {
 
 func TestGlassUnknown(t *testing.T) {
 	got := make(chan string, 1)
-	tc := dialSession(t, func(s *Session) *Node {
-		return Panel().Kids(Glass().OnPick(func(_, _ float64, target *Node) {
+	tc := dialSession(t, func(s *Session) Node {
+		return Panel().Kids(Glass().OnPick(func(_, _ float64, target Node) {
 			if target == nil {
 				got <- "nil"
 			} else {
@@ -471,7 +471,7 @@ func TestGlassUnknown(t *testing.T) {
 
 func TestAux(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		s.OnAux(func(b int) { fired <- fmt.Sprintf("aux%d", b) })
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
 	}
@@ -486,7 +486,7 @@ func TestAux(t *testing.T) {
 
 func TestAuxUnhandled(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(_ *Session) *Node {
+	mount := func(_ *Session) Node {
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
 	}
 	tc := dialSession(t, mount)
@@ -501,7 +501,7 @@ func TestAuxUnhandled(t *testing.T) {
 func TestFullscreen(t *testing.T) {
 	fired := make(chan string, 8)
 	var sess *Session
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		sess = s
 		s.OnFullscreen(func(on bool) { fired <- fmt.Sprintf("fullscreen=%v", on) })
 		return Panel().Kids(Button("go").OnClick(func() { fired <- "go" }))
@@ -523,7 +523,7 @@ func TestFullscreen(t *testing.T) {
 
 func TestSoundPreload(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.PreloadSounds("/ding.wav")
 		return Panel()
@@ -553,7 +553,7 @@ func TestSoundPreload(t *testing.T) {
 
 func TestPlay(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.Play("/too-early.wav")
 		return Panel().Kids(Label("x"))
@@ -576,7 +576,7 @@ func TestPlay(t *testing.T) {
 
 func TestSoundTable(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.SetSounds(map[string]string{"press": "/click.wav"})
 		return Panel().Kids(Button("go").Sound("none"))
@@ -606,7 +606,7 @@ func TestSoundTable(t *testing.T) {
 
 func TestLoops(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.Loop("/alarm.wav")
 		s.Loop("/alarm.wav")
@@ -648,7 +648,7 @@ func TestLoops(t *testing.T) {
 
 func TestMotion(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.SetMotion(MotionReduced)
 		return Panel()
@@ -669,7 +669,7 @@ func TestMotion(t *testing.T) {
 func TestSubmitFocus(t *testing.T) {
 	fired := make(chan string, 8)
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.OnFocus(func(focused bool) { fired <- fmt.Sprint("focus ", focused) })
 		return Panel().Kids(TextField("").OnSubmit(func(v string) { fired <- "submit " + v }))
@@ -700,8 +700,8 @@ func TestTabKeep(t *testing.T) {
 	calls := make(chan call, 4)
 	keep := true
 	var sess *Session
-	var field *Node
-	tc := dialSession(t, func(s *Session) *Node {
+	var field *TextFieldNode
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		field = TextField("").OnTab(func(shift bool, v string, caret int) bool {
 			calls <- call{shift, v, caret}
@@ -743,7 +743,7 @@ func TestTabKeep(t *testing.T) {
 
 func TestSpanClick(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		return Panel().Kids(RichText(Span{Text: "see "}, Span{Text: "here", Action: "open"}).
 			OnSpanClick(func(a string) { fired <- a }))
 	}
@@ -755,7 +755,7 @@ func TestSpanClick(t *testing.T) {
 
 func TestFonts(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.AddFont("Body", "/fonts/body.ttf")
 		s.AddFont("Body", "/fonts/body.ttf", "/fonts/body-italic.ttf")
@@ -807,7 +807,7 @@ func TestRangeClamp(t *testing.T) {
 		got <- fmt.Sprintf("%d-%d", start, end)
 		return [][]string{}
 	}
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		return Panel().Kids(
 			Table([]Col{{Key: "id", Title: "ID"}}, 10).RowsFunc(rowsFn),
 			Table([]Col{{Key: "id", Title: "ID"}}, 1_000_000_000).RowsFunc(rowsFn),
@@ -829,7 +829,7 @@ func TestToggleUnknown(t *testing.T) {
 		{Key: "a", Cells: []string{"a"}, Kids: []TreeItem{{Key: "a1", Cells: []string{"a1"}}}},
 		{Key: "b", Cells: []string{"b"}},
 	}
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		return Panel().Kids(Tree([]Col{{Key: "n", Title: "N"}}, items).
 			OnRowToggle(func(key string, expanded bool) { fired <- fmt.Sprint(key, " ", expanded) }))
 	})
@@ -847,7 +847,7 @@ func TestToggleUnknown(t *testing.T) {
 
 func TestUpdateFull(t *testing.T) {
 	done := make(chan string, 1)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		return Panel().Kids(Button("go").OnClick(func() {
 			for i := range 200 {
 				s.Update(func() {
@@ -881,8 +881,9 @@ func setKeys(t *testing.T, p map[string]any) []string {
 
 func TestSetSame(t *testing.T) {
 	var sess *Session
-	var box, label *Node
-	tc := dialSession(t, func(s *Session) *Node {
+	var box *CheckboxNode
+	var label *LabelNode
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		label = Label("a")
 		box = Checkbox("x", false).OnToggle(func(on bool) {
@@ -910,9 +911,9 @@ func TestSetSame(t *testing.T) {
 
 func TestSetSlice(t *testing.T) {
 	var sess *Session
-	var text *Node
+	var text *RichTextNode
 	spans := []Span{{Text: "a"}}
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		text = RichText(spans...)
 		return Panel().Kids(text)
@@ -933,4 +934,75 @@ func TestSetAny(t *testing.T) {
 	n := Label("a")
 	n.SetProp("k", s{[]int{1}})
 	n.SetProp("k", s{[]int{1}})
+}
+
+func TestThemeMerge(t *testing.T) {
+	var ses *Session
+	tc := dialSession(t, func(s *Session) Node {
+		ses = s
+		s.SetTheme(map[string]string{"accent": "#ff0000", "panel": "#101010"})
+		s.SetMetrics(map[string]float64{"radius.control": 4, "row.height": 24})
+		return Panel()
+	})
+	m := tc.read()
+	sid, _ := m["sid"].(string)
+	done := make(chan struct{})
+	ses.Update(func() {
+		ses.SetTheme(map[string]string{"accent": "#00ff00"})
+		ses.SetMetrics(map[string]float64{"row.height": 30})
+		close(done)
+	})
+	<-done
+	tc.read()
+
+	tc.redial(sid, -1)
+	m = tc.read()
+	if got := fmt.Sprint(m["theme"], m["metrics"]); got != "map[accent:#00ff00 panel:#101010] map[radius.control:4 row.height:30]" {
+		t.Fatalf("a reload gets theme and metrics %s", got)
+	}
+}
+
+func TestMountOneShots(t *testing.T) {
+	tc := dialSession(t, func(s *Session) Node {
+		s.SaveFile("a.txt", []byte("x"))
+		s.WriteClipboard("hi")
+		return Panel()
+	})
+	if m := tc.read(); m["t"] != "mount" {
+		t.Fatalf("first message = %v; want mount", m["t"])
+	}
+	_ = tc.c.SetReadDeadline(time.Now().Add(time.Second))
+	var m map[string]any
+	if err := tc.c.ReadJSON(&m); err != nil {
+		t.Fatalf("nothing after the mount: %v", err)
+	}
+	var got []string
+	for _, op := range m["ops"].([]any) {
+		got = append(got, fmt.Sprint(op.(map[string]any)["op"]))
+	}
+	if strings.Join(got, " ") != "save clipboard" {
+		t.Fatalf("ops after the mount = %v; want save clipboard", got)
+	}
+}
+
+func TestBoundsBeforeMount(t *testing.T) {
+	got := make(chan string, 2)
+	tc := dialSession(t, func(s *Session) Node {
+		lbl := Label("x")
+		lbl.Bounds(func(x, y, w, h float64) { got <- fmt.Sprint(x, y, w, h) })
+		return Panel().Kids(lbl)
+	})
+	m := tc.read()
+	id := kidIDs(t, m)[0]
+	_ = tc.c.SetReadDeadline(time.Now().Add(time.Second))
+	var p map[string]any
+	if err := tc.c.ReadJSON(&p); err != nil {
+		t.Fatalf("no bounds request after the mount: %v", err)
+	}
+	op, _ := p["ops"].([]any)[0].(map[string]any)
+	if op["cmd"] != "bounds" || op["id"] != float64(id) {
+		t.Fatalf("first op after the mount = %v; want a bounds request for node %d", op, id)
+	}
+	tc.eventValue(id, "bounds", map[string]any{"x": 1, "y": 2, "w": 3, "h": 4}, seqOf(t, p))
+	expectFire(t, got, "1 2 3 4")
 }

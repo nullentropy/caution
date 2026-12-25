@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nullentropy/caution/terminal/proto"
-	"github.com/nullentropy/caution/terminal/ui"
+	"github.com/nullentropy/caution/internal/terminal/proto"
+	"github.com/nullentropy/caution/internal/terminal/ui"
 	"github.com/nullentropy/caution/wire"
 )
 
@@ -34,7 +34,7 @@ func (tc *testClient) dropEnd() {
 }
 
 func dropMount(fired chan string) MountFunc {
-	return func(s *Session) *Node {
+	return func(s *Session) Node {
 		s.OnFileDrag(func(over bool) { fired <- fmt.Sprint("drag ", over) })
 		s.OnFileDrop(func(files []File, x, y float64) {
 			out := fmt.Sprintf("drop %v,%v", x, y)
@@ -117,7 +117,7 @@ func TestDropRejects(t *testing.T) {
 func TestDropRoundTrip(t *testing.T) {
 	fired := make(chan string, 4)
 	var got []File
-	srv := httptest.NewServer(wsHandler(func(s *Session) *Node {
+	srv := httptest.NewServer(wsHandler(func(s *Session) Node {
 		s.OnFileDrop(func(files []File, x, y float64) { got = files; fired <- fmt.Sprint("drop ", x, y) })
 		return Panel()
 	}, Options{MaxDropBytes: 3 << 20}))
@@ -148,6 +148,42 @@ func TestDropRoundTrip(t *testing.T) {
 
 	c.NoteFileDrop([]proto.DropFile{{Name: "over", Data: make([]byte, 3<<20+1)}}, 0, 0)
 	expectQuiet(t, fired)
+}
+
+func TestLargePaste(t *testing.T) {
+	pasteEv := func(n Node, v map[string]any) clientMsg {
+		return clientMsg{T: wire.MsgEvent, Ev: wire.EvLargePaste, ID: n.Base().id, Seq: 1, Value: v}
+	}
+	start := func(size int) map[string]any {
+		return map[string]any{"p": string(wire.DropStart), "size": float64(size)}
+	}
+	chunk := func(s string) map[string]any {
+		return map[string]any{"p": string(wire.DropData), "b": base64.StdEncoding.EncodeToString([]byte(s))}
+	}
+	end := map[string]any{"p": string(wire.DropEnd)}
+
+	var got []string
+	field := TextArea("").OnLargePaste(func(text string) string {
+		got = append(got, text)
+		return ""
+	})
+	s := liveSession(Panel().Kids(field))
+	s.maxDropBytes = defaultMaxDropBytes
+
+	s.dispatch(pasteEv(field, start(defaultMaxDropBytes)))
+	s.dispatch(pasteEv(field, chunk("abc")))
+	s.dispatch(pasteEv(field, end))
+	if len(got) != 0 {
+		t.Fatalf("a paste shorter than its declared size was delivered: %q", got)
+	}
+
+	s.dispatch(pasteEv(field, start(6)))
+	s.dispatch(pasteEv(field, chunk("abc")))
+	s.dispatch(pasteEv(field, chunk("def")))
+	s.dispatch(pasteEv(field, end))
+	if len(got) != 1 || got[0] != "abcdef" {
+		t.Fatalf("whole paste: got %q, want abcdef", got)
+	}
 }
 
 func TestPasteAssembly(t *testing.T) {

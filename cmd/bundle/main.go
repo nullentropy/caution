@@ -70,11 +70,34 @@ func main() {
 		log.Fatal(err)
 	}
 	writeArtifact(filepath.Join(root, "embedded", "term.wasm.gz"), gz.Bytes())
+	writeArtifact(filepath.Join(root, "embedded", "term.wasm.br"), brotli(wasm))
 	goVersion, sum, err := srchash.Compute(root)
 	if err != nil {
 		log.Fatal(err)
 	}
 	writeArtifact(filepath.Join(root, srchash.File), []byte(srchash.Format(goVersion, sum)))
+}
+
+func brotli(data []byte) []byte {
+	if _, err := exec.LookPath("brotli"); err != nil {
+		log.Printf("caution: brotli not found - shipping no brotli copy of the wasm (brew install brotli)")
+		return nil
+	}
+	run := func(in []byte, args ...string) []byte {
+		cmd := exec.Command("brotli", args...)
+		cmd.Stdin = bytes.NewReader(in)
+		cmd.Stderr = os.Stderr
+		out, err := cmd.Output()
+		if err != nil {
+			log.Fatalf("brotli %v: %v", args, err)
+		}
+		return out
+	}
+	br := run(data, "-q", "11", "--lgwin=24", "-c")
+	if !bytes.Equal(run(br, "-d", "-c"), data) {
+		log.Fatal("brotli: the compressed wasm does not read back")
+	}
+	return br
 }
 
 func writeArtifact(path string, data []byte) {

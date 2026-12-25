@@ -58,6 +58,9 @@ export class Host {
     window.addEventListener('blur', focus);
     document.addEventListener('visibilitychange', focus);
     focus();
+    const visible = () => term.visible(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', visible);
+    visible();
     new ResizeObserver(() => this.invalidate()).observe(canvas);
     // ResizeObserver doesn't fire when only the pixel ratio changes, as on browser zoom or a move to another monitor
     window.addEventListener('resize', () => this.invalidate());

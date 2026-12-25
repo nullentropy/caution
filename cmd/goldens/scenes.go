@@ -15,7 +15,7 @@ import (
 type scene struct {
 	name    string
 	theme   string
-	build   func(s *caution.Session) *caution.Node
+	build   func(s *caution.Session) caution.Node
 	metrics map[string]float64
 }
 
@@ -56,7 +56,7 @@ var squareMetrics = map[string]float64{
 
 var current atomic.Pointer[scene]
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
 	sc := current.Load()
 	s.SetTheme(themes[sc.theme])
 	if sc.metrics != nil {
@@ -81,12 +81,12 @@ var themes = map[string]map[string]string{
 	},
 }
 
-func controlsScene(s *caution.Session) *caution.Node {
+func controlsScene(s *caution.Session) caution.Node {
 	s.SetMenu(
 		caution.Menu{Title: "File", Items: []caution.MenuItem{
-			{Title: "New Fixture", Key: "n"},
+			{Title: "New Fixture", Shortcut: "n"},
 			{Sep: true},
-			{Title: "Export…", Key: "shift+cmd+e"},
+			{Title: "Export…", Shortcut: "shift+cmd+e"},
 		}},
 		caution.Menu{Title: "View", Items: []caution.MenuItem{
 			{Title: "Midnight"},
@@ -97,19 +97,19 @@ func controlsScene(s *caution.Session) *caution.Node {
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(14), Right: caution.Px(16)}).Kids(
 		caution.Label("Controls").FontSize(15).Weight(600),
 		caution.HStack().Gap(10).Kids(
-			caution.Button("Save").Primary().W(96),
-			caution.Button("Cancel").W(96),
-			caution.Button("Apply").W(96),
+			caution.Button("Save").Primary().Width(96),
+			caution.Button("Cancel").Width(96),
+			caution.Button("Apply").Width(96),
 		),
 		caution.Checkbox("Enable telemetry", true),
 		caution.Checkbox("Auto-update", false),
 		caution.Radio([]string{"Small", "Medium", "Large"}, 1),
 		caution.TabBar([]string{"General", "Advanced", "About"}, 0),
-		caution.Select([]string{"Midnight", "Violet", "Light"}, 0).W(200),
-		caution.Slider(0, 100, 40).W(300),
-		caution.Progress(0.65).W(300),
-		caution.TextField("hello, golden frames").W(300),
-		caution.Textarea("line one\nline two\nline three").Rows(4),
+		caution.Select([]string{"Midnight", "Violet", "Light"}, 0).Width(200),
+		caution.Slider(0, 100, 40).Width(300),
+		caution.Progress(0.65).Width(300),
+		caution.TextField("hello, golden frames").Width(300),
+		caution.TextArea("line one\nline two\nline three").Rows(4),
 	)
 	para := strings.Join([]string{
 		"Server-driven UI: the terminal renders",
@@ -126,16 +126,16 @@ func controlsScene(s *caution.Session) *caution.Node {
 		caution.Label(para).Wrap().Color("$inkDim"),
 		caution.Label("mono 0123456789 => != <-").Mono().FontSize(13),
 		caution.Label("faint footnote, 12px").Color("$inkFaint").FontSize(12),
-		caution.Panel().W(320).H(64).Bg("$panelAlt").Radius(10).
+		caution.Panel().Width(320).Height(64).Bg("$panelAlt").Radius(10).
 			Border("$edge", 1).Shadow(14, 0, 4, "#00000055"),
 	)
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(52).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(52).Bg("$panelAlt").Kids(
 			caution.Label("caution golden fixtures - controls").FontSize(16).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),
 		caution.Panel().Dock("fill").Kids(
-			caution.Panel().W(440).Bg("$panel").Radius(10).Border("$edgeSoft", 1).
+			caution.Panel().Width(440).Bg("$panel").Radius(10).Border("$edgeSoft", 1).
 				Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(12), Bottom: caution.Px(16)}).
 				Kids(left),
 			caution.Panel().Bg("$panelInset").Radius(10).Border("$edgeSoft", 1).
@@ -146,7 +146,7 @@ func controlsScene(s *caution.Session) *caution.Node {
 	)
 }
 
-func tableScene(_ *caution.Session) *caution.Node {
+func tableScene(_ *caution.Session) caution.Node {
 	emps := makeEmployees(200)
 	table := caution.Table([]caution.Col{
 		{Key: "id", Title: "ID", Width: 90},
@@ -168,8 +168,8 @@ func tableScene(_ *caution.Session) *caution.Node {
 		}).
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(12),
 			Right: caution.Px(16), Bottom: caution.Px(16)})
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(40).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(40).Bg("$panelAlt").Kids(
 			caution.Label("Employees - 200 rows, virtualized").FontSize(14).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),
@@ -177,7 +177,7 @@ func tableScene(_ *caution.Session) *caution.Node {
 	)
 }
 
-func treeScene(_ *caution.Session) *caution.Node {
+func treeScene(_ *caution.Session) caution.Node {
 	items := []caution.TreeItem{
 		{Key: "src", Cells: []string{"src", "-"}, Kids: []caution.TreeItem{
 			{Key: "ui", Cells: []string{"ui", "12 files"}, Kids: []caution.TreeItem{
@@ -198,8 +198,8 @@ func treeScene(_ *caution.Session) *caution.Node {
 	}, items).Expand("src", "ui").SetSelectedKey("table").
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(12),
 			Right: caution.Px(16), Bottom: caution.Px(16)})
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(40).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(40).Bg("$panelAlt").Kids(
 			caution.Label("Tree - indents, disclosures, keyed selection").FontSize(14).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),
@@ -207,18 +207,18 @@ func treeScene(_ *caution.Session) *caution.Node {
 	)
 }
 
-func layoutScene(_ *caution.Session) *caution.Node {
+func layoutScene(_ *caution.Session) caution.Node {
 	list := caution.VStack().Gap(8).Align(caution.AlignStretch).
 		Anchor(caution.A{Left: caution.Px(12), Top: caution.Px(12), Right: caution.Px(12)})
 	for i := 1; i <= 18; i++ {
-		list.Add(caution.Panel().H(44).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
+		list.Add(caution.Panel().Height(44).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
 			caution.Label(fmt.Sprintf("Row %02d", i)).Weight(500).
 				Anchor(caution.A{Left: caution.Px(12), CenterY: caution.Px(0)}),
 			caution.Label("scrollable").FontSize(12).Color("$inkFaint").
 				Anchor(caution.A{Right: caution.Px(12), CenterY: caution.Px(0)}),
 		))
 	}
-	form := caution.Grid([]caution.GridCol{{Px: 110}, {Weight: 1}}).ColGap(12).RowGap(12).
+	form := caution.Grid([]caution.GridCol{{Fixed: 110}, {Grow: 1}}).ColGap(12).RowGap(12).
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(16), Right: caution.Px(16)}).Kids(
 		caution.Label("Name").Color("$inkDim"),
 		caution.TextField("Ada Lovelace"),
@@ -227,24 +227,24 @@ func layoutScene(_ *caution.Session) *caution.Node {
 		caution.Label("Role").Color("$inkDim"),
 		caution.Select([]string{"Engineer", "Designer", "Manager"}, 0),
 		caution.Label("Notes").Color("$inkDim"),
-		caution.Textarea("Keeps the machines honest.\nPrefers punched cards.").Rows(3),
+		caution.TextArea("Keeps the machines honest.\nPrefers punched cards.").Rows(3),
 	)
-	right := caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(48).Bg("$panelAlt").Kids(
-			caution.Button("New").W(84).
+	right := caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(48).Bg("$panelAlt").Kids(
+			caution.Button("New").Width(84).
 				Anchor(caution.A{Left: caution.Px(12), CenterY: caution.Px(0)}),
-			caution.Button("Duplicate").W(104).
+			caution.Button("Duplicate").Width(104).
 				Anchor(caution.A{Left: caution.Px(104), CenterY: caution.Px(0)}),
-			caution.Button("Archive").W(96).
+			caution.Button("Archive").Width(96).
 				Anchor(caution.A{Left: caution.Px(216), CenterY: caution.Px(0)}),
 		),
-		caution.Panel().Dock("bottom").H(32).Bg("$titlebar").Kids(
+		caution.Panel().Dock("bottom").Height(32).Bg("$titlebar").Kids(
 			caution.Label("ready · golden layout fixture").FontSize(12).Color("$inkDim").
 				Anchor(caution.A{Left: caution.Px(12), CenterY: caution.Px(0)}),
 		),
 		caution.Panel().Dock("fill").Kids(form),
 	)
-	return caution.HSplit().SplitPos(340).Kids(
+	return caution.HSplit().Pos(340).Kids(
 		caution.Panel().Bg("$panelInset").Kids(
 			caution.Scroll().Anchor(caution.A{Left: caution.Px(0), Top: caution.Px(0),
 				Right: caution.Px(0), Bottom: caution.Px(0)}).Kids(list),
@@ -253,9 +253,9 @@ func layoutScene(_ *caution.Session) *caution.Node {
 	)
 }
 
-func textScene(_ *caution.Session) *caution.Node {
-	row := func(title, body string) *caution.Node {
-		return caution.Panel().H(52).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
+func textScene(_ *caution.Session) caution.Node {
+	row := func(title, body string) *caution.PanelNode {
+		return caution.Panel().Height(52).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
 			caution.Label(title).FontSize(11).Color("$inkFaint").
 				Anchor(caution.A{Left: caution.Px(12), Top: caution.Px(7)}),
 			caution.Label(body).FontSize(14).
@@ -273,8 +273,8 @@ func textScene(_ *caution.Session) *caution.Node {
 		row("mono digits", "0123456789 |ml. == != <- -> 0xFF"),
 		row("emoji fallback (noto emoji outlines, tinted like text)", "status: ✅ done · ⚠ warn · 🚀 ship · 😀"),
 	)
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(40).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(40).Bg("$panelAlt").Kids(
 			caution.Label("Text - one engine, two terminals, every script").FontSize(14).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),
@@ -282,7 +282,7 @@ func textScene(_ *caution.Session) *caution.Node {
 	)
 }
 
-func richTextScene(_ *caution.Session) *caution.Node {
+func richTextScene(_ *caution.Session) caution.Node {
 	body := caution.RichText(
 		caution.Span{Text: "Plain, "},
 		caution.Span{Text: "bold", Bold: true},
@@ -307,8 +307,8 @@ func richTextScene(_ *caution.Session) *caution.Node {
 		caution.Span{Text: "."},
 	).FontSize(14).Selectable().
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(16), Right: caution.Px(16)})
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(40).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(40).Bg("$panelAlt").Kids(
 			caution.Label("Rich text - one block, many faces").FontSize(14).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),
@@ -316,12 +316,12 @@ func richTextScene(_ *caution.Session) *caution.Node {
 	)
 }
 
-func metricsScene(s *caution.Session) *caution.Node {
+func metricsScene(s *caution.Session) caution.Node {
 	s.SetMenu(
 		caution.Menu{Title: "Metrics", Items: []caution.MenuItem{
-			{Title: "Square", Key: "1"},
+			{Title: "Square", Shortcut: "1"},
 			{Sep: true},
-			{Title: "Default", Key: "0"},
+			{Title: "Default", Shortcut: "0"},
 		}},
 	)
 	emps := makeEmployees(40)
@@ -347,20 +347,20 @@ func metricsScene(s *caution.Session) *caution.Node {
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(14), Right: caution.Px(16)}).Kids(
 		caution.Label("Square chrome").FontSize(15).Weight(600),
 		caution.HStack().Gap(10).Kids(
-			caution.Button("Save").Primary().W(96),
-			caution.Button("Cancel").W(96),
-			caution.Button("pill").Radius(14).W(72).H(28),
+			caution.Button("Save").Primary().Width(96),
+			caution.Button("Cancel").Width(96),
+			caution.Button("pill").Radius(14).Width(72).Height(28),
 		),
 		caution.Checkbox("Sharp corners", true),
 		caution.Checkbox("Chunky hairlines", false),
 		caution.Radio([]string{"Square", "Round"}, 0),
 		caution.TabBar([]string{"One", "Two", "Three"}, 1),
-		caution.Select([]string{"Square", "Default"}, 0).W(180),
-		caution.Slider(0, 100, 60).W(260),
-		caution.Progress(0.4).W(260),
-		caution.TextField("no radius here").W(260),
-		caution.TextField("pill field").Radius(16).W(260),
-		caution.Textarea("first line\nsecond line").Rows(3),
+		caution.Select([]string{"Square", "Default"}, 0).Width(180),
+		caution.Slider(0, 100, 60).Width(260),
+		caution.Progress(0.4).Width(260),
+		caution.TextField("no radius here").Width(260),
+		caution.TextField("pill field").Radius(16).Width(260),
+		caution.TextArea("first line\nsecond line").Rows(3),
 	)
 	dlg := caution.Dialog("Metric theming").CardSize(340, 150).Kids(
 		caution.Label("radius.panel = 0, border.width = 2").Color("$inkDim").
@@ -368,9 +368,9 @@ func metricsScene(s *caution.Session) *caution.Node {
 		caution.Button("OK").Primary().
 			Anchor(caution.A{Right: caution.Px(16), Bottom: caution.Px(14)}),
 	)
-	return caution.DockPanel().Kids(
+	return caution.Dock().Kids(
 		caution.Panel().Dock("fill").Kids(
-			caution.Panel().W(420).Bg("$panel").Radius(10).Border("$edgeSoft", 1).
+			caution.Panel().Width(420).Bg("$panel").Radius(10).Border("$edgeSoft", 1).
 				Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(12), Bottom: caution.Px(16)}).
 				Kids(controls),
 			caution.Panel().Bg("$panelInset").Radius(10).Border("$edgeSoft", 1).
@@ -404,15 +404,15 @@ func makeEmployees(n int) []employee {
 	return out
 }
 
-func fontsScene(s *caution.Session) *caution.Node {
+func fontsScene(s *caution.Session) caution.Node {
 	s.AddFont("Sweep", "/fonts/Estedad-VF.ttf")
 	s.AddFont("Caps", "data:font/ttf;base64,"+base64.StdEncoding.EncodeToString(gosmallcaps.TTF))
 	s.SetFonts("Sweep", "")
-	row := func(title string, body *caution.Node) *caution.Node {
-		return caution.Panel().H(56).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
+	row := func(title string, body caution.Node) *caution.PanelNode {
+		return caution.Panel().Height(56).Bg("$panelAlt").Radius(8).Border("$edgeSoft", 1).Kids(
 			caution.Label(title).FontSize(11).Color("$inkFaint").
 				Anchor(caution.A{Left: caution.Px(12), Top: caution.Px(7)}),
-			body.Anchor(caution.A{Left: caution.Px(12), Bottom: caution.Px(8)}),
+			body.Base().Anchor(caution.A{Left: caution.Px(12), Bottom: caution.Px(8)}),
 		)
 	}
 	sweep := caution.HStack().Gap(14)
@@ -443,10 +443,10 @@ func fontsScene(s *caution.Session) *caution.Node {
 				caution.Span{Text: "mono span", Mono: true},
 				caution.Span{Text: " and "},
 				caution.Span{Text: "italic with no italic file", Italic: true},
-			).FontSize(14).W(900)),
+			).FontSize(14).Width(900)),
 	)
-	return caution.DockPanel().Kids(
-		caution.Panel().Dock("top").H(40).Bg("$panelAlt").Kids(
+	return caution.Dock().Kids(
+		caution.Panel().Dock("top").Height(40).Bg("$panelAlt").Kids(
 			caution.Label("Fonts - app families, variable weights, fallbacks").FontSize(14).Weight(600).
 				Anchor(caution.A{Left: caution.Px(18), CenterY: caution.Px(0)}),
 		),

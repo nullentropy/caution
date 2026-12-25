@@ -10,13 +10,13 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/nullentropy/caution/terminal/gfx"
-	"github.com/nullentropy/caution/terminal/glx"
-	"github.com/nullentropy/caution/terminal/gpu/glgpu"
-	"github.com/nullentropy/caution/terminal/proto"
-	"github.com/nullentropy/caution/terminal/render"
-	"github.com/nullentropy/caution/terminal/text"
-	"github.com/nullentropy/caution/terminal/ui"
+	"github.com/nullentropy/caution/internal/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/glx"
+	"github.com/nullentropy/caution/internal/terminal/gpu/glgpu"
+	"github.com/nullentropy/caution/internal/terminal/proto"
+	"github.com/nullentropy/caution/internal/terminal/render"
+	"github.com/nullentropy/caution/internal/terminal/text"
+	"github.com/nullentropy/caution/internal/terminal/ui"
 	"github.com/nullentropy/caution/wire"
 )
 
@@ -28,9 +28,8 @@ var (
 	dpr          float32 = 1
 	lastW, lastH float32
 	dirty        = true
+	posted       bool
 	animating    bool
-	lastSem      string
-	semNodes     []ui.SemanticNode
 )
 
 func host() js.Value { return js.Global().Get("__cautionHost") }
@@ -77,6 +76,30 @@ func fetchBytes(src string) ([]byte, error) {
 
 func call(method string, args ...any) js.Value { return host().Call(method, args...) }
 
+var (
+	pumpPort   js.Value
+	pumpPosted bool
+)
+
+func pumpHidden() {
+	if pumpPosted || !js.Global().Get("document").Get("hidden").Truthy() {
+		return
+	}
+	if pumpPort.IsUndefined() {
+		mc := js.Global().Get("MessageChannel").New()
+		mc.Get("port1").Set("onmessage", js.FuncOf(func(js.Value, []js.Value) any {
+			pumpPosted = false
+			if js.Global().Get("document").Get("hidden").Truthy() {
+				sess.Pump()
+			}
+			return nil
+		}))
+		pumpPort = mc.Get("port2")
+	}
+	pumpPosted = true
+	pumpPort.Call("postMessage", 0)
+}
+
 func main() {
 	glx.SetContext(host().Get("gl"))
 	if err := glx.Init(); err != nil {
@@ -92,11 +115,23 @@ func main() {
 	u = ui.New()
 	u.HostText = true
 	u.Measure = func(f gfx.Font, s string) *text.Run { return r.Shaper.Shape(f, dpr, s) }
+	u.Join = func(f gfx.Font, s string, head *text.Run, glyphs int, tail *text.Run, x float32) {
+		r.Shaper.Join(f, dpr, s, head, glyphs, tail, x)
+	}
 	u.OnInvalidate = func() {
 		dirty = true
-		call("invalidate")
+		if !posted {
+			posted = true
+			call("invalidate")
+		}
 	}
-	u.SetCursor = func(name string) { call("setCursor", name) }
+	cursor := ""
+	u.SetCursor = func(name string) {
+		if name != cursor {
+			cursor = name
+			call("setCursor", name)
+		}
+	}
 	u.WriteClipboard = func(s string) { call("writeClipboard", s) }
 	u.SaveFile = func(name string, data []byte) {
 		b := js.Global().Get("Uint8Array").New(len(data))
@@ -113,7 +148,10 @@ func main() {
 		URL:  host().Get("url").String(),
 		Dial: dial,
 		SID:  sid,
-		Wake: func() { call("invalidate") },
+		Wake: func() {
+			call("invalidate")
+			pumpHidden()
+		},
 		ViewSize: func() (int, int) {
 			if lastW == 0 {
 				v := call("viewSize")
@@ -160,6 +198,7 @@ func main() {
 		"fullscreen":   js.FuncOf(fullscreen),
 		"reduceMotion": js.FuncOf(reduceMotion),
 		"focus":        js.FuncOf(focus),
+		"visible":      js.FuncOf(visible),
 		"fileDrag":     js.FuncOf(fileDrag),
 		"fileDropCap":  js.FuncOf(fileDropCap),
 		"fileDrop":     js.FuncOf(fileDrop),
@@ -188,6 +227,7 @@ func startDPR() float32 {
 }
 
 func paint(_ js.Value, a []js.Value) any {
+	posted = false
 	w, h := float32(a[0].Float()), float32(a[1].Float())
 	devW, devH := int32(a[2].Int()), int32(a[3].Int())
 	now := float32(a[4].Float())
@@ -213,17 +253,19 @@ func paint(_ js.Value, a []js.Value) any {
 		return []any{0, frameSkipped, 0}
 	}
 	if r.Images.Upload() {
-		u.InvalidateAll()
+		u.ImagesChanged()
 	}
 	sess.Pump()
 	fr := render.Frame{ViewW: w, ViewH: h, DevW: devW, DevH: devH, Time: now}
 	kind := frameSkipped
 	full := func() {
-		dl := &gfx.DisplayList{}
+		dl := nextList()
 		u.BuildFrame(dl, w, h)
 		animating = dl.WantsAnimation()
 		before := r.Frames.Damage
-		r.Render(dl, *ui.Tok("bg"), fr)
+		if res := r.Render(dl, *ui.Tok("bg"), fr); !res.Empty && !res.Oversized && !res.Stopped {
+			shown = dl
+		}
 		kind = frameFull
 		if r.Frames.Damage != before {
 			kind = frameDamage
@@ -243,11 +285,44 @@ func paint(_ js.Value, a []js.Value) any {
 	if animating {
 		on = 1
 	}
+	if kind != frameSkipped && r.Held() > 0 {
+		if trim == nil {
+			trim = time.AfterFunc(render.TrimAfter, r.Trim)
+		} else {
+			trim.Reset(render.TrimAfter)
+		}
+	}
 	return []any{on, kind, float64(r.AnimationEvery()) / float64(time.Millisecond)}
+}
+
+var trim *time.Timer
+
+var (
+	lists        [3]gfx.DisplayList
+	built, shown *gfx.DisplayList
+)
+
+func nextList() *gfx.DisplayList {
+	var dl *gfx.DisplayList
+	for i := range lists {
+		if l := &lists[i]; l != built && l != shown {
+			dl = l
+			break
+		}
+	}
+	dl.Cmds = dl.Cmds[:0]
+	dl.GeomAnimation = false
+	built = dl
+	return dl
 }
 
 func focus(_ js.Value, a []js.Value) any {
 	sess.NoteFocus(a[0].Bool())
+	return nil
+}
+
+func visible(_ js.Value, a []js.Value) any {
+	sess.NoteVisible(a[0].Bool())
 	return nil
 }
 
@@ -369,10 +444,19 @@ type semRowJSON struct {
 
 func rectJSON(r gfx.Rect) [4]float32 { return [4]float32{r.X, r.Y, r.W, r.H} }
 
+type semDiffJSON struct {
+	Set   []semJSON `json:"set"`
+	Gone  []int     `json:"gone,omitempty"`
+	Focus int       `json:"focus,omitempty"`
+}
+
 func semantics(js.Value, []js.Value) any {
-	semNodes = u.Semantics()
-	out := make([]semJSON, 0, len(semNodes))
-	for _, n := range semNodes {
+	d, changed := u.SemanticChanges()
+	if !changed {
+		return ""
+	}
+	out := semDiffJSON{Set: make([]semJSON, 0, len(d.Set)), Gone: d.Gone, Focus: d.Focus}
+	for _, n := range d.Set {
 		j := semJSON{
 			ID: n.ID, Role: string(n.Role), Label: n.Label, Checked: n.Checked, Disabled: n.Disabled, Value: n.Value,
 			RowCount: n.RowCount, Focused: n.Focused, Bounds: rectJSON(n.Bounds),
@@ -380,23 +464,15 @@ func semantics(js.Value, []js.Value) any {
 		for _, r := range n.Rows {
 			j.Rows = append(j.Rows, semRowJSON{Index: r.Index, Label: r.Label, Selected: r.Selected, Bounds: rectJSON(r.Bounds)})
 		}
-		out = append(out, j)
+		out.Set = append(out.Set, j)
 	}
 	b, _ := json.Marshal(out)
-	if s := string(b); s != lastSem {
-		lastSem = s
-		return s
-	}
-	return ""
+	return string(b)
 }
 
 func activate(_ js.Value, a []js.Value) any {
-	id, row := a[0].Int(), a[1].Int()
-	for _, n := range semNodes {
-		if n.ID == id {
-			u.Activate(n.Widget, row)
-			break
-		}
+	if w := u.SemanticWidget(a[0].Int()); w != nil {
+		u.Activate(w, a[1].Int())
 	}
 	return nil
 }

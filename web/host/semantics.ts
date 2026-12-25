@@ -22,6 +22,12 @@ interface SemNode {
   rows?: SemRow[];
 }
 
+interface SemDiff {
+  set: SemNode[];
+  gone?: number[];
+  focus?: number;
+}
+
 const INVISIBLE: Partial<CSSStyleDeclaration> = {
   position: 'absolute',
   opacity: '0',
@@ -70,21 +76,14 @@ export class SemanticsMirror {
     this.host.style.top = `${origin.top}px`;
     const json = this.term.semantics();
     if (!json) return;
-    const nodes = JSON.parse(json) as SemNode[];
-    const live = new Set<Element>();
-    let focus: HTMLElement | null = null;
-    for (const n of nodes) {
-      const el = this.ensure(n);
-      live.add(el);
-      if (n.focused && n.role !== 'textbox' && !this.funnelActive()) focus = el;
+    const diff = JSON.parse(json) as SemDiff;
+    for (const n of diff.set) this.ensure(n);
+    for (const id of diff.gone ?? []) {
+      this.els.get(id)?.remove();
+      this.els.delete(id);
     }
-    for (const child of Array.from(this.host.children)) {
-      if (!live.has(child)) {
-        child.remove();
-        for (const [id, el] of this.els) if (el === child) this.els.delete(id);
-      }
-    }
-    if (focus && document.activeElement !== focus) focus.focus({ preventScroll: true });
+    const focus = diff.focus ? this.els.get(diff.focus) : undefined;
+    if (focus && !this.funnelActive() && document.activeElement !== focus) focus.focus({ preventScroll: true });
   }
 
   private ensure(n: SemNode): HTMLElement {

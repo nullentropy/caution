@@ -73,7 +73,7 @@ const sceneEvery = 30 * time.Second
 
 var startScene = 0
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
 	pane := caution.Shader(caution.FX{Frag: scenes[startScene].frag, Animate: true}).
 		Anchor(caution.A{Left: caution.Px(0), Top: caution.Px(0), Right: caution.Px(0), Bottom: caution.Px(0)})
 

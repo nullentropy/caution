@@ -242,7 +242,7 @@ func makeTones() map[string][]byte {
 	}
 }
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
 	count := 0
 	auto := false
 	events := 0
@@ -261,7 +261,7 @@ func mount(s *caution.Session) *caution.Node {
 	const ding = "/assets/sfx/ding.wav"
 	s.PreloadSounds(append(srcs, ding)...)
 	soundsOn := false
-	var soundsBox *caution.Node
+	var soundsBox *caution.CheckboxNode
 	var installMenu func()
 	setSounds := func(on bool) {
 		events++
@@ -284,21 +284,21 @@ func mount(s *caution.Session) *caution.Node {
 	clearRowsBtn := caution.Button("Clear rows…")
 	autoBox := caution.Checkbox("Auto-increment every second (server push, no clicks)", false).
 		Anchor(caution.A{Left: caution.Px(24), Top: caution.Px(106)})
-	prefixField := caution.TextField("row").Placeholder("row prefix - Enter commits").Sensitive()
+	prefixField := caution.TextField("row").Placeholder("row prefix - Enter commits").Secret()
 	themeSelect := caution.Select([]string{"Midnight", "Violet", "Light"}, 0)
-	dot := func(x float64, c string) *caution.Node {
+	dot := func(x float64, c string) *caution.PanelNode {
 		return caution.Panel().Frame(x, 14, 12, 12).Bg(c).Radius(6)
 	}
-	dim := func(text string) *caution.Node { return caution.Label(text).FontSize(13).Color("$inkDim") }
+	dim := func(text string) *caution.LabelNode { return caution.Label(text).FontSize(13).Color("$inkDim") }
 	window := caution.Panel().Bg("$panel").Radius(12).Border("$edge", 1).Shadow(32, 0, 14, "#00000080").Kids(
-		caution.DockPanel().Anchor(caution.A{Left: caution.Px(0), Right: caution.Px(0), Top: caution.Px(0), Bottom: caution.Px(0)}).Kids(
-			caution.Panel().Dock("top").H(40).Bg("$titlebar").RadiusCorners(12, 12, 0, 0).Kids(
+		caution.Dock().Anchor(caution.A{Left: caution.Px(0), Right: caution.Px(0), Top: caution.Px(0), Bottom: caution.Px(0)}).Kids(
+			caution.Panel().Dock("top").Height(40).Bg("$titlebar").RadiusCorners(12, 12, 0, 0).Kids(
 				dot(16, "#ff5f57"), dot(36, "#febc2e"), dot(56, "#28c840"),
 				caution.Label("Server Counter").FontSize(13).Weight(600).Color("$inkDim").
 					Anchor(caution.A{CenterX: caution.Px(0), CenterY: caution.Px(0)}),
 			),
-			caution.Panel().Dock("top").H(1).Bg("$edge"),
-			caution.Panel().Dock("bottom").H(64).Kids(
+			caution.Panel().Dock("top").Height(1).Bg("$edge"),
+			caution.Panel().Dock("bottom").Height(64).Kids(
 				caution.HStack().Gap(8).Anchor(caution.A{Left: caution.Px(20), Bottom: caution.Px(20)}).
 					Kids(dec, inc, addRowBtn, clearRowsBtn),
 			),
@@ -307,7 +307,7 @@ func mount(s *caution.Session) *caution.Node {
 				dim("this number lives in Go - every click is a WebSocket round-trip; a patch comes back").
 					Selectable().Anchor(caution.A{Left: caution.Px(24), Top: caution.Px(66), Right: caution.Px(24)}),
 				autoBox,
-				caution.Grid([]caution.GridCol{{Align: caution.AlignEnd}, {Weight: 1, Align: caution.AlignStretch}}).
+				caution.Grid([]caution.GridCol{{Align: caution.AlignEnd}, {Grow: 1, Align: caution.AlignStretch}}).
 					ColGap(12).RowGap(10).
 					Anchor(caution.A{Left: caution.Px(24), Top: caution.Px(144), Right: caution.Px(24)}).
 					Kids(dim("Row prefix"), prefixField, dim("Theme"), themeSelect, mirror),
@@ -326,9 +326,9 @@ func mount(s *caution.Session) *caution.Node {
 		Anchor(caution.A{Left: caution.Px(20), Top: caution.Px(16), Right: caution.Px(20)})
 	rowStack.Add(caution.Label("rows inserted by the server appear here").
 		FontSize(13).Color("$inkDim"))
-	var rows []*caution.Node
+	var rows []caution.Node
 
-	composer := caution.Textarea("").Rows(2).
+	composer := caution.TextArea("").Rows(2).
 		Placeholder("write a note… Enter makes a new line").
 		OnCommit(func(string) { events++ }).
 		Anchor(caution.A{Left: caution.Px(0), Top: caution.Px(0), Right: caution.Px(84), Bottom: caution.Px(0)})
@@ -345,7 +345,7 @@ func mount(s *caution.Session) *caution.Node {
 	tableCaption := caution.Label("Employees - 10,000 rows, virtualized; click headers to sort server-side, click a row to select").
 		FontSize(13).Color("$inkDim").
 		Anchor(caution.A{Left: caution.Px(16), Top: caution.Px(12), Right: caution.Px(16)})
-	var table *caution.Node
+	var table *caution.TableNode
 	table = caution.Table([]caution.Col{
 		{Key: "id", Title: "ID", Width: 90},
 		{Key: "name", Title: "Name", Weight: 2},
@@ -378,7 +378,7 @@ func mount(s *caution.Session) *caution.Node {
 			table.RefreshRows()
 		}).
 		OnColResize(func(string, float64) { events++ }).
-		OnRowSelectKey(func(key string, row int) {
+		OnRowSelectKey(func(row int, key string) {
 			events++
 			if row >= 0 && row < len(emps) {
 				e := emps[row]
@@ -391,15 +391,15 @@ func mount(s *caution.Session) *caution.Node {
 	torus := caution.Shader(caution.FX{
 		Frag: torusFrag, Animate: true, Uniforms: map[string]float64{"u_speed": 1},
 	}).Anchor(caution.A{Left: caution.Px(12), Top: caution.Px(32), Right: caution.Px(12), Bottom: caution.Px(40)})
-	speedBar := caution.Progress(1.0 / 3).W(90).
+	speedBar := caution.Progress(1.0 / 3).Width(90).
 		Anchor(caution.A{Right: caution.Px(14), Bottom: caution.Px(19)})
 
 	root := caution.Panel().Kids()
-	shell := caution.DockPanel().
+	shell := caution.Dock().
 		Anchor(caution.A{Left: caution.Px(0), Right: caution.Px(0), Top: caution.Px(0), Bottom: caution.Px(0)})
 	root.Add(shell)
 
-	var confirm *caution.Node
+	var confirm *caution.DialogNode
 	closeConfirm := func() {
 		if confirm != nil {
 			confirm.Remove()
@@ -452,7 +452,7 @@ func mount(s *caution.Session) *caution.Node {
 		events++
 		if i >= 0 && i < len(themeNames) {
 			s.SetTheme(themes[themeNames[i]])
-			themeSelect.SetProp("selected", i)
+			themeSelect.SetSelected(i)
 		}
 	}
 	addRow := func() {
@@ -465,7 +465,7 @@ func mount(s *caution.Session) *caution.Node {
 	}
 	postNote := func() {
 		events++
-		v, _ := composer.Prop("value").(string)
+		v := composer.Value()
 		if strings.TrimSpace(v) == "" {
 			return
 		}
@@ -481,7 +481,7 @@ func mount(s *caution.Session) *caution.Node {
 		openConfirm()
 	})
 
-	s.OnKey("cmd+j", addRow)
+	s.OnShortcut("cmd+j", addRow)
 
 	installMenu = func() {
 		soundItem := "Turn Sounds On"
@@ -490,9 +490,9 @@ func mount(s *caution.Session) *caution.Node {
 		}
 		s.SetMenu(
 			caution.Menu{Title: "Rows", Items: []caution.MenuItem{
-				{Title: "Add Row", Key: "n", OnPick: addRow},
+				{Title: "Add Row", Shortcut: "n", OnPick: addRow},
 				{Sep: true},
-				{Title: "Clear Rows…", Key: "shift+cmd+k", OnPick: func() { events++; openConfirm() }},
+				{Title: "Clear Rows…", Shortcut: "shift+cmd+k", OnPick: func() { events++; openConfirm() }},
 			}},
 			caution.Menu{Title: "Theme", Items: []caution.MenuItem{
 				{Title: "Midnight", OnPick: func() { applyTheme(0) }},
@@ -500,34 +500,34 @@ func mount(s *caution.Session) *caution.Node {
 				{Title: "Light", OnPick: func() { applyTheme(2) }},
 			}},
 			caution.Menu{Title: "Sound", Items: []caution.MenuItem{
-				{Title: soundItem, Key: "shift+cmd+m", OnPick: func() { setSounds(!soundsOn) }},
+				{Title: soundItem, Shortcut: "shift+cmd+m", OnPick: func() { setSounds(!soundsOn) }},
 			}},
 		)
 	}
 	installMenu()
 
 	shell.Kids(
-		caution.Panel().Dock("top").H(84).Kids(
+		caution.Panel().Dock("top").Height(84).Kids(
 			caution.Label("caution - server-driven UI").FontSize(22).Weight(600).
 				Anchor(caution.A{Left: caution.Px(32), Top: caution.Px(22)}),
 			caution.Label("every widget on this screen was born in a Go process - the browser is a dumb terminal with excellent taste").
 				FontSize(13).Color("$inkDim").Selectable().
 				Anchor(caution.A{Left: caution.Px(32), Top: caution.Px(56), Right: caution.Px(120)}),
 			caution.Image("/assets/avatar.png").Fit(caution.FitCover).Radius(22).Alt("avatar for "+who).
-				W(44).H(44).
+				Width(44).Height(44).
 				Anchor(caution.A{Right: caution.Px(32), CenterY: caution.Px(0)}),
 		),
-		caution.Panel().Dock("bottom").H(34).Kids(status, soundsBox),
+		caution.Panel().Dock("bottom").Height(34).Kids(status, soundsBox),
 		caution.Panel().Dock("fill").Kids(
-			caution.VSplit().SplitPos(364).SplitMin(280, 160).
+			caution.VSplit().Pos(364).Min(280, 160).
 				Anchor(caution.A{Left: caution.Px(32), Top: caution.Px(12), Right: caution.Px(32), Bottom: caution.Px(12)}).
-				OnSplitResize(func(float64) { events++ }).Kids(
-				caution.HSplit().SplitPos(552).SplitMin(520, 200).
-					OnSplitResize(func(float64) { events++ }).Kids(
+				OnResize(func(float64) { events++ }).Kids(
+				caution.HSplit().Pos(552).Min(520, 200).
+					OnResize(func(float64) { events++ }).Kids(
 					window,
-					caution.VSplit().SplitPos(210).SplitMin(120, 120).Kids(
-						caution.DockPanel().DockGap(8).Kids(
-							caution.Panel().Dock("bottom").H(56).Kids(
+					caution.VSplit().Pos(210).Min(120, 120).Kids(
+						caution.Dock().Gap(8).Kids(
+							caution.Panel().Dock("bottom").Height(56).Kids(
 								composer,
 								caution.Button("Post").OnClick(postNote).
 									Tip("Post the note as a wrapped row").
@@ -554,7 +554,7 @@ func mount(s *caution.Session) *caution.Node {
 								OnSlide(func(v float64) {
 									events++
 									torus.SetUniform("u_speed", v)
-									speedBar.SetProgress(v / 3)
+									speedBar.SetValue(v / 3)
 								}).
 								Anchor(caution.A{Left: caution.Px(12), Bottom: caution.Px(10), Right: caution.Px(120)}),
 							speedBar,

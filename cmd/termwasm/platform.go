@@ -5,7 +5,7 @@ package main
 import (
 	"syscall/js"
 
-	"github.com/nullentropy/caution/terminal/proto"
+	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/wire"
 )
 

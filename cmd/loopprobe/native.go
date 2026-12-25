@@ -5,12 +5,12 @@ import (
 	"time"
 
 	"github.com/go-gl/glfw/v3.3/glfw"
-	"github.com/nullentropy/caution/terminal"
-	"github.com/nullentropy/caution/terminal/gfx"
-	"github.com/nullentropy/caution/terminal/gpu"
-	"github.com/nullentropy/caution/terminal/render"
-	"github.com/nullentropy/caution/terminal/text"
-	"github.com/nullentropy/caution/terminal/ui"
+	"github.com/nullentropy/caution/internal/terminal"
+	"github.com/nullentropy/caution/internal/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/gpu"
+	"github.com/nullentropy/caution/internal/terminal/render"
+	"github.com/nullentropy/caution/internal/terminal/text"
+	"github.com/nullentropy/caution/internal/terminal/ui"
 )
 
 const (

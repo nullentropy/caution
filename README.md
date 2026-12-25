@@ -37,7 +37,7 @@ import (
     "github.com/nullentropy/caution/native"
 )
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
     count := 0
     counter := caution.Label("0").FontSize(28).Weight(600)
 
@@ -67,17 +67,14 @@ desktop app with no listener (`native.Run`).
 
 ## How it works
 
-The client owns everything that has to feel instant: pixels, layout,
-hit-testing, hover and focus, text editing (caret, selection, IME),
-scrolling, drag feedback, tooltips, table virtualization, etc.
+The client owns everything that has to feel instant, such as text editing and
+scrolling.
 
-The server owns everything else: which widgets exist, how they're arranged, 
-what data they show, and what happens on semantic actions.
+The server owns everything else: the widget tree and what happens on semantic
+actions.
 
 The wire between them is a WebSocket carrying JSON. The server sends a full
-`mount`, then `patch` ops (`insert`, `set`, `move`, `remove`, plus `rows`
-for table data and `cmd` for things like focus). The client sends events
-the server subscribed to. 
+`mount`, then `patch` ops. The client sends events the server subscribed to.
 
 `n.Add(child)` appends a child and `n.Insert(i, child)` places it at index
 `i`, clamped to the child list. Adding a node that is already in the session's
@@ -110,7 +107,7 @@ local interaction, and declares which events it can send.
 | `Image` | async load, aspect fit, rounded corners | |
 | `Button` | hover/press/focus, keyboard activation | `OnClick` |
 | `TextField` | full editing: caret, selection, IME, undo, revert | `OnInput` (debounced), `OnCommit`, `OnSubmit`, `OnTab`, `OnNav` |
-| `Textarea` | multi-line editing, soft wrap | `OnInput`, `OnCommit`, `OnSubmit`, `OnTab` |
+| `TextArea` | multi-line editing, soft wrap | `OnInput`, `OnCommit`, `OnSubmit`, `OnTab` |
 | `Checkbox`, `Radio` | toggle | `OnToggle`, `OnSelect` |
 | `Slider` | drag and keyboard adjust, stepping | `OnSlide`, `OnSlideEnd` |
 | `Progress` | determinate fill | |
@@ -118,7 +115,7 @@ local interaction, and declares which events it can send.
 | `Scroll` | wheel, momentum, scrollbars | visible range (if subscribed) |
 | `Table` | virtualized rows, sort, column resize, keyboard nav | `OnRowSelect`, `OnRowActivate`, `OnSort`, `OnCellActivate` |
 | `Tree` | the table in tree mode, disclosure per row | table events + `OnRowToggle` |
-| `TabBar`, `HSplit`/`VSplit`, `Dialog` | tab strip, draggable split panes, modal | `OnSelect`, `OnSplitResize`, `OnDismiss` |
+| `TabBar`, `HSplit`/`VSplit`, `Dialog` | tab strip, draggable split panes, modal | `OnSelect`, `OnResize`, `OnDismiss` |
 | `Shader` | a pane painted by an app-supplied fragment shader | |
 | `Glass` | transparent pointer capture for custom interaction | `OnPick`, `OnDragTo`, `OnDrop`, `OnWheel`, right-button set |
 
@@ -148,18 +145,21 @@ action to `OnSpanClick`. `SetSpans` replaces the spans live.
 
 - **frame**: fixed x/y/w/h in the parent.
   `n.Frame(x, y, w, h)`
-- **anchors**: pin any of left/right/top/bottom/centerX/centerY to the
-  parent at offsets. Pin one horizontal edge and the width stays fixed, pin
-  both and the child stretches.
+- **anchors**: pin any edge or center to the parent at offsets. Pin one
+  horizontal edge and the width stays fixed, pin both and the child stretches.
+  A `Dialog` covers the window, and its anchors count from the window.
   `n.Anchor(caution.A{Left: caution.Px(16), Right: caution.Px(16), Top: caution.Px(12)})`
 - **dock**: children consume edges in order (toolbar top, status bar
   bottom, sidebar left), and the last child fills.
-  `caution.DockPanel()`, `n.Dock("top")`
+  `caution.Dock()`, `n.Dock(caution.DockTop)`
 - **stack**: horizontal or vertical run with gap and alignment. Children
-  are fixed, content-sized, or `Fill(weight)`.
+  are `Fixed(px)`, content-sized, or `Grow(weight)`. An unsized `Scroll`,
+  `Table` or `Shader` fills what the stack has left.
   `caution.VStack()`, `caution.HStack()`
 - **grid**: rows and columns for forms.
   `caution.Grid(cols)`
+
+An unsized `Panel` takes the size of its content.
 
 ## Events and state
 
@@ -178,9 +178,10 @@ s.Update(func() {              // server push, no client event involved
 Text fields edit locally and stream `OnInput` after 150ms without typing.
 `Debounce(d)` sets that delay for one field, and `Debounce(0)` sends every edit. A
 pending `OnInput` is sent before any later event, so the server never sees
-a key or click ahead of the edit that preceded it. The client is
-authoritative for a focused field until `OnCommit`. To force a value from
-the server use `ClearValue()` or `SetValueNow(v)`.
+a key or click ahead of the edit that preceded it. `SetValue(v)` applies to a
+focused field too and leaves the caret where it was. `SetValueNow(v)` also
+moves the caret to the end and clears undo. `ClearValue()` empties the field
+and its undo.
 
 `OnCommit` fires on Enter and on blur, only when the text changed.
 `OnSubmit` fires on every Enter (Cmd+Enter in a text area) and never on blur.
@@ -207,9 +208,9 @@ s.SetTheme(map[string]string{     // colors
 s.SetMetrics(caution.MetricsCompact)  // geometry: radii, heights, padding
 ```
 
-Theme tokens are colors ("bg", "panel", "accent", "ink", ...). Live theme updates
-patch with a cross-fade. Metrics tokens are about sixteen numbers ("radius.control",
-"control.height", "row.height", "checkbox.size", ...) that reshape the whole
+Theme tokens are colors ("bg", "accent", ...). Live theme updates
+patch with a cross-fade. Metrics tokens are about sixteen numbers
+("radius.control", "row.height", ...) that reshape the whole
 widget vocabulary: square vs rounded, compact vs comfortable. `MetricsCompact`
 and `MetricsComfortable` ship as plain maps to copy or tweak. Per-node props
 (an explicit `Radius`, a table's `RowHeight`) override tokens. Colors accept
@@ -219,9 +220,8 @@ and `MetricsComfortable` ship as plain maps to copy or tweak. Per-node props
 
 Server patches animate. A newly inserted widget fades in over 200ms, widgets
 the reflow moved slide to their new spot, and a theme patch crossfades. By
-default this follows the OS reduce-motion preference: macOS Reduce motion,
-Windows "Animation effects", GNOME and KDE animation settings, and the
-browser's `prefers-reduced-motion`. Under reduced motion inserts appear,
+default this follows the OS reduce-motion preference, and
+`prefers-reduced-motion` in the browser. Under reduced motion inserts appear,
 reflows snap and themes switch at once. Shaders and effects are app animation
 and always run.
 
@@ -245,8 +245,8 @@ t := caution.Table([]caution.Col{
 }, rowCount).RowKey(0)
 
 t.RowsFunc(func(start, end int) [][]string { ... })
-t.OnRowSelectKey(func(key string, row int) { ... })
-t.OnRowActivateKey(func(key string, row int) { ... }) // double-click or Enter
+t.OnRowSelectKey(func(row int, key string) { ... })
+t.OnRowActivateKey(func(row int, key string) { ... }) // double-click or Enter
 t.OnSort(func(key string, asc bool) { ... })
 ```
 
@@ -260,23 +260,23 @@ Activations arrive as `OnCellActivate(row, key, col, value)`.
 
 ```go
 s.SetMenu(caution.Menu{Title: "Rows", Items: []caution.MenuItem{
-    {ID: 1, Title: "Add Row", Key: "n"},          // bare key = Cmd+N
+    {Title: "Add Row", Shortcut: "n", OnPick: addRow}, // bare key = Cmd+N
     {Sep: true},
-    {ID: 2, Title: "Clear Rows…", Key: "shift+cmd+k"},
+    {Title: "Clear Rows…", Shortcut: "shift+cmd+k", OnPick: clearRows},
 }})
 ```
 
 On macOS the native terminal uses NSMenus. The browser and linux render it within
-the app. Picks come back as session events. Session-wide shortcuts outside menus
-register through the `keys` list and fire after the focused widget declines
-the chord.
+the app. Picks come back as session events. A shortcut outside the menus
+registers with `s.OnShortcut("cmd+k", fn)` and fires after the focused widget
+declines the chord.
 
 Use `App: true` for the a menu under the app's name.
 
 ```go
 s.SetMenu(
     caution.Menu{Title: "Rowboat", App: true, Items: []caution.MenuItem{
-        {Title: "Settings…", Key: ",", OnPick: openSettings},
+        {Title: "Settings…", Shortcut: ",", OnPick: openSettings},
     }},
     caution.Menu{Title: "Edit", Items: editItems},
 )
@@ -306,7 +306,7 @@ has no traffic lights and the gutter the app leaves for them is dead space:
 
 ```go
 s.OnFullscreen(func(on bool) {
-    bar.H(map[bool]float64{false: 38, true: 28}[on])
+    bar.Height(map[bool]float64{false: 38, true: 28}[on])
 })
 ```
 
@@ -363,9 +363,14 @@ Apps can ship GLSL over the wire. Two forms:
 - `caution.Shader(caution.FX{Frag: src, Animate: true})`
   A pane painted entirely by the shader.
 
-Define `vec4 effect(vec2 uv)` (uv origin top-left); available
-are `u_time` (seconds), `u_res` (logical px), your float uniforms, and, for
-effects, `src(uv)`, the subtree texture. `SetUniform(k, v)` ships one key
+Define `vec4 effect(vec2 uv)` (uv origin top-left). It can read:
+
+- `u_time`, in seconds
+- `u_res`, in logical px
+- your float uniforms
+- for effects, `src(uv)`, the subtree texture
+
+`SetUniform(k, v)` ships one key
 and merges, so tweening a uniform is cheap. A static shader costs nothing
 after first paint; `Animate: true` repaints while visible, confined to its
 own damage. Compile errors log and fall back to passthrough.
@@ -483,16 +488,16 @@ to the `.exe` on Windows.
 `go run ./cmd/notices -wasm -o <file>` writes one for the browser terminal
 alone, for a server that ships `embedded/term.wasm.gz`.
 
-Window options (`native.Options` / `terminal.Options` / `cmd/term` flags):
+Window options (`native.Options` / `cmd/term` flags):
 
 - `Fullscreen`, `HideCursor`, `ExitOnInput`
 - `MaxFPS`: cap animation repaints.
 - `CustomTitlebar`: hide the macOS system title bar and draw your own.
 
 ```go
-bar := caution.Panel().Bg("$titlebar").WindowDrag().H(40).Kids(
+bar := caution.Panel().Bg("$titlebar").WindowDrag().Height(40).Kids(
     caution.Label("my app"),
-    caution.Button("settings").H(26).Anchor(caution.A{Right: caution.Px(8), Top: caution.Px(7)}),
+    caution.Button("settings").Height(26).Anchor(caution.A{Right: caution.Px(8), Top: caution.Px(7)}),
 )
 ```
 
@@ -587,8 +592,8 @@ Table rows travel as an op too:
  "rows": [["E00181", "Ada Lovelace", "ada@example.com", "Engineer"]]}
 ```
 
-Theme, metrics, menu, shortcut, motion, font and preload ops follow the same
-pattern and also ride the mount. Preloads name images, sounds and font
+Session-wide state such as the theme and the menu follows the same pattern
+and also rides the mount. Preloads name images, sounds and font
 families separately, and a sound plays through its own op:
 
 ```jsonc
@@ -630,8 +635,8 @@ Each event carries the last patch seq the client applied.
 {"t": "ev", "id": 0, "ev": "fullscreen", "value": true, "seq": 2}
 ```
 
-Node id 0 means the session owns the event, not a widget: viewport resizes, menu
-picks, key combos, the mouse's extra buttons, fullscreen, and window focus.
+Node id 0 means the session owns the event, not a widget, as with a menu pick
+or a viewport resize.
 
 ### Rules
 
@@ -662,13 +667,13 @@ The headless verification mode used throughout:
 go run ./cmd/term -shot out.png -settle 2000 -clicks "120,424@700;key:enter@900"
 ```
 
-renders a live session offscreen to PNG with scripted input (clicks, drags,
-right-drags, wheel, typed text, key chords, menu picks).
+renders a live session offscreen to PNG with scripted input such as clicks
+and key chords.
 
 ## Trade-offs
 
-- Browser conveniences that don't apply inside the canvas: find, whole page text
-  selection, spellcheck, autofill, etc
+- Browser conveniences that don't apply inside the canvas, such as find and
+  spellcheck
 - Password managers partially work through the hidden input funnel
 - Server-driven UI degrades with the connection
 - Complex-script coverage: text shapes and reorders correctly (bidi,

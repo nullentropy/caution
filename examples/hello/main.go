@@ -9,7 +9,7 @@ import (
 	"github.com/nullentropy/caution/native"
 )
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
 	count := 0
 
 	counter := caution.Label("0").FontSize(44).Weight(600).
@@ -25,8 +25,8 @@ func mount(s *caution.Session) *caution.Node {
 	}
 
 	s.SetMenu(caution.Menu{Title: "Counter", Items: []caution.MenuItem{
-		{Title: "Increment", Key: "i", OnPick: bump(1)},
-		{Title: "Decrement", Key: "shift+cmd+i", OnPick: bump(-1)},
+		{Title: "Increment", Shortcut: "i", OnPick: bump(1)},
+		{Title: "Decrement", Shortcut: "shift+cmd+i", OnPick: bump(-1)},
 		{Sep: true},
 		{Title: "Reset", OnPick: func() {
 			count = 0
@@ -36,7 +36,7 @@ func mount(s *caution.Session) *caution.Node {
 
 	window := caution.Panel().Bg("$panel").Radius(14).Border("$edge", 1).
 		Shadow(36, 0, 16, "#00000080").
-		W(460).H(300).
+		Width(460).Height(300).
 		Anchor(caution.A{CenterX: caution.Px(0), CenterY: caution.Px(-20)}).
 		Kids(
 			caution.Label("Hello from your own module").FontSize(17).Weight(600).

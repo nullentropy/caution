@@ -15,7 +15,7 @@ and SPIRV-Cross compile once (about a minute) instead of on every run.
 ## What the container checks
 
 The container runs Debian trixie with **Mesa lavapipe** (software Vulkan)
-under **Xvfb**. The native terminal draws through `terminal/gpu/vulkan`.
+under **Xvfb**. The native terminal draws through `internal/terminal/gpu/vulkan`.
 
 | Check | Passes when |
 | --- | --- |
@@ -39,7 +39,7 @@ agree to within rounding. The in-window menu bar is the default off macOS, so
 `out/linux-demo.png` also shows that widget.
 
 **How the backend maps the device interface.** The renderer's GLSL goes
-through `terminal/shaderx` to SPIR-V. Each draw pushes its uniform blocks
+through `internal/terminal/shaderx` to SPIR-V. Each draw pushes its uniform blocks
 (copied into a per-frame host-visible ring) and its texture as push
 descriptors. Render passes are dynamic rendering (Vulkan 1.3) and open
 lazily, with a pending clear as the load op. Window output is a draw from the
@@ -76,7 +76,7 @@ so `GOOS=linux GOARCH=amd64 go run ./cmd/linuxapp …` packages from a Mac.
 
 The entry's `StartupWMClass` is what lets a desktop tie the running window to
 the installed entry (icon, grouping). The terminal advertises it as `WM_CLASS`
-from `terminal.Options.AppID` (`cmd/term -appid`, defaulting to a slug of the
+from `native.Options.AppID` (`cmd/term -appid`, defaulting to a slug of the
 title), and `verify.sh` asserts the two match by reading `xprop` off a live
 window.
 
@@ -105,15 +105,15 @@ works.
 - **Menu bar interaction.** Clicking, hover-switching and key equivalents need
   a real pointer under a real window manager.
 - **Clipboard and IME.** GLFW routes clipboard through the compositor's data
-  device. GLFW 3.3 offers no Wayland text input (`text-input-v3`), so the
-  browser terminal is the IME answer, same as macOS.
+  device. GLFW 3.3 offers no Wayland text input (`text-input-v3`), so IME
+  works only in the browser terminal, as on macOS.
 - **Launcher integration.** Whether the installed entry shows up in the
   launcher with the right icon and groups the running window.
 
 ## Checking on a desktop
 
 - `cmd/term -scene -shot out.png` is the smallest useful check: no server, no
-  session, just the renderer. `cmd/term -scene` without `-shot` adds the
+  session, only the renderer. `cmd/term -scene` without `-shot` adds the
   swapchain. `vulkaninfo --summary` shows which driver the loader picked.
 - `go run ./cmd/demo` then `cmd/term -url ws://localhost:8787/ws` exercises
   the whole stack, and `-shot` makes it headless.

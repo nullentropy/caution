@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -17,6 +18,9 @@ var embeddedClient []byte
 
 //go:embed embedded/term.wasm.gz
 var embeddedWasmGz []byte
+
+//go:embed embedded/term.wasm.br
+var embeddedWasmBr []byte
 
 //go:embed embedded/bundle.hash
 var embeddedHash string
@@ -72,10 +76,18 @@ func defaultHandler(mount MountFunc, opts Options) http.Handler {
 		case fontServed(r.URL.Path):
 			fontHandler(w, r)
 		default:
+			if _, pattern := http.DefaultServeMux.Handler(r); pattern == "" {
+				if h := builtin[r.URL.Path]; h != nil {
+					h(w, r)
+					return
+				}
+			}
 			http.DefaultServeMux.ServeHTTP(w, r)
 		}
 	})
 }
+
+var builtin = map[string]http.HandlerFunc{"/": HostPage, "/app.js": appHandler, "/term.wasm": wasmHandler}
 
 func cached(w http.ResponseWriter, r *http.Request) bool {
 	if bundleHash != "" && r.URL.Query().Get("v") == bundleHash {
@@ -92,11 +104,41 @@ func cached(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+func accepts(header, coding string) bool {
+	for part := range strings.SplitSeq(header, ",") {
+		name, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
+			continue
+		}
+		q, weighted := strings.CutPrefix(strings.TrimSpace(params), "q=")
+		if !weighted {
+			return true
+		}
+		f, err := strconv.ParseFloat(q, 64)
+		return err != nil || f > 0
+	}
+	return false
+}
+
+var clientGz = sync.OnceValue(func() []byte {
+	var b bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
+	_, _ = zw.Write(embeddedClient)
+	_ = zw.Close()
+	return b.Bytes()
+})
+
 func appHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Accept-Encoding")
 	if cached(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	if accepts(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write(clientGz())
+		return
+	}
 	_, _ = w.Write(embeddedClient)
 }
 
@@ -168,7 +210,13 @@ func wasmHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/wasm")
-	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+	accept := r.Header.Get("Accept-Encoding")
+	if len(embeddedWasmBr) > 0 && accepts(accept, "br") {
+		w.Header().Set("Content-Encoding", "br")
+		_, _ = w.Write(embeddedWasmBr)
+		return
+	}
+	if accepts(accept, "gzip") {
 		w.Header().Set("Content-Encoding", "gzip")
 		_, _ = w.Write(embeddedWasmGz)
 		return

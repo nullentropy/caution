@@ -5,11 +5,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nullentropy/caution/terminal/gfx"
-	"github.com/nullentropy/caution/terminal/text"
+	"github.com/nullentropy/caution/internal/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/wire"
 
-	"github.com/rs/zerolog/log"
+	"github.com/nullentropy/caution/internal/clog"
 )
 
 type TextOpts struct {
@@ -87,7 +87,7 @@ func measureAt(dpr float64, ui, mono string, fallback []string, s string, size f
 	for _, p := range measurer.pending {
 		data := measureFontBytes(p.src)
 		if data == nil {
-			log.Warn().Msgf("caution: MeasureText cannot load %s for %q, so it measures with the fallback face", p.src, p.family)
+			clog.L.Warn().Msgf("caution: MeasureText cannot load %s for %q, so it measures with the fallback face", p.src, p.family)
 			continue
 		}
 		if ff, err := text.ParseFont(data); err == nil {

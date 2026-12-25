@@ -7,7 +7,7 @@ import (
 	"sync"
 	"syscall/js"
 
-	"github.com/nullentropy/caution/terminal/proto"
+	"github.com/nullentropy/caution/internal/terminal/proto"
 )
 
 // socket callbacks run on the JS thread and must never block

@@ -58,12 +58,12 @@ type extra struct {
 }
 
 var extras = []extra{
-	{name: "glslang", module: caution, pkg: caution + "/terminal/shaderx",
-		files: []string{"terminal/shaderx/third_party/glslang/LICENSE.txt", "terminal/shaderx/third_party/glslang/LICENSES/AML-glslang.txt"}},
-	{name: "SPIRV-Cross", module: caution, pkg: caution + "/terminal/shaderx",
-		files: []string{"terminal/shaderx/third_party/spirv-cross/LICENSE"}},
-	{name: "Noto Emoji font", module: caution, pkg: caution + "/terminal/text",
-		files: []string{"terminal/text/fonts/OFL.txt"}},
+	{name: "glslang", module: caution, pkg: caution + "/internal/terminal/shaderx",
+		files: []string{"internal/terminal/shaderx/third_party/glslang/LICENSE.txt", "internal/terminal/shaderx/third_party/glslang/LICENSES/AML-glslang.txt"}},
+	{name: "SPIRV-Cross", module: caution, pkg: caution + "/internal/terminal/shaderx",
+		files: []string{"internal/terminal/shaderx/third_party/spirv-cross/LICENSE"}},
+	{name: "Noto Emoji font", module: caution, pkg: caution + "/internal/terminal/text",
+		files: []string{"internal/terminal/text/fonts/OFL.txt"}},
 	{name: "Go fonts", module: "golang.org/x/image", pkg: "golang.org/x/image/font/gofont/",
 		files: []string{"font/gofont/ttfs/README"}},
 	{name: "GLFW", module: glfw, pkg: glfw,
@@ -80,7 +80,7 @@ var extras = []extra{
 	{name: "Wine headers", module: glfw, pkg: glfw, goos: "windows",
 		headers: []string{"glfw/deps/mingw/dinput.h", "glfw/deps/mingw/xinput.h"}},
 	{name: "mingw-w64 runtime", goos: "windows", cgo: true, text: "texts/mingw-w64.txt"},
-	{name: "mingw-w64 winpthreads", module: caution, pkg: caution + "/terminal/shaderx", goos: "windows", text: "texts/winpthreads.txt"},
+	{name: "mingw-w64 winpthreads", module: caution, pkg: caution + "/internal/terminal/shaderx", goos: "windows", text: "texts/winpthreads.txt"},
 }
 
 type listedModule struct {

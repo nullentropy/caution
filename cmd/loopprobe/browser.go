@@ -21,7 +21,7 @@ func runBrowser(chromeFlag string) error {
 		return err
 	}
 	insertAt := 3 * time.Second
-	mount := func(s *caution.Session) *caution.Node {
+	mount := func(s *caution.Session) caution.Node {
 		root := caution.Panel().Bg("#16181d")
 		root.Kids(caution.Shader(caution.FX{
 			Frag:    "vec4 effect(vec2 uv) { return vec4(uv.x, uv.y, fract(u_time), 1.0); }",

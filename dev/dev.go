@@ -1,22 +1,22 @@
 package dev
 
 import (
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
 
 	"github.com/nullentropy/caution"
+	"github.com/nullentropy/caution/internal/clog"
 )
 
 func ServeClient(entry string) {
 	resolved, err := resolveEntry(entry)
 	if err != nil {
-		log.Printf("caution dev: %v", err)
-		log.Printf("caution dev: /app.js will fail - run this from a caution checkout")
+		clog.L.Warn().Msgf("caution dev: %v", err)
+		clog.L.Warn().Msg("caution dev: /app.js will fail - run this from a caution checkout")
 	} else if resolved != entry {
-		log.Printf("caution dev: bundling %s", resolved)
+		clog.L.Info().Msgf("caution dev: bundling %s", resolved)
 	}
 	caution.ServeHostPage()
 	caution.ServeWasm()
@@ -37,7 +37,7 @@ func ServeClient(entry string) {
 		if len(res.Errors) > 0 {
 			lines := api.FormatMessages(res.Errors, api.FormatMessagesOptions{Kind: api.ErrorMessage})
 			for _, l := range lines {
-				log.Printf("caution: client build: %s", l)
+				clog.L.Warn().Msgf("caution: client build: %s", l)
 			}
 			http.Error(w, strings.Join(lines, "\n"), http.StatusInternalServerError)
 			return

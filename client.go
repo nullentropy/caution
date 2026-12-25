@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"encoding/base64"
 	"errors"
 	"maps"
 	"slices"
@@ -40,10 +41,10 @@ type pendingRequest struct {
 	done func(clientReply)
 }
 
-func (s *Session) ReadClipboard(fn func(text string)) {
+func (s *Session) ReadClipboard(fn func(text string, err error)) {
 	s.request(wire.ClientRequest{Kind: wire.ReqClipboard}, func(r clientReply) {
 		text, _ := r.value.(string)
-		fn(text)
+		fn(text, r.err)
 	})
 }
 
@@ -152,11 +153,20 @@ func (s *Session) dropPending() {
 }
 
 // a remount clears queued ops, but a request already has a callback waiting on it
-func requestsOnly(ops []any) []any {
+func oneShots(ops []any) []any {
 	var keep []any
 	for _, op := range ops {
-		if r, ok := op.(requestOp); ok {
-			keep = append(keep, r)
+		switch o := op.(type) {
+		case requestOp, saveOp:
+			keep = append(keep, op)
+		case cmdOp:
+			if o.Cmd == wire.CmdBounds {
+				keep = append(keep, op)
+			}
+		case textOp:
+			if o.Op == wire.OpClip {
+				keep = append(keep, op)
+			}
 		}
 	}
 	return keep
@@ -173,4 +183,12 @@ func (s *Session) noteSystem(v map[string]any) {
 	if s.onScheme != nil {
 		s.onScheme(s.scheme)
 	}
+}
+
+func (s *Session) WriteClipboard(text string) {
+	s.ops = append(s.ops, textOp{Op: wire.OpClip, Text: text})
+}
+
+func (s *Session) SaveFile(name string, data []byte) {
+	s.ops = append(s.ops, saveOp{Op: wire.OpSave, Name: name, Data: base64.StdEncoding.EncodeToString(data)})
 }

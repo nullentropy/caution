@@ -30,10 +30,10 @@ func (tc *testClient) reply(id int, value any) {
 
 func TestClientReply(t *testing.T) {
 	got := make(chan string, 4)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		return Panel().Kids(Button("paste").OnClick(func() {
-			s.ReadClipboard(func(text string) { got <- "a:" + text })
-			s.ReadClipboard(func(text string) { got <- "b:" + text })
+			s.ReadClipboard(func(text string, _ error) { got <- "a:" + text })
+			s.ReadClipboard(func(text string, _ error) { got <- "b:" + text })
 		}))
 	}
 	tc := dialSession(t, mount)
@@ -58,7 +58,7 @@ func TestClientDisconnect(t *testing.T) {
 		s.OpenDialog(FileDialog{}, func(paths []string, err error) { got <- err })
 	}
 	sessions := make(chan *Session, 1)
-	tc := dialSessionOpts(t, func(s *Session) *Node {
+	tc := dialSessionOpts(t, func(s *Session) Node {
 		sessions <- s
 		return Panel().Kids(Button("open").OnClick(func() { open(s) }))
 	}, Options{ResumeGrace: time.Second})
@@ -132,8 +132,8 @@ func TestClientDisconnect(t *testing.T) {
 
 func TestClientMount(t *testing.T) {
 	got := make(chan string, 1)
-	tc := dialSession(t, func(s *Session) *Node {
-		s.ReadClipboard(func(text string) { got <- text })
+	tc := dialSession(t, func(s *Session) Node {
+		s.ReadClipboard(func(text string, _ error) { got <- text })
 		return Panel()
 	})
 	tc.read()

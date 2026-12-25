@@ -35,7 +35,7 @@ vec4 effect(vec2 uv) {
   return vec4(c, 1.0);
 }`
 
-func mount(s *caution.Session) *caution.Node {
+func mount(s *caution.Session) caution.Node {
 	sky := caution.Shader(caution.FX{Frag: starsFrag, Animate: true}).
 		Anchor(caution.A{Left: caution.Px(0), Top: caution.Px(0), Right: caution.Px(0), Bottom: caution.Px(0)})
 
@@ -47,7 +47,7 @@ func mount(s *caution.Session) *caution.Node {
 
 	cat := caution.Image(srcs[0]).Fit(caution.FitContain).Alt("nyan cat").
 		Anchor(caution.A{Left: caution.Px(40), CenterY: caution.Px(-30), Right: caution.Px(40)}).
-		H(220)
+		Height(220)
 
 	caption := caution.Label("flipbook - 6 frames, 12fps, one `src` prop per tick").
 		FontSize(14).Color("$inkDim").
@@ -66,7 +66,7 @@ func mount(s *caution.Session) *caution.Node {
 			case <-tick.C:
 				n++
 				s.Update(func() {
-					cat.SetProp("src", srcs[n%Frames])
+					cat.SetSrc(srcs[n%Frames])
 					if n%fps == 0 {
 						counter.SetText(fmt.Sprintf("frame %d · %ds of flipbook", n, n/fps))
 					}

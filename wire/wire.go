@@ -79,6 +79,7 @@ const (
 	EvPopMenu      Event = "pop-menu"
 	EvSpanClick    Event = "span-click"
 	EvBounds       Event = "bounds"
+	EvClock        Event = "clock"
 
 	EvPick  Event = "pick"
 	EvDrag  Event = "drag"
@@ -95,7 +96,7 @@ const (
 
 	EvResize     Event = "resize"
 	EvMenu       Event = "menu"
-	EvKey        Event = "key"
+	EvShortcut   Event = "shortcut"
 	EvAux        Event = "aux"
 	EvFullscreen Event = "fullscreen"
 	EvFocus      Event = "focus"
@@ -106,6 +107,7 @@ const (
 	EvStatus     Event = "status"
 	EvClose      Event = "close"
 	EvSystem     Event = "system"
+	EvWarn       Event = "warn"
 )
 
 type DropPhase string
@@ -123,31 +125,46 @@ const MaxDropFiles = 1024
 type Op string
 
 const (
-	OpSet      Op = "set"
-	OpInsert   Op = "insert"
-	OpRemove   Op = "remove"
-	OpMove     Op = "move"
-	OpRows     Op = "rows"
-	OpTheme    Op = "theme"
-	OpMetrics  Op = "metrics"
-	OpMenu     Op = "menu"
-	OpTitle    Op = "title"
-	OpKeys     Op = "keys"
-	OpResource Op = "resource"
-	OpPlay     Op = "play"
-	OpStop     Op = "stop"
-	OpSounds   Op = "sounds"
-	OpFonts    Op = "fonts"
-	OpCmd      Op = "cmd"
-	OpMotion   Op = "motion"
-	OpCookie   Op = "cookie"
-	OpClip     Op = "clipboard"
-	OpSave     Op = "save"
-	OpStatus   Op = "status"
-	OpWindow   Op = "window"
-	OpIdle     Op = "idle"
-	OpRequest  Op = "request"
+	OpSet       Op = "set"
+	OpInsert    Op = "insert"
+	OpRemove    Op = "remove"
+	OpMove      Op = "move"
+	OpRows      Op = "rows"
+	OpTheme     Op = "theme"
+	OpMetrics   Op = "metrics"
+	OpMenu      Op = "menu"
+	OpTitle     Op = "title"
+	OpShortcuts Op = "shortcuts"
+	OpResource  Op = "resource"
+	OpPlay      Op = "play"
+	OpStop      Op = "stop"
+	OpSounds    Op = "sounds"
+	OpFonts     Op = "fonts"
+	OpCmd       Op = "cmd"
+	OpMotion    Op = "motion"
+	OpCookie    Op = "cookie"
+	OpClip      Op = "clipboard"
+	OpSave      Op = "save"
+	OpStatus    Op = "status"
+	OpWindow    Op = "window"
+	OpIdle      Op = "idle"
+	OpRequest   Op = "request"
+	OpAppend    Op = "append"
+	OpClear     Op = "clear"
 )
+
+const (
+	CapClear   = "clear"
+	CapArrays  = "arrays"
+	CapMenuRow = "menurow"
+	CapAppend  = "append"
+	CapHidden  = "hidden"
+	CapClock   = "clock"
+)
+
+var Caps = []string{CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock}
+
+const DeflateFrom = 1024
 
 type Request string
 
@@ -198,6 +215,7 @@ const (
 	CmdInsert Cmd = "insert"
 	CmdTabOut Cmd = "tabout"
 	CmdBounds Cmd = "bounds"
+	CmdClock  Cmd = "clock"
 )
 
 type Window string

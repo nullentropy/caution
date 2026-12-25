@@ -2,14 +2,14 @@ package native
 
 import (
 	"errors"
-	"log"
 	"net"
 	"os"
 	"strings"
 	"sync"
 
 	caution "github.com/nullentropy/caution"
-	"github.com/nullentropy/caution/terminal"
+	"github.com/nullentropy/caution/internal/clog"
+	"github.com/nullentropy/caution/internal/terminal"
 )
 
 func InBundle() bool {
@@ -32,6 +32,8 @@ type Options struct {
 
 	CustomTitlebar bool
 	TitlebarStyle  string
+	InWindowMenu   bool
+	MenuAutoHide   bool
 
 	Fullscreen  bool
 	HideCursor  bool
@@ -50,7 +52,7 @@ func Run(mount caution.MountFunc, o Options) error {
 	defer l.Close()
 	go func() {
 		if err := caution.ServeListener(l, mount, o.Serve); err != nil && !errors.Is(err, net.ErrClosed) {
-			log.Println("caution native: server:", err)
+			clog.L.Warn().Msgf("caution native: server: %v", err)
 		}
 	}()
 	return terminal.Run(terminal.Options{
@@ -62,6 +64,8 @@ func Run(mount caution.MountFunc, o Options) error {
 		AppID:          o.AppID,
 		CustomTitlebar: o.CustomTitlebar,
 		TitlebarStyle:  o.TitlebarStyle,
+		InWindowMenu:   o.InWindowMenu,
+		MenuAutoHide:   o.MenuAutoHide,
 		Fullscreen:     o.Fullscreen,
 		HideCursor:     o.HideCursor,
 		ExitOnInput:    o.ExitOnInput,

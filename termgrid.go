@@ -6,7 +6,15 @@ import (
 	"github.com/nullentropy/caution/wire"
 )
 
-func TermGrid() *Node { return newNode(wire.TermGrid) }
+type TermGridNode struct{ box[*TermGridNode] }
+
+func TermGrid() *TermGridNode { return mk[TermGridNode](kTermGrid) }
+
+func (n *TermGridNode) FontSize(s float64) *TermGridNode { return n.put(wire.PropFontSize, s) }
+func (n *TermGridNode) Font(family string) *TermGridNode { return n.put(wire.PropFont, family) }
+func (n *TermGridNode) Pad(p float64) *TermGridNode      { return n.put(wire.PropPad, p) }
+func (n *TermGridNode) Fg(c string) *TermGridNode        { return n.put(wire.PropFg, c) }
+func (n *TermGridNode) Bg(c string) *TermGridNode        { return n.put(wire.PropBg, c) }
 
 type TermRun struct {
 	X          int        `json:"x"`
@@ -85,38 +93,34 @@ type termHandlers struct {
 	focus func(focused bool)
 }
 
-func (n *Node) termH() *termHandlers {
+func (n *TermGridNode) termH() *termHandlers {
 	if n.term == nil {
-		n.term = &termHandlers{}
+		n.own().term = &termHandlers{}
 	}
 	return n.term
 }
 
-func (n *Node) OnTermInput(fn func(TermInput)) *Node {
+func (n *TermGridNode) OnTermInput(fn func(TermInput)) *TermGridNode {
 	n.termH().input = fn
-	return n.subscribe(wire.EvTermInput)
+	return n.on(wire.EvTermInput)
 }
 
-func (n *Node) OnTermMouse(fn func(TermMouse)) *Node {
+func (n *TermGridNode) OnTermMouse(fn func(TermMouse)) *TermGridNode {
 	n.termH().mouse = fn
-	return n.subscribe(wire.EvTermMouse)
+	return n.on(wire.EvTermMouse)
 }
 
-func (n *Node) OnTermFocus(fn func(focused bool)) *Node {
+func (n *TermGridNode) OnTermFocus(fn func(focused bool)) *TermGridNode {
 	n.termH().focus = fn
-	return n.subscribe(wire.EvTermFocus)
+	return n.on(wire.EvTermFocus)
 }
 
-func (n *Node) OnGridSize(fn func(cols, rows int)) *Node {
+func (n *TermGridNode) OnGridSize(fn func(cols, rows int)) *TermGridNode {
 	n.termH().size = fn
-	return n.subscribe(wire.EvGridSize)
+	return n.on(wire.EvGridSize)
 }
 
-func (n *Node) TermColors(fg, bg string) *Node {
-	return n.setMany(map[string]any{wire.PropFg: fg, wire.PropBg: bg})
-}
-
-func (n *Node) SetTermLines(lines map[int][]TermRun) *Node {
+func (n *TermGridNode) SetLines(lines map[int][]TermRun) *TermGridNode {
 	p := make(map[string]any, len(lines))
 	for y, runs := range lines {
 		if runs == nil {
@@ -127,9 +131,9 @@ func (n *Node) SetTermLines(lines map[int][]TermRun) *Node {
 	return n.setMany(p)
 }
 
-func (n *Node) SetTermCursor(c TermCursor) *Node { return n.set(wire.PropCursor, c) }
+func (n *TermGridNode) SetTermCursor(c TermCursor) *TermGridNode { return n.put(wire.PropCursor, c) }
 
-func (n *Node) setMany(p map[string]any) *Node {
+func (n *TermGridNode) setMany(p map[string]any) *TermGridNode {
 	if len(p) == 0 {
 		return n
 	}
@@ -137,12 +141,13 @@ func (n *Node) setMany(p map[string]any) *Node {
 		n.props[k] = v
 	}
 	if n.sess != nil {
-		n.sess.ops = append(n.sess.ops, setOp{Op: wire.OpSet, ID: n.id, P: p})
+		n.sess.offLoop()
+		n.sess.ops = append(n.sess.ops, n.sess.newSet(setOp{id: n.id, p: p}))
 	}
 	return n
 }
 
-func (n *Node) dispatchTerm(ev wire.Event, value any) {
+func (n *Base) dispatchTerm(ev wire.Event, value any) {
 	h := n.term
 	if h == nil {
 		return

@@ -22,6 +22,7 @@ export interface WasmTerm {
   fullscreen(on: boolean): void;
   reduceMotion(on: boolean): void;
   focus(focused: boolean): void;
+  visible(visible: boolean): void;
   fileDrag(over: boolean): void;
   fileDropCap(): number;
   fileDrop(x: number, y: number, files: { name: string; type: string; data: Uint8Array }[]): void;

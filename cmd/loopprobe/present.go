@@ -8,7 +8,7 @@ import (
 	"time"
 
 	caution "github.com/nullentropy/caution"
-	"github.com/nullentropy/caution/terminal"
+	"github.com/nullentropy/caution/internal/terminal"
 )
 
 type presentPhase struct {
@@ -22,8 +22,10 @@ type presentPhase struct {
 }
 
 type presentScene struct {
-	s                  *caution.Session
-	clock, pane, field *caution.Node
+	s     *caution.Session
+	clock *caution.LabelNode
+	pane  *caution.ShaderNode
+	field *caution.TextFieldNode
 }
 
 const presentFPS = 30
@@ -39,7 +41,7 @@ func runPresent(fullscreen bool, seconds float64) error {
 	port := l.Addr().(*net.TCPAddr).Port
 
 	scenes := make(chan *presentScene, 1)
-	mount := func(s *caution.Session) *caution.Node {
+	mount := func(s *caution.Session) caution.Node {
 		s.SetTheme(map[string]string{"bg": "#101216"})
 		clock := caution.Label("ticking: 0").
 			Anchor(caution.A{Left: caution.Px(24), Top: caution.Px(52)})

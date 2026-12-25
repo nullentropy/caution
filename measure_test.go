@@ -3,9 +3,9 @@ package caution
 import (
 	"testing"
 
-	"github.com/nullentropy/caution/terminal/gfx"
-	"github.com/nullentropy/caution/terminal/text"
-	"github.com/nullentropy/caution/terminal/ui"
+	"github.com/nullentropy/caution/internal/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/text"
+	"github.com/nullentropy/caution/internal/terminal/ui"
 	"golang.org/x/image/font/gofont/gosmallcaps"
 )
 

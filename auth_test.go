@@ -9,7 +9,7 @@ import (
 
 func TestAuthDenied(t *testing.T) {
 	opts := Options{Authorize: func(*http.Request) (any, error) { return nil, errors.New("signed out") }}
-	tc := dialSessionOpts(t, func(*Session) *Node { return Panel() }, opts)
+	tc := dialSessionOpts(t, func(*Session) Node { return Panel() }, opts)
 	if m := tc.read(); m["t"] != "denied" {
 		t.Fatalf("first message = %v; want denied", m)
 	}
@@ -21,7 +21,7 @@ func TestAuthDenied(t *testing.T) {
 
 func TestCloseFresh(t *testing.T) {
 	mounts := make(chan *Session, 4)
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		mounts <- s
 		return Panel()
 	})
@@ -52,7 +52,7 @@ func TestCloseFresh(t *testing.T) {
 
 func TestResumeGrace(t *testing.T) {
 	mounts := make(chan *Session, 4)
-	tc := dialSessionOpts(t, func(s *Session) *Node {
+	tc := dialSessionOpts(t, func(s *Session) Node {
 		mounts <- s
 		return Panel()
 	}, Options{ResumeGrace: 50 * time.Millisecond})
@@ -74,7 +74,7 @@ func TestResumeGrace(t *testing.T) {
 
 func TestCookies(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		s.SetCookie(&http.Cookie{Name: "login", Value: "abc", MaxAge: 60, HttpOnly: true})
 		return Panel()
@@ -95,7 +95,7 @@ func TestCookies(t *testing.T) {
 
 func TestCookieResume(t *testing.T) {
 	var sess *Session
-	tc := dialSession(t, func(s *Session) *Node {
+	tc := dialSession(t, func(s *Session) Node {
 		sess = s
 		return Panel()
 	})

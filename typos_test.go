@@ -30,17 +30,18 @@ func TestComboNormalize(t *testing.T) {
 }
 
 func TestEnumGuards(t *testing.T) {
-	Panel().Dock(DockFill).Align(AlignStretch)
+	VStack().Dock(DockFill).Align(AlignStretch).MouseCursor(MousePointer)
 	Image("/a.png").Fit(FitCover)
 	Table([]Col{{Key: "k", Kind: ColProgress}}, 0)
-	Grid([]GridCol{{Weight: 1, Align: AlignEnd}, {Px: 10}})
+	Grid([]GridCol{{Grow: 1, Align: AlignEnd}, {Fixed: 10}})
 	(&Session{}).SetStatusItem(&StatusItem{Spans: []StatusSpan{{Text: "ok"}, {Text: "x", Tone: ToneCrit}}})
 
-	mustPanicWith(t, "Dock", `"botom"`, func() { Panel().Dock("botom") })
-	mustPanicWith(t, "Align", `"centre"`, func() { Panel().Align("centre") })
+	mustPanicWith(t, "DockSide", `"botom"`, func() { Panel().Dock("botom") })
+	mustPanicWith(t, "Align", `"centre"`, func() { VStack().Align("centre") })
 	mustPanicWith(t, "Fit", `"stretch"`, func() { Image("/a.png").Fit("stretch") })
 	mustPanicWith(t, "Col.Kind", `"Button"`, func() { Table([]Col{{Key: "k", Kind: "Button"}}, 0) })
 	mustPanicWith(t, "GridCol.Align", `"middle"`, func() { Grid([]GridCol{{Align: "middle"}}) })
+	mustPanicWith(t, "MouseCursor", `"hand"`, func() { Panel().MouseCursor("hand") })
 	mustPanicWith(t, "StatusSpan.Tone", `"warning"`, func() {
 		(&Session{}).SetStatusItem(&StatusItem{Spans: []StatusSpan{{Text: "x", Tone: "warning"}}})
 	})

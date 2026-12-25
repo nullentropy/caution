@@ -285,7 +285,7 @@ func TestVendoredApp(t *testing.T) {
 	app := t.TempDir()
 	files := map[string]string{
 		"go.mod":  "module example.com/vapp\n\n" + goLine + "\n\nrequire " + caution + " v0.0.0\n\nreplace " + caution + " => " + abs + "\n",
-		"main.go": "package main\n\nimport (\n\t_ \"" + caution + "\"\n\t_ \"" + caution + "/terminal/text\"\n)\n\nfunc main() {}\n",
+		"main.go": "package main\n\nimport _ \"" + caution + "\"\n\nfunc main() {}\n",
 	}
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(app, name), []byte(body), 0o644); err != nil {

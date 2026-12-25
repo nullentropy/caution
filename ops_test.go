@@ -6,11 +6,12 @@ import (
 	"testing"
 )
 
-func liveSession(root *Node) *Session {
-	s := &Session{nodes: map[int]*Node{}}
-	s.root = root
-	s.attach(root)
+func liveSession(root Node) *Session {
+	s := &Session{nodes: map[int]*Base{}}
+	s.root = root.Base()
+	s.attach(s.root)
 	s.mounted = true
+	s.seq++
 	return s
 }
 
@@ -34,14 +35,15 @@ func TestSetOp(t *testing.T) {
 }
 
 func TestAddInsert(t *testing.T) {
-	s := liveSession(Panel())
+	root := Panel()
+	s := liveSession(root)
 	child := VStack().Kids(Label("x"))
-	s.root.Add(child)
+	root.Add(child)
 
 	if child.id != 2 || child.kids[0].id != 3 {
 		t.Fatalf("subtree ids = %d,%d; want 2,3", child.id, child.kids[0].id)
 	}
-	if s.nodes[2] != child || s.nodes[3] != child.kids[0] {
+	if s.nodes[2] != child.Base() || s.nodes[3] != child.kids[0] {
 		t.Fatal("subtree not registered in the id map")
 	}
 	if child.born != s.seq+1 || child.kids[0].born != s.seq+1 {
@@ -70,20 +72,21 @@ func TestRemove(t *testing.T) {
 }
 
 func TestInsertThenSet(t *testing.T) {
-	s := liveSession(Panel())
+	root := Panel()
+	s := liveSession(root)
 	lbl := Label("old")
-	s.root.Add(lbl)
+	root.Add(lbl)
 	lbl.SetText("new")
-	want := `[{"index":0,"node":{"id":2,"type":"label","p":{"text":"new"}},"op":"insert","parent":1},` +
-		`{"id":2,"op":"set","p":{"text":"new"}}]`
+	want := `[{"index":0,"node":{"id":2,"type":"label","p":{"text":"new"}},"op":"insert","parent":1}]`
 	if got := opsJSON(t, s); got != want {
 		t.Fatalf("ops = %s; want %s", got, want)
 	}
 }
 
 func TestClear(t *testing.T) {
-	s := liveSession(Panel().Kids(Label("a"), Label("b")))
-	s.root.Clear()
+	root := Panel().Kids(Label("a"), Label("b"))
+	s := liveSession(root)
+	root.Clear()
 	want := `[{"id":2,"op":"remove"},{"id":3,"op":"remove"}]`
 	if got := opsJSON(t, s); got != want {
 		t.Fatalf("ops = %s; want %s", got, want)
@@ -109,7 +112,7 @@ func TestSetValueNow(t *testing.T) {
 func TestThemeTiming(t *testing.T) {
 	tokens := map[string]string{"accent": "#ff0000"}
 
-	pre := &Session{nodes: map[int]*Node{}}
+	pre := &Session{nodes: map[int]*Base{}}
 	pre.SetTheme(tokens)
 	if len(pre.ops) != 0 {
 		t.Fatalf("pre-mount SetTheme queued %d ops; want 0", len(pre.ops))
@@ -193,14 +196,21 @@ func TestPreloadDedup(t *testing.T) {
 }
 
 func TestEventFlood(t *testing.T) {
-	fired := 0
+	fired, drags := 0, 0
 	btn := Button("x").OnClick(func() { fired++ })
-	s := liveSession(Panel().Kids(btn))
-	for i := 0; i < 400; i++ {
+	g := Glass().OnDragTo(func(x, y float64) { drags++ })
+	s := liveSession(Panel().Kids(btn, g))
+	for range 400 {
+		s.dispatch(clientMsg{T: "ev", ID: g.id, Ev: "drag", Value: map[string]any{"x": 1.0, "y": 1.0}, Seq: 1})
+	}
+	for range 400 {
 		s.dispatch(clientMsg{T: "ev", ID: btn.id, Ev: "click", Seq: 1})
 	}
-	if fired < 200 || fired > 300 {
-		t.Fatalf("flood delivered %d events; want ~240 (bucket burst)", fired)
+	if fired != 400 {
+		t.Fatalf("clicks delivered %d; want all 400", fired)
+	}
+	if drags < 200 || drags > 300 {
+		t.Fatalf("drag flood delivered %d; want ~240 (bucket burst)", drags)
 	}
 }
 
@@ -244,5 +254,45 @@ func TestFocusOrder(t *testing.T) {
 	got := opsJSON(t, s)
 	if !strings.HasPrefix(got, `[{"index":0,"node":`) || !strings.HasSuffix(got, `{"cmd":"focus","id":2,"op":"cmd"}]`) {
 		t.Fatalf("ops = %s; want the insert first and the focus last", got)
+	}
+}
+
+func TestAppendText(t *testing.T) {
+	lbl := Label("a")
+	rt := RichText(Span{Text: "x"})
+	s := liveSession(Panel().Kids(lbl, rt))
+	lbl.AppendText("b").AppendText("c")
+	rt.AppendSpans(Span{Text: "y", Bold: true})
+	want := `[{"id":2,"op":"append","text":"bc"},{"id":3,"op":"append","spans":[{"text":"y","bold":true}]}]`
+	if got := opsJSON(t, s); got != want {
+		t.Fatalf("ops = %s; want %s", got, want)
+	}
+	if lbl.props["text"] != "abc" || len(rt.props["spans"].([]Span)) != 2 {
+		t.Fatalf("props after append: %v %v", lbl.props["text"], rt.props["spans"])
+	}
+}
+
+func TestAppendInserted(t *testing.T) {
+	panel := Panel()
+	s := liveSession(panel)
+	lbl := Label("a")
+	panel.Add(lbl)
+	lbl.AppendText("b")
+	got := opsJSON(t, s)
+	if strings.Contains(got, `"append"`) || !strings.Contains(got, `"text":"ab"`) {
+		t.Fatalf("ops = %s; want the insert to carry ab and no append", got)
+	}
+}
+
+func TestGrowFixed(t *testing.T) {
+	lbl := Label("a").Grow(2)
+	s := liveSession(Panel().Kids(lbl))
+	lbl.Fixed(30)
+	want := `[{"id":2,"op":"set","p":{"grow":null}},{"id":2,"op":"set","p":{"fixed":30}}]`
+	if got, _ := s.patch.patch(0, s.ops); !strings.Contains(string(got), want[1:len(want)-1]) {
+		t.Fatalf("patch = %s; want it to hold %s", got, want)
+	}
+	if lbl.Prop("grow") != nil || lbl.Prop("fixed") != 30.0 {
+		t.Fatalf("props = %v", lbl.PropKeys())
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 func TestStatusPick(t *testing.T) {
 	fired := make(chan string, 8)
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		s.SetStatusItem(&StatusItem{Title: "CPU 12%", Items: []MenuItem{
 			{Title: "load 1.00"},
 			{Sep: true},
@@ -32,7 +32,7 @@ func TestStatusPick(t *testing.T) {
 
 func TestCloseIntercept(t *testing.T) {
 	var calls atomic.Int32
-	mount := func(s *Session) *Node {
+	mount := func(s *Session) Node {
 		s.OnCloseRequest(func() bool {
 			if calls.Add(1) < 2 {
 				return false

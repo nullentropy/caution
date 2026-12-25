@@ -59,6 +59,9 @@ jobs:
       - run: go build ./native/...
         env:
           CGO_ENABLED: "1"
+      - run: for d in examples/*/; do (cd "$d" && go build ./...) || exit 1; done
+        env:
+          CGO_ENABLED: "1"
 
   native-windows:
     runs-on: windows-2022

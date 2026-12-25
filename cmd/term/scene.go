@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/nullentropy/caution/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/gfx"
 )
 
 func scene(w, h, time float32) *gfx.DisplayList {

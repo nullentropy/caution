@@ -15,23 +15,32 @@ import (
 )
 
 func TestWasmEncoding(t *testing.T) {
-	r := httptest.NewRequest("GET", "/term.wasm", nil)
-	r.Header.Set("Accept-Encoding", "gzip, deflate, br")
-	w := httptest.NewRecorder()
-	wasmHandler(w, r)
-	if ce := w.Header().Get("Content-Encoding"); ce != "gzip" {
-		t.Fatalf("Content-Encoding = %q, want gzip", ce)
+	fetch := func(accept string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/term.wasm", nil)
+		if accept != "" {
+			r.Header.Set("Accept-Encoding", accept)
+		}
+		w := httptest.NewRecorder()
+		wasmHandler(w, r)
+		if ct := w.Header().Get("Content-Type"); ct != "application/wasm" {
+			t.Fatalf("Content-Type = %q, want application/wasm", ct)
+		}
+		return w
 	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/wasm" {
-		t.Fatalf("Content-Type = %q, want application/wasm", ct)
+	if len(embeddedWasmBr) > 0 {
+		w := fetch("gzip, deflate, br")
+		if ce := w.Header().Get("Content-Encoding"); ce != "br" || !bytes.Equal(w.Body.Bytes(), embeddedWasmBr) {
+			t.Fatalf("a browser that takes br got %q and %d bytes, want the embedded brotli copy", ce, w.Body.Len())
+		}
 	}
-	if !bytes.Equal(w.Body.Bytes(), embeddedWasmGz) {
-		t.Fatal("gzip response is not the embedded artifact verbatim")
+	for _, accept := range []string{"gzip, deflate", "br;q=0, gzip;q=0.5"} {
+		w := fetch(accept)
+		if ce := w.Header().Get("Content-Encoding"); ce != "gzip" || !bytes.Equal(w.Body.Bytes(), embeddedWasmGz) {
+			t.Fatalf("Accept-Encoding %q got %q and %d bytes, want the embedded gzip copy", accept, ce, w.Body.Len())
+		}
 	}
 
-	r = httptest.NewRequest("GET", "/term.wasm", nil)
-	w = httptest.NewRecorder()
-	wasmHandler(w, r)
+	w := fetch("gzip;q=0")
 	if ce := w.Header().Get("Content-Encoding"); ce != "" {
 		t.Fatalf("identity Content-Encoding = %q, want none", ce)
 	}
@@ -39,16 +48,36 @@ func TestWasmEncoding(t *testing.T) {
 	if len(raw) < 4 || string(raw[:4]) != "\x00asm" {
 		t.Fatalf("identity body lacks the wasm magic (got % x)", raw[:min(4, len(raw))])
 	}
-	zr, err := gzip.NewReader(bytes.NewReader(embeddedWasmGz))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := io.ReadAll(zr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(raw, want) {
+	if !bytes.Equal(raw, gunzip(t, embeddedWasmGz)) {
 		t.Fatal("identity body is not the inflation of the embedded artifact")
+	}
+}
+
+func gunzip(t *testing.T, b []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestClientEncoding(t *testing.T) {
+	r := httptest.NewRequest("GET", "/app.js", nil)
+	r.Header.Set("Accept-Encoding", "gzip, br")
+	w := httptest.NewRecorder()
+	appHandler(w, r)
+	if ce := w.Header().Get("Content-Encoding"); ce != "gzip" || !bytes.Equal(gunzip(t, w.Body.Bytes()), embeddedClient) {
+		t.Fatalf("app.js for a browser that takes gzip came as %q and does not inflate to the client", ce)
+	}
+	w = httptest.NewRecorder()
+	appHandler(w, httptest.NewRequest("GET", "/app.js", nil))
+	if ce := w.Header().Get("Content-Encoding"); ce != "" || !bytes.Equal(w.Body.Bytes(), embeddedClient) {
+		t.Fatalf("app.js with no Accept-Encoding came as %q", ce)
 	}
 }
 
@@ -80,7 +109,7 @@ func get(t *testing.T, h http.Handler, path string, hdr ...string) *httptest.Res
 
 func TestHandlerFonts(t *testing.T) {
 	data := []byte("wOF2 font bytes for TestHandlerFonts")
-	srv := httptest.NewServer(Handler(func(s *Session) *Node {
+	srv := httptest.NewServer(Handler(func(s *Session) Node {
 		s.AddFontData("Body", data)
 		return Panel()
 	}, Options{}))
@@ -104,7 +133,7 @@ func TestHandlerFonts(t *testing.T) {
 	}
 
 	http.HandleFunc("/fonts/TestHandlerFonts.ttf", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app") })
-	d := defaultHandler(func(*Session) *Node { return nil }, Options{})
+	d := defaultHandler(func(*Session) Node { return nil }, Options{})
 	if w := get(t, d, "/fonts/TestHandlerFonts.ttf"); w.Body.String() != "app" {
 		t.Fatalf("app font route = %d %q", w.Code, w.Body.String())
 	}
@@ -117,7 +146,7 @@ func TestAssetCache(t *testing.T) {
 	if bundleHash == "" {
 		t.Skip("no bundle hash")
 	}
-	h := Handler(func(*Session) *Node { return nil }, Options{})
+	h := Handler(func(*Session) Node { return nil }, Options{})
 	for _, p := range []string{"/app.js", "/term.wasm"} {
 		w := get(t, h, p+"?v="+bundleHash)
 		if w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
@@ -131,5 +160,26 @@ func TestAssetCache(t *testing.T) {
 		if w.Code != http.StatusNotModified || w.Body.Len() != 0 {
 			t.Fatalf("%s revalidate = %d", p, w.Code)
 		}
+	}
+}
+
+func TestServePage(t *testing.T) {
+	http.HandleFunc("/TestServePage", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "app") })
+	d := defaultHandler(func(*Session) Node { return nil }, Options{})
+	for path, want := range map[string]string{
+		"/":              "text/html; charset=utf-8",
+		"/app.js":        "text/javascript; charset=utf-8",
+		"/term.wasm":     "application/wasm",
+		"/TestServePage": "text/plain; charset=utf-8",
+	} {
+		if w := get(t, d, path); w.Code != 200 || w.Header().Get("Content-Type") != want {
+			t.Errorf("GET %s = %d %q; want 200 %q", path, w.Code, w.Header().Get("Content-Type"), want)
+		}
+	}
+	if w := get(t, d, "/TestServePage"); w.Body.String() != "app" {
+		t.Errorf("the app's own route answered %q", w.Body.String())
+	}
+	if w := get(t, d, "/missing"); w.Code != http.StatusNotFound {
+		t.Errorf("GET /missing = %d; want 404", w.Code)
 	}
 }
