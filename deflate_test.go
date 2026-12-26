@@ -92,7 +92,7 @@ func TestInflateLimit(t *testing.T) {
 	defer c.Close()
 	tc := &testClient{t: t, c: c}
 	seq := seqOf(t, tc.read())
-	tc.eventValue(2, "input", strings.Repeat("a", 4<<20), seq)
+	_ = c.WriteJSON(map[string]any{"t": "ev", "id": 2, "ev": "input", "value": strings.Repeat("a", 4<<20), "seq": seq})
 	select {
 	case n := <-got:
 		t.Fatalf("a message that inflates to %d bytes was taken, the limit is %d", n, maxClientMsg)
