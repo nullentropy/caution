@@ -478,7 +478,7 @@ func (l *Label) paintWrapped(dl *gfx.DisplayList) {
 	if sel != nil {
 		s, e = min(sel.Start, sel.End), max(sel.Start, sel.End)
 	}
-	first, last := visibleLines(dl, l.Bounds.Y, lineH, adv, 2*l.Font.Size, len(lines))
+	first, last := visibleLines(dl, l.Bounds.Y, lineH, adv, 2*l.UI.textSize(l.Font), len(lines))
 	for i := first; i < last; i++ {
 		ln := lines[i]
 		y := l.Bounds.Y + float32(i)*adv
@@ -515,7 +515,7 @@ func (l *Label) visualBounds() gfx.Rect {
 	if l.Wrap && l.UI != nil && !l.sizedByEstimate() {
 		b.H = max(b.H, wrappedHeight(l.UI, l.Font, len(l.wrappedLines(b.W))))
 	}
-	return gfx.Inflate(b, 2*l.Font.Size)
+	return gfx.Inflate(b, 2*l.UI.textSize(l.Font))
 }
 
 func (l *Label) PaintSelf(dl *gfx.DisplayList) {

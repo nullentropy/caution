@@ -160,6 +160,8 @@ const (
 	OpRequest   Op = "request"
 	OpAppend    Op = "append"
 	OpClear     Op = "clear"
+	OpZoom      Op = "zoom"
+	OpTextScale Op = "text-scale"
 )
 
 const (
@@ -173,10 +175,15 @@ const (
 	CapVideo        = "video"
 	CapVideoHeaders = "videoheaders"
 
+	CapZoom      = "zoom"
+	CapTextScale = "textscale"
 	CapFontFaces = "fontfaces"
 )
 
-var Caps = []string{CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapFontFaces}
+var Caps = []string{
+	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock,
+	CapZoom, CapTextScale, CapFontFaces,
+}
 
 const DeflateFrom = 1024
 

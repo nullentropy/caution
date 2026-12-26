@@ -73,7 +73,7 @@ func (t *TextField) font() gfx.Font {
 }
 
 func (t *TextField) IntrinsicSize() Size {
-	h := max(Metrics.ControlHeight, float32(int(t.FontSize*1.7+0.5)))
+	h := max(Metrics.ControlHeight, float32(int(t.UI.textSize(t.font())*1.7+0.5)))
 	return Size{220, h}
 }
 

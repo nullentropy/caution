@@ -204,3 +204,20 @@ func TestShaperEvict(t *testing.T) {
 		t.Fatal("entry unused for two generations was kept")
 	}
 }
+
+func TestTextScale(t *testing.T) {
+	sh := NewShaper(NewRegistry())
+	body := gfx.NewFont(14, gfx.FontOpts{})
+	code := gfx.NewFont(14, gfx.FontOpts{Mono: true})
+	b0, c0 := sh.Shape(body, 2, "Mg").Width, sh.Shape(code, 2, "Mg").Width
+	if !sh.SetScale(1.5, 2) || sh.SetScale(1.5, 2) {
+		t.Fatal("SetScale should report only a change")
+	}
+	b1, c1 := sh.Shape(body, 2, "Mg").Width, sh.Shape(code, 2, "Mg").Width
+	if r := b1 / b0; r < 1.45 || r > 1.55 {
+		t.Errorf("ui scale 1.5 grew body text %.3fx", r)
+	}
+	if r := c1 / c0; r < 2.9 || r > 3.1 {
+		t.Errorf("ui 1.5 times mono 2 grew mono text %.3fx", r)
+	}
+}

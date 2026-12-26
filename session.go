@@ -106,6 +106,9 @@ type Session struct {
 	warnedArrays bool
 	warnedCaps   map[wire.Type]bool
 	warnedNamed  map[string]bool
+
+	zoom             float64
+	textUI, textMono float64
 }
 
 func (s *Session) Identity() any          { return s.identity }
@@ -415,6 +418,12 @@ func (s *Session) sendMount() {
 	}
 	if s.motion != "" {
 		msg["motion"] = s.motion
+	}
+	if s.zoom != 0 && s.zoom != 1 {
+		msg["zoom"] = s.zoom
+	}
+	if ui, mono := s.TextScale(); ui != 1 || mono != 1 {
+		msg["textScale"] = [2]float64{ui, mono}
 	}
 	if s.badge != "" {
 		msg["badge"] = s.badge

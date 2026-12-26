@@ -77,7 +77,7 @@ func (s *Session) MeasureText(str string, size float64, opts TextOpts) (w, h flo
 	if dpr <= 0 {
 		dpr = fallbackDPR
 	}
-	return measureAt(dpr, s.fontUI, s.fontMono, s.fontFallback, str, size, opts)
+	return measureAt(dpr, s.fontUI, s.fontMono, s.fontFallback, str, s.textSize(size, opts.Mono), opts)
 }
 
 func measureAt(dpr float64, ui, mono string, fallback []string, s string, size float64, opts TextOpts) (w, h float64) {

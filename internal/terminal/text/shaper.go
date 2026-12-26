@@ -63,6 +63,8 @@ type Shaper struct {
 	old   map[runKey]*Run
 	bytes int
 	big   []bigRun
+
+	uiScale, monoScale float32
 }
 
 type bigRun struct {
@@ -130,7 +132,23 @@ func emojiForced(runes []rune) map[rune]bool {
 }
 
 func NewShaper(reg *Registry) *Shaper {
-	return &Shaper{reg: reg, hbs: map[*font.Face]*shaping.HarfbuzzShaper{}, cache: map[runKey]*Run{}}
+	return &Shaper{reg: reg, hbs: map[*font.Face]*shaping.HarfbuzzShaper{}, cache: map[runKey]*Run{}, uiScale: 1, monoScale: 1}
+}
+
+func (s *Shaper) SetScale(ui, mono float32) bool {
+	if ui == s.uiScale && mono == s.monoScale {
+		return false
+	}
+	s.uiScale, s.monoScale = ui, mono
+	s.reset()
+	return true
+}
+
+func (s *Shaper) Size(f gfx.Font) float32 {
+	if f.Mono {
+		return f.Size * s.uiScale * s.monoScale
+	}
+	return f.Size * s.uiScale
 }
 
 func fixed2f(v fixed.Int26_6) float32 { return float32(v) / 64 }
@@ -138,12 +156,16 @@ func fixed2f(v fixed.Int26_6) float32 { return float32(v) / 64 }
 func (s *Shaper) sync() {
 	if s.gen != s.reg.gen {
 		s.gen = s.reg.gen
-		clear(s.cache)
-		s.old = nil
-		s.bytes = 0
-		s.big = nil
+		s.reset()
 		clear(s.hbs)
 	}
+}
+
+func (s *Shaper) reset() {
+	clear(s.cache)
+	s.old = nil
+	s.bytes = 0
+	s.big = nil
 }
 
 func (s *Shaper) hb(face *font.Face) *shaping.HarfbuzzShaper {
@@ -199,13 +221,14 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 
 	chain := s.reg.chain(f)
 	face := chain[0]
-	sizeDev := fixed.Int26_6(f.Size*dpr*64 + 0.5)
+	size := s.Size(f)
+	sizeDev := fixed.Int26_6(size*dpr*64 + 0.5)
 
 	runes := []rune(textStr)
 	run := &Run{}
 	if len(runes) == 0 {
 		if ext, ok := face.FontHExtents(); ok {
-			scale := f.Size * dpr / float32(face.Upem())
+			scale := size * dpr / float32(face.Upem())
 			run.Ascent = ext.Ascender * scale / dpr
 			run.Descent = -ext.Descender * scale / dpr
 		}

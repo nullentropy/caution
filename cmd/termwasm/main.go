@@ -27,6 +27,7 @@ var (
 	sess *proto.Session
 
 	dpr          float32 = 1
+	zoom         float32 = 1
 	lastW, lastH float32
 	dirty        = true
 	posted       bool
@@ -119,6 +120,7 @@ func main() {
 	u.Join = func(f gfx.Font, s string, head *text.Run, glyphs int, tail *text.Run, x float32) {
 		r.Shaper.Join(f, dpr, s, head, glyphs, tail, x)
 	}
+	u.TextSize = r.Shaper.Size
 	u.OnInvalidate = func() {
 		dirty = true
 		if !posted {
@@ -156,7 +158,7 @@ func main() {
 		ViewSize: func() (int, int) {
 			if lastW == 0 {
 				v := call("viewSize")
-				return v.Index(0).Int(), v.Index(1).Int()
+				return int(float32(v.Index(0).Float()) / zoom), int(float32(v.Index(1).Float()) / zoom)
 			}
 			return int(lastW), int(lastH)
 		},
@@ -176,6 +178,17 @@ func main() {
 		Fetch:        fetchBytes,
 		Request:      clientRequest,
 		System:       watchSystem(),
+		SetZoom: func(z float32) {
+			if z != zoom {
+				zoom = z
+				u.InvalidateAll()
+			}
+		},
+		SetTextScale: func(ui, mono float32) {
+			if r.Shaper.SetScale(ui, mono) {
+				u.Remeasure()
+			}
+		},
 	})
 
 	js.Global().Set("__cautionTerm", map[string]any{
@@ -229,7 +242,8 @@ func startDPR() float32 {
 
 func paint(_ js.Value, a []js.Value) any {
 	posted = false
-	w, h := float32(a[0].Float()), float32(a[1].Float())
+	z := zoom
+	w, h := float32(a[0].Float())/z, float32(a[1].Float())/z
 	devW, devH := int32(a[2].Int()), int32(a[3].Int())
 	now := float32(a[4].Float())
 	if w == 0 || h == 0 {
@@ -257,6 +271,9 @@ func paint(_ js.Value, a []js.Value) any {
 		u.ImagesChanged()
 	}
 	sess.Pump()
+	if zoom != z {
+		return []any{0, frameSkipped, 0}
+	}
 	fr := render.Frame{ViewW: w, ViewH: h, DevW: devW, DevH: devH, Time: now}
 	kind := frameSkipped
 	full := func() {
@@ -343,8 +360,8 @@ func fileDrop(_ js.Value, a []js.Value) any {
 		js.CopyBytesToGo(data, f.Get("data"))
 		files[i] = proto.DropFile{Name: f.Get("name").String(), Type: f.Get("type").String(), Data: data}
 	}
-	x, y := a[0].Float(), a[1].Float()
-	go sess.NoteFileDrop(files, x, y)
+	x, y := xy(a)
+	go sess.NoteFileDrop(files, float64(x), float64(y))
 	return nil
 }
 
@@ -354,7 +371,11 @@ func reduceMotion(_ js.Value, a []js.Value) any {
 }
 
 func tickIn(js.Value, []js.Value) any {
-	return float64(u.TickIn() / time.Millisecond)
+	d := u.TickIn()
+	if r := sess.ResizeIn(); r > 0 && (d == 0 || r < d) {
+		d = r
+	}
+	return float64(d / time.Millisecond)
 }
 
 func tick(js.Value, []js.Value) any {
@@ -363,7 +384,9 @@ func tick(js.Value, []js.Value) any {
 	return nil
 }
 
-func xy(a []js.Value) (float32, float32) { return float32(a[0].Float()), float32(a[1].Float()) }
+func xy(a []js.Value) (float32, float32) {
+	return float32(a[0].Float()) / zoom, float32(a[1].Float()) / zoom
+}
 
 func pointerDown(_ js.Value, a []js.Value) any { u.PointerDown(xy(a)); return nil }
 func pointerMove(_ js.Value, a []js.Value) any { u.PointerMove(xy(a)); return nil }
@@ -385,7 +408,8 @@ func aux(_ js.Value, a []js.Value) any {
 }
 
 func wheel(_ js.Value, a []js.Value) any {
-	u.Wheel(float32(a[0].Float()), float32(a[1].Float()), float32(a[2].Float()), float32(a[3].Float()))
+	x, y := xy(a)
+	u.Wheel(x, y, float32(a[2].Float()), float32(a[3].Float()))
 	return nil
 }
 
@@ -407,9 +431,10 @@ func textState(js.Value, []js.Value) any {
 	if !ok {
 		return nil
 	}
+	b := st.Bounds
 	return []any{
 		st.Value, st.SelStart, st.SelEnd, st.Multiline, st.Placeholder,
-		st.Bounds.X, st.Bounds.Y, st.Bounds.W, st.Bounds.H,
+		b.X * zoom, b.Y * zoom, b.W * zoom, b.H * zoom,
 	}
 }
 
@@ -443,7 +468,9 @@ type semRowJSON struct {
 	Bounds   [4]float32 `json:"bounds"`
 }
 
-func rectJSON(r gfx.Rect) [4]float32 { return [4]float32{r.X, r.Y, r.W, r.H} }
+func rectJSON(r gfx.Rect) [4]float32 {
+	return [4]float32{r.X * zoom, r.Y * zoom, r.W * zoom, r.H * zoom}
+}
 
 type semDiffJSON struct {
 	Set   []semJSON `json:"set"`

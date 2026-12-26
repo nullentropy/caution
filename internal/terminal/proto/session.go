@@ -45,6 +45,8 @@ type serverMsg struct {
 	Cookies   []string           `json:"cookies"`
 	FileCap   int64              `json:"fileCap"`
 	Bundle    string             `json:"bundle"`
+	Zoom      float64            `json:"zoom"`
+	TextScale []float64          `json:"textScale"`
 	Ops       []patchOp          `json:"-"`
 }
 
@@ -139,6 +141,8 @@ type rareOp struct {
 	Data      string              `json:"data"`
 	Req       *wire.ClientRequest `json:"req"`
 	Spans     []any               `json:"spans"`
+	Zoom      float64             `json:"zoom"`
+	Scale     []float64           `json:"scale"`
 }
 
 type metaSpec struct {
@@ -211,6 +215,8 @@ type Config struct {
 	Request      func(req wire.ClientRequest, reply func(value any, err string))
 	System       System
 	Server       *Server
+	SetZoom      func(zoom float32)
+	SetTextScale func(ui, mono float32)
 }
 
 type System struct {
@@ -246,6 +252,8 @@ type Session struct {
 	fetch        func(src string) ([]byte, error)
 	request      func(req wire.ClientRequest, reply func(value any, err string))
 	server       *Server
+	setZoom      func(zoom float32)
+	setTextScale func(ui, mono float32)
 
 	queue chan func()
 
@@ -325,6 +333,8 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		fetch:        cfg.Fetch,
 		request:      cfg.Request,
 		server:       cfg.Server,
+		setZoom:      cfg.SetZoom,
+		setTextScale: cfg.SetTextScale,
 		system:       cfg.System,
 		dpr:          cfg.DPR,
 		sid:          cfg.SID,
@@ -640,6 +650,8 @@ func (s *Session) handle(msg *serverMsg) {
 			defaults = *msg.Fonts
 		}
 		s.setFonts(defaults)
+		s.applyZoom(msg.Zoom)
+		s.applyTextScale(msg.TextScale)
 		s.store.Reset()
 		if msg.Root != nil {
 			root := s.store.Build(*msg.Root)
@@ -879,6 +891,10 @@ func (s *Session) applyOp(op *patchOp) bool {
 		s.applyResources(&resourceSpec{Images: op.Images, Sounds: op.Sounds, Fonts: op.Fonts})
 	case wire.OpFonts:
 		s.setFonts(fontDefaults{UI: op.UI, Mono: op.Mono, Fallback: op.Fallback})
+	case wire.OpZoom:
+		s.applyZoom(op.Zoom)
+	case wire.OpTextScale:
+		s.applyTextScale(op.Scale)
 	case wire.OpPlay:
 		if s.play != nil {
 			s.play(op.Src, op.Loop)
@@ -1032,6 +1048,27 @@ func (s *Session) setFonts(d fontDefaults) {
 	if s.fonts.Gen() != gen {
 		s.ui.Remeasure()
 	}
+}
+
+func (s *Session) applyZoom(z float64) {
+	if s.setZoom == nil {
+		return
+	}
+	if !(z > 0) {
+		z = 1
+	}
+	s.setZoom(float32(z))
+}
+
+func (s *Session) applyTextScale(scale []float64) {
+	if s.setTextScale == nil {
+		return
+	}
+	ui, mono := 1.0, 1.0
+	if len(scale) == 2 && scale[0] > 0 && scale[1] > 0 {
+		ui, mono = scale[0], scale[1]
+	}
+	s.setTextScale(float32(ui), float32(mono))
 }
 
 func (s *Session) loadFonts(specs []fontSpec) {
@@ -1284,6 +1321,13 @@ func (s *Session) NoteDPR(d float32) {
 	if changed && s.ViewSize != nil {
 		s.NoteResize(s.ViewSize())
 	}
+}
+
+func (s *Session) ResizeIn() time.Duration {
+	if !s.hasResize {
+		return 0
+	}
+	return max(time.Until(s.resizeAt), time.Millisecond)
 }
 
 func (s *Session) flushResize() {

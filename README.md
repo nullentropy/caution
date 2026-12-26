@@ -503,6 +503,18 @@ The list is read once and kept. A family missing from it makes
 still found. On Linux and Windows it returns nothing and `AddInstalledFont`
 returns an error, so ship the files there or name them with `AddFontFile`.
 
+## Zoom and text size
+
+`s.SetZoom(1.25)` scales the whole window, from 0.25 to 4. Pointer
+positions and `OnResize` use zoomed units: a 1200 point wide window at
+zoom 1.5 reports 800. `native.Options.OnWindow` still reports window
+points.
+
+`s.SetTextScale(ui, mono)` scales only text. `ui` applies to all text and
+`mono` to monospace text on top of it, so `SetTextScale(1.1, 1.2)` draws
+code at 1.32 times its size. Text scale multiplies with zoom, and
+`s.MeasureText` uses it. Both settings survive a reconnect.
+
 ## Glass
 
 `caution.Glass()` is a transparent pointer-capture surface for custom

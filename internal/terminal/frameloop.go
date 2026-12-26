@@ -41,18 +41,27 @@ type frameLoop struct {
 	viewW, viewH float32
 	devW, devH   int32
 	viewSize     atomic.Uint64
+	zoom         float32
 
 	lists        [3]gfx.DisplayList
 	built, shown *gfx.DisplayList
+}
+
+func (f *frameLoop) zoomed() float32 {
+	if f.zoom > 0 {
+		return f.zoom
+	}
+	return 1
 }
 
 // off macOS window coordinates can be pixels, so the view divides by the content scale
 func (f *frameLoop) noteMetrics() {
 	w, h := f.win.GetSize()
 	fw, fh := f.win.GetFramebufferSize()
+	z := f.zoomed()
 	if w == 0 || fw == 0 {
 		if f.dpr == 0 {
-			f.dpr, f.toView = 1, 1
+			f.dpr, f.toView = z, 1/z
 		}
 		return
 	}
@@ -63,6 +72,8 @@ func (f *frameLoop) noteMetrics() {
 			f.toView = float32(fw) / (sx * float32(w))
 		}
 	}
+	f.dpr *= z
+	f.toView /= z
 	f.viewW, f.viewH = float32(w)*f.toView, float32(h)*f.toView
 	f.devW, f.devH = int32(fw), int32(fh)
 	f.viewSize.Store(uint64(uint32(f.viewW))<<32 | uint64(uint32(f.viewH)))
@@ -74,9 +85,14 @@ func (f *frameLoop) view() (int, int) {
 	return int(v >> 32), int(uint32(v))
 }
 
+func (f *frameLoop) windowSize() (int, int) {
+	z := f.zoomed()
+	return int(f.viewW*z + 0.5), int(f.viewH*z + 0.5)
+}
+
 // u.prev and the renderer's retained list can differ after a frame the
 // renderer skips, so three lists always leave one free
-func (f *frameLoop) build(w, h int) *gfx.DisplayList {
+func (f *frameLoop) build(w, h float32) *gfx.DisplayList {
 	var dl *gfx.DisplayList
 	for i := range f.lists {
 		if l := &f.lists[i]; l != f.built && l != f.shown {
@@ -88,7 +104,7 @@ func (f *frameLoop) build(w, h int) *gfx.DisplayList {
 	dl.GeomAnimation = false
 	f.built = dl
 	f.u.NoteDPR(f.dpr)
-	f.u.BuildFrame(dl, float32(w), float32(h))
+	f.u.BuildFrame(dl, w, h)
 	return dl
 }
 
@@ -111,7 +127,7 @@ func (f *frameLoop) windowFrame() render.Frame {
 func (f *frameLoop) fullDraw() {
 	f.noteMetrics()
 	fr := f.windowFrame()
-	dl := f.build(int(fr.ViewW), int(fr.ViewH))
+	dl := f.build(fr.ViewW, fr.ViewH)
 	fr.SkipUnpainted = !f.out.unshown
 	res := f.render(dl, fr)
 	f.animating = dl.WantsAnimation() && !res.Oversized && !res.Stopped && !res.Empty
@@ -310,8 +326,10 @@ func (f *frameLoop) shot(o Options) error {
 	}
 	defer f.dev.DeleteTexture(target)
 	frame := func(t float32) render.Frame {
+		z := f.zoomed()
+		f.dpr = 2 * z
 		return render.Frame{
-			ViewW: float32(o.W), ViewH: float32(o.H),
+			ViewW: float32(o.W) / z, ViewH: float32(o.H) / z,
 			DevW: int32(o.W * 2), DevH: int32(o.H * 2),
 			Target: target, Time: t,
 		}
@@ -329,14 +347,16 @@ func (f *frameLoop) shot(o Options) error {
 			if f.r.Images.Upload() {
 				f.u.InvalidateAll()
 			}
-			if err := shotFailed(f.render(f.build(o.W, o.H), frame(float32(glfw.GetTime()-start)))); err != nil {
+			fr := frame(float32(glfw.GetTime() - start))
+			if err := shotFailed(f.render(f.build(fr.ViewW, fr.ViewH), fr)); err != nil {
 				return err
 			}
 			f.dev.Present()
 			glfw.WaitEventsTimeout(0.02)
 		}
 		f.sess.Pump()
-		if err := shotFailed(f.render(f.build(o.W, o.H), frame(float32(at)))); err != nil {
+		fr := frame(float32(at))
+		if err := shotFailed(f.render(f.build(fr.ViewW, fr.ViewH), fr)); err != nil {
 			return err
 		}
 		path := o.Shot
@@ -354,6 +374,11 @@ func (f *frameLoop) shot(o Options) error {
 
 func (f *frameLoop) replay(in shotInput) {
 	u := f.u
+	z := f.zoomed()
+	in.x, in.y, in.x2, in.y2 = in.x/z, in.y/z, in.x2/z, in.y2/z
+	if in.kind == inputWheel {
+		in.x2, in.y2 = in.x2*z, in.y2*z
+	}
 	switch in.kind {
 	case inputMenu:
 		if !menuPerform(in.menu) && (u.Menubar == nil || !u.Menubar.Perform(in.menu)) {

@@ -50,6 +50,7 @@ type UI struct {
 
 	Measure        func(f gfx.Font, s string) *text.Run
 	Join           func(f gfx.Font, text string, head *text.Run, glyphs int, tail *text.Run, x float32)
+	TextSize       func(f gfx.Font) float32
 	OnInvalidate   func()
 	SetCursor      func(name string)
 	WriteClipboard func(s string)
@@ -181,6 +182,13 @@ func (u *UI) SyncText(value string, selStart, selEnd int, typed bool) {
 }
 
 func (u *UI) MeasureEpoch() int { return u.measureEpoch }
+
+func (u *UI) textSize(f gfx.Font) float32 {
+	if u == nil || u.TextSize == nil {
+		return f.Size
+	}
+	return u.TextSize(f)
+}
 
 type measureWin struct{ y0, y1, cy0, cy1 float32 }
 

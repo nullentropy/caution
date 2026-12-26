@@ -57,6 +57,9 @@ type RichText struct {
 	pressSpan  int
 	hoverSpan  int
 	overText   bool
+
+	monoAt  int
+	hasMono bool
 }
 
 type richSize struct {
@@ -240,15 +243,38 @@ func (r *RichText) styleFont(s *Span) gfx.Font {
 	return f
 }
 
+func (r *RichText) lineFont() gfx.Font {
+	if r.monoAt != r.rev+1 {
+		r.monoAt, r.hasMono = r.rev+1, false
+		for i := range r.spans {
+			if r.spans[i].Mono {
+				r.hasMono = true
+				break
+			}
+		}
+	}
+	f := r.Font
+	if !r.hasMono || f.Mono {
+		return f
+	}
+	m := gfx.NewFont(f.Size, gfx.FontOpts{Weight: f.Weight, Italic: f.Italic, Mono: true, Family: f.Family})
+	a, b := r.UI.Measure(f, "Mg"), r.UI.Measure(m, "Mg")
+	if b.Ascent+b.Descent > a.Ascent+a.Descent {
+		return m
+	}
+	return f
+}
+
 func (r *RichText) spanShifts(fonts []gfx.Font) []float32 {
-	key := richSize{epoch: r.UI.MeasureEpoch(), fontKey: r.Font.Key}
+	line := r.lineFont()
+	key := richSize{epoch: r.UI.MeasureEpoch(), fontKey: line.Key}
 	if r.shiftsKey != key {
 		r.shiftsKey, r.shifts = key, r.shifts[:0]
 	}
 	n := min(len(r.shifts), len(fonts))
 	r.shifts = r.shifts[:n]
 	if n < len(fonts) {
-		base := r.UI.Measure(r.Font, "Mg").Ascent
+		base := r.UI.Measure(line, "Mg").Ascent
 		for _, f := range fonts[n:] {
 			r.shifts = append(r.shifts, base-r.UI.Measure(f, "Mg").Ascent)
 		}
@@ -394,7 +420,7 @@ func (r *RichText) IntrinsicSize() Size {
 	if c := r.lastSize; c != nil && c.rev == r.rev && c.fontKey == r.Font.Key && c.epoch == r.UI.MeasureEpoch() {
 		return c.size
 	}
-	lineH, _ := lineMetrics(r.UI, r.Font)
+	lineH, _ := lineMetrics(r.UI, r.lineFont())
 	var w float32
 	if r.text != "" {
 		r.measurer()
@@ -412,7 +438,7 @@ func (r *RichText) estimateSize() Size {
 		return c.size
 	}
 	w, _ := estimateText(r.UI, r.Font, r.text, 1)
-	lineH, _ := lineMetrics(r.UI, r.Font)
+	lineH, _ := lineMetrics(r.UI, r.lineFont())
 	return Size{w, ceil32(lineH)}
 }
 
@@ -421,10 +447,10 @@ func (r *RichText) estimateHeight(w float32) (float32, bool) {
 		return 0, false
 	}
 	if c := r.lastLayout; c != nil && c.rev == r.rev && c.fontKey == r.Font.Key && abs32(c.w-w) < 0.5 && !c.singleLine {
-		return wrappedHeight(r.UI, r.Font, len(c.lines)), true
+		return wrappedHeight(r.UI, r.lineFont(), len(c.lines)), true
 	}
 	_, lines := estimateText(r.UI, r.Font, r.text, w)
-	return wrappedHeight(r.UI, r.Font, lines), true
+	return wrappedHeight(r.UI, r.lineFont(), lines), true
 }
 
 func (r *RichText) MinContentWidth() (float32, bool) {
@@ -448,7 +474,7 @@ func (r *RichText) HeightForWidth(w float32) (float32, bool) {
 	if r.SingleLine {
 		return 0, false
 	}
-	return wrappedHeight(r.UI, r.Font, len(r.layout(w).lines)), true
+	return wrappedHeight(r.UI, r.lineFont(), len(r.layout(w).lines)), true
 }
 
 func (r *RichText) lineBoundaries(l *richLayout, ln richLine) (xs []float32, bos []int) {
@@ -480,7 +506,7 @@ func (r *RichText) lineAt(l *richLayout, y float32) int {
 	if len(l.lines) == 0 {
 		return -1
 	}
-	_, adv := lineMetrics(r.UI, r.Font)
+	_, adv := lineMetrics(r.UI, r.lineFont())
 	return clampInt(int((y-r.Bounds.Y)/adv), 0, len(l.lines)-1)
 }
 
@@ -512,7 +538,7 @@ func (r *RichText) spanAt(x, y float32) int {
 	if li < 0 {
 		return -1
 	}
-	_, adv := lineMetrics(r.UI, r.Font)
+	_, adv := lineMetrics(r.UI, r.lineFont())
 	top := r.Bounds.Y + float32(li)*adv
 	if y < top || y >= top+adv {
 		return -1
@@ -587,21 +613,21 @@ const spanBgPad = 3
 func (r *RichText) visualBounds() gfx.Rect {
 	b := r.Bounds
 	if r.UI != nil && !r.sizedByEstimate() {
-		b.H = max(b.H, wrappedHeight(r.UI, r.Font, len(r.layout(b.W).lines)))
+		b.H = max(b.H, wrappedHeight(r.UI, r.lineFont(), len(r.layout(b.W).lines)))
 	}
-	return gfx.Inflate(b, 2*r.Font.Size+spanBgPad)
+	return gfx.Inflate(b, 2*r.UI.textSize(r.lineFont())+spanBgPad)
 }
 
 func (r *RichText) PaintSelf(dl *gfx.DisplayList) {
 	l := r.layout(r.Bounds.W)
-	lineH, adv := lineMetrics(r.UI, r.Font)
+	lineH, adv := lineMetrics(r.UI, r.lineFont())
 	sel := r.UI.selectionFor(r)
 	var s, e int
 	if sel != nil {
 		s, e = min(sel.Start, sel.End), max(sel.Start, sel.End)
 	}
 	radius := gfx.CornerRadius(Metrics.RadiusControl / 2)
-	first, last := visibleLines(dl, r.Bounds.Y, lineH, adv, 2*r.Font.Size+spanBgPad, len(l.lines))
+	first, last := visibleLines(dl, r.Bounds.Y, lineH, adv, 2*r.UI.textSize(r.lineFont())+spanBgPad, len(l.lines))
 	for i := first; i < last; i++ {
 		ln := l.lines[i]
 		y := r.Bounds.Y + float32(i)*adv

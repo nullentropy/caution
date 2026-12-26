@@ -1146,7 +1146,7 @@ func (r *Renderer) placeQuads(run *text.Run, tr *gfx.TextRun, dpr float32) *text
 				phase = 0
 			}
 			epoch := r.Atlas.Epoch()
-			glyph := r.Atlas.Get(g.Face, tr.Font.Size, dpr, g.GID, phase)
+			glyph := r.Atlas.Get(g.Face, r.Shaper.Size(tr.Font), dpr, g.GID, phase)
 			if r.Atlas.Epoch() != epoch {
 				q.Items, reset = q.Items[:0], true
 			}

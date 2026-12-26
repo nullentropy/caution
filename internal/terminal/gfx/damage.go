@@ -172,7 +172,7 @@ func PaintedBounds(dl *DisplayList, c *Cmd) Rect {
 	switch c.Kind {
 	case CmdText:
 		if c.Rect.W > 0 && c.Rect.H > 0 {
-			return Intersect(Inflate(c.Rect, TextInk(dl.TextOf(c).Font)), Inflate(c.Clip, 1))
+			return Intersect(Inflate(c.Rect, max32(TextInk(dl.TextOf(c).Font), c.Rect.H)), Inflate(c.Clip, 1))
 		}
 		return Inflate(c.Clip, 1)
 	case CmdShadow:

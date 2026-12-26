@@ -157,6 +157,16 @@ type windowOp struct {
 	Value wire.Window `json:"value"`
 }
 
+type zoomOp struct {
+	Op   wire.Op `json:"op"`
+	Zoom float64 `json:"zoom"`
+}
+
+type textScaleOp struct {
+	Op    wire.Op    `json:"op"`
+	Scale [2]float64 `json:"scale"`
+}
+
 type requestOp struct {
 	Op  wire.Op             `json:"op"`
 	Req *wire.ClientRequest `json:"req"`
