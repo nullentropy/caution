@@ -117,6 +117,7 @@ const (
 	EvClose      Event = "close"
 	EvSystem     Event = "system"
 	EvWarn       Event = "warn"
+	EvCapture    Event = "capture"
 )
 
 type DropPhase string
@@ -162,6 +163,7 @@ const (
 	OpClear     Op = "clear"
 	OpZoom      Op = "zoom"
 	OpTextScale Op = "text-scale"
+	OpCapture   Op = "capture"
 )
 
 const (
@@ -178,11 +180,12 @@ const (
 	CapZoom      = "zoom"
 	CapTextScale = "textscale"
 	CapFontFaces = "fontfaces"
+	CapCapture   = "capture"
 )
 
 var Caps = []string{
 	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock,
-	CapZoom, CapTextScale, CapFontFaces,
+	CapZoom, CapTextScale, CapFontFaces, CapCapture,
 }
 
 const DeflateFrom = 1024

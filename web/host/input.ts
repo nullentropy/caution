@@ -9,7 +9,12 @@ const KEY_NAMES: Record<string, string> = {
 
 const MODIFIERS = new Set(['Shift', 'Meta', 'Control', 'Alt', 'CapsLock', 'AltGraph', 'Fn', 'Dead']);
 
+const KEY_CODE = /^(?:Key[A-Z]|Digit[0-9])$/;
+
 function keyName(e: KeyboardEvent): string | null {
+  // option on macOS types symbols and dead keys, shortcuts name the key under them
+  const optionTyped = e.altKey && !e.ctrlKey && !/^[a-z0-9]$/i.test(e.key);
+  if (optionTyped && KEY_CODE.test(e.code)) return e.code.slice(-1).toLowerCase();
   if (MODIFIERS.has(e.key)) return null;
   const mapped = KEY_NAMES[e.key];
   if (mapped) return mapped;
@@ -103,7 +108,8 @@ export function attachInput(canvas: HTMLCanvasElement, term: WasmTerm, hooks: In
     if (e.isComposing || e.keyCode === 229) return;
     const name = keyName(e);
     if (!name) return;
-    if (hooks.funnelActive() && !FUNNEL_PASSES.has(name) && !e.metaKey && !e.ctrlKey && !e.altKey) return;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (hooks.funnelActive() && plain && !FUNNEL_PASSES.has(name) && !term.capturing()) return;
     const text = [...e.key].length === 1 ? e.key : '';
     if (term.keyDown(name, e.metaKey, e.ctrlKey, e.shiftKey, e.altKey, text)) e.preventDefault();
     hooks.afterInput();

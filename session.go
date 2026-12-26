@@ -109,6 +109,9 @@ type Session struct {
 
 	zoom             float64
 	textUI, textMono float64
+
+	capture   func(chord string)
+	captureID int
 }
 
 func (s *Session) Identity() any          { return s.identity }
@@ -440,6 +443,7 @@ func (s *Session) sendMount() {
 	if s.shortcuts != nil {
 		msg["shortcuts"] = s.shortcuts
 	}
+	s.mountCapture(msg)
 	if s.idleAfter > 0 {
 		msg["idle"] = s.idleAfter.Milliseconds()
 	}

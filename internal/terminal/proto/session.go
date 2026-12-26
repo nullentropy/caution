@@ -47,6 +47,7 @@ type serverMsg struct {
 	Bundle    string             `json:"bundle"`
 	Zoom      float64            `json:"zoom"`
 	TextScale []float64          `json:"textScale"`
+	Capture   int                `json:"capture"`
 	Ops       []patchOp          `json:"-"`
 }
 
@@ -652,6 +653,7 @@ func (s *Session) handle(msg *serverMsg) {
 		s.setFonts(defaults)
 		s.applyZoom(msg.Zoom)
 		s.applyTextScale(msg.TextScale)
+		s.applyCapture(msg.Capture)
 		s.store.Reset()
 		if msg.Root != nil {
 			root := s.store.Build(*msg.Root)
@@ -895,6 +897,8 @@ func (s *Session) applyOp(op *patchOp) bool {
 		s.applyZoom(op.Zoom)
 	case wire.OpTextScale:
 		s.applyTextScale(op.Scale)
+	case wire.OpCapture:
+		s.applyCapture(op.ID)
 	case wire.OpPlay:
 		if s.play != nil {
 			s.play(op.Src, op.Loop)
@@ -1058,6 +1062,16 @@ func (s *Session) applyZoom(z float64) {
 		z = 1
 	}
 	s.setZoom(float32(z))
+}
+
+func (s *Session) applyCapture(id int) {
+	if id <= 0 {
+		s.ui.Capture(nil)
+		return
+	}
+	s.ui.Capture(func(chord string) {
+		s.Event(0, wire.EvCapture, map[string]any{"id": id, "chord": chord})
+	})
 }
 
 func (s *Session) applyTextScale(scale []float64) {

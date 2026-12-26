@@ -101,6 +101,11 @@ func (s *Session) dispatch(m clientMsg) {
 			if fn := s.shortcutHandlers[int(id)]; fn != nil {
 				fn()
 			}
+		case wire.EvCapture:
+			v, _ := m.Value.(map[string]any)
+			id, _ := v["id"].(float64)
+			chord, _ := v["chord"].(string)
+			s.noteCapture(int(id), chord)
 		case wire.EvAux:
 			b, _ := m.Value.(float64)
 			clog.L.Trace().Msgf("caution: session %d <- mouse button %d", s.sid, int(b))

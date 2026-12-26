@@ -271,6 +271,23 @@ the app. Picks come back as session events. A shortcut outside the menus
 registers with `s.OnShortcut("cmd+k", fn)` and fires after the focused widget
 declines the chord.
 
+`s.CaptureShortcut` waits for the user to press a shortcut and passes it to
+your callback, in the form `OnShortcut` takes:
+
+```go
+s.CaptureShortcut(func(chord string) {
+    if chord != "" {
+        s.OnShortcut(chord, openPalette)
+    }
+})
+```
+
+A shortcut needs Cmd, Ctrl or Option, unless it's a function key. Esc, a
+click or the window losing focus cancels the capture, and the callback
+gets `""`. Call the returned function to cancel without a callback.
+Shortcuts the system or the browser keep, such as Cmd+Tab, or Cmd+W in a
+browser, can't be captured.
+
 Use `App: true` for the a menu under the app's name.
 
 ```go
@@ -690,6 +707,7 @@ Each event carries the last patch seq the client applied.
 {"t": "ev", "id": 60, "ev": "row-select", "value": {"row": 14, "key": "E00015"}, "seq": 2}
 {"t": "ev", "id": 0, "ev": "aux", "value": 4, "seq": 2}
 {"t": "ev", "id": 0, "ev": "fullscreen", "value": true, "seq": 2}
+{"t": "ev", "id": 0, "ev": "capture", "value": {"id": 3, "chord": "cmd+k"}, "seq": 2}
 ```
 
 Node id 0 means the session owns the event, not a widget, as with a menu pick

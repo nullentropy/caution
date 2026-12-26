@@ -117,7 +117,7 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		u.CharInput(r)
 	})
 	win.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, mods glfw.ModifierKey) {
-		if tap.key(key, action, mods) {
+		if tap.key(key, action, mods) && !u.Capturing() {
 			u.ToggleMenubar()
 		}
 		if action != glfw.Press && action != glfw.Repeat {

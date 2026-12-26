@@ -14,6 +14,7 @@ export interface WasmTerm {
   aux(button: number): void;
   wheel(x: number, y: number, dx: number, dy: number): void;
   keyDown(name: string, meta: boolean, ctrl: boolean, shift: boolean, alt: boolean, text: string): boolean;
+  capturing(): boolean;
   textSync(value: string, selStart: number, selEnd: number, typed: boolean): void;
   textState(): [string, number, number, boolean, string, number, number, number, number] | null;
   blur(): void;

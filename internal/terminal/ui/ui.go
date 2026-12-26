@@ -83,6 +83,10 @@ type UI struct {
 	KeyCombos  map[string]int
 	OnKeyCombo func(id int)
 
+	Beep        func()
+	CaptureKeys func(on bool)
+	capture     func(chord string)
+
 	OnAux func(button int)
 
 	OnInput        func()
@@ -695,6 +699,7 @@ func guardInput(what string, fn func()) {
 }
 
 func (u *UI) PointerDown(x, y float32) {
+	u.endCapture("")
 	if u.input() {
 		u.eatUp = true
 		return
@@ -732,6 +737,10 @@ func (u *UI) CharInput(r rune) {
 		u.eatChar = false
 		return
 	}
+	if u.capture != nil {
+		u.beep()
+		return
+	}
 	if u.input() {
 		return
 	}
@@ -740,6 +749,11 @@ func (u *UI) CharInput(r rune) {
 
 func (u *UI) KeyDown(k Key) bool {
 	u.eatChar = false
+	if u.capture != nil {
+		u.eatChar = true
+		u.captureKey(k)
+		return true
+	}
 	if u.input() {
 		u.eatChar = true
 		return true
@@ -750,6 +764,7 @@ func (u *UI) KeyDown(k Key) bool {
 }
 
 func (u *UI) ContextClick(x, y float32) {
+	u.endCapture("")
 	if u.input() {
 		return
 	}
@@ -757,6 +772,7 @@ func (u *UI) ContextClick(x, y float32) {
 }
 
 func (u *UI) RightDown(x, y float32) bool {
+	u.endCapture("")
 	if u.input() {
 		return true
 	}
@@ -1216,6 +1232,9 @@ func (u *UI) NoteTick() {
 }
 
 func (u *UI) SetWindowActive(active bool) {
+	if !active {
+		u.endCapture("")
+	}
 	if u.windowInactive != active {
 		return
 	}

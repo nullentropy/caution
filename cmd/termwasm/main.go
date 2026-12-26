@@ -204,6 +204,7 @@ func main() {
 		"aux":          js.FuncOf(aux),
 		"wheel":        js.FuncOf(wheel),
 		"keyDown":      js.FuncOf(keyDown),
+		"capturing":    js.FuncOf(capturing),
 		"textSync":     js.FuncOf(textSync),
 		"textState":    js.FuncOf(textState),
 		"blur":         js.FuncOf(blur),
@@ -420,6 +421,8 @@ func keyDown(_ js.Value, a []js.Value) any {
 	}
 	return u.KeyDown(k)
 }
+
+func capturing(js.Value, []js.Value) any { return u.Capturing() }
 
 func textSync(_ js.Value, a []js.Value) any {
 	u.SyncText(a[0].String(), a[1].Int(), a[2].Int(), a[3].Bool())

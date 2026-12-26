@@ -167,6 +167,11 @@ type textScaleOp struct {
 	Scale [2]float64 `json:"scale"`
 }
 
+type captureOp struct {
+	Op wire.Op `json:"op"`
+	ID int     `json:"id"`
+}
+
 type requestOp struct {
 	Op  wire.Op             `json:"op"`
 	Req *wire.ClientRequest `json:"req"`
