@@ -96,7 +96,7 @@ func runNative() error {
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	for i := 0; i < 12; i++ {
+	for range 12 {
 		step()
 	}
 	if r.Frames.Partial < 8 {
@@ -124,7 +124,7 @@ func runNative() error {
 	u.NoteStructural()
 	dirty = true
 
-	for i := 0; i < 90; i++ {
+	for range 90 {
 		step()
 	}
 	a, b := sample(320, 230), sample(260, 120)

@@ -81,8 +81,8 @@ func flatten(dl *DisplayList) []drawn {
 }
 
 func reaches(cmds []Cmd, open []int, r Rect) bool {
-	for i := len(open) - 1; i >= 0; i-- {
-		lr := cmds[open[i]].Rect
+	for _, o := range slices.Backward(open) {
+		lr := cmds[o].Rect
 		if in := Intersect(r, lr); in.W <= 0 || in.H <= 0 {
 			return false
 		}

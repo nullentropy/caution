@@ -160,7 +160,7 @@ func TestTermRowReuse(t *testing.T) {
 		do   func(s *termScene)
 	}{
 		{"first paint", func(s *termScene) {
-			for y := 0; y < 8; y++ {
+			for y := range 8 {
 				s.grid.Lines[y] = termLine("row")
 			}
 			s.grid.Caret = TermCursor{X: 2, Y: 1, Visible: true, Ch: "w"}

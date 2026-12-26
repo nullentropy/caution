@@ -53,7 +53,7 @@ func TestCleanFrameAnimation(t *testing.T) {
 	u.Root = root
 	u.BuildFrame(&gfx.DisplayList{}, 400, 300)
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		dl := &gfx.DisplayList{}
 		u.BuildFrame(dl, 400, 300)
 		if !dl.WantsAnimation() {
@@ -67,7 +67,7 @@ func TestStaticScene(t *testing.T) {
 	root := NewPanel()
 	root.Add(NewLabel("still", gfx.NewFont(13, gfx.FontOpts{}), nil))
 	u.Root = root
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		dl := &gfx.DisplayList{}
 		u.BuildFrame(dl, 400, 300)
 		if dl.WantsAnimation() {

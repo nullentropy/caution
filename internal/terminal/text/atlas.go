@@ -200,9 +200,9 @@ func (a *Atlas) Get(face *font.Face, size, dpr float32, gid font.GID, phase int)
 	mask := image.NewAlpha(image.Rect(0, 0, w, h))
 	ras.Draw(mask, mask.Bounds(), image.Opaque, image.Point{})
 
-	for py := 0; py < h; py++ {
+	for py := range h {
 		row := (gy+py)*AtlasSize + gx
-		for px := 0; px < w; px++ {
+		for px := range w {
 			cov := mask.Pix[py*mask.Stride+px]
 			o := (row + px) * 4
 			a.Pix[o] = cov

@@ -43,7 +43,7 @@ func TestPresentBackoff(t *testing.T) {
 	dev.DropPresents = true
 	out := presenter{dev: dev}
 	var waits []time.Duration
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		out.present()
 		waits = append(waits, out.wait)
 	}

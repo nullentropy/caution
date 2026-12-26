@@ -124,7 +124,7 @@ func diffFrames(name, browserPath, nativePath, outDir string) (diffResult, error
 	soft, hard := 0, 0
 	for i := range delta {
 		d := 0.0
-		for ch := 0; ch < 3; ch++ {
+		for ch := range 3 {
 			if v := abs(bm[i][ch] - nm[i][ch]); v > d {
 				d = v
 			}
@@ -171,8 +171,8 @@ func writeComposite(path string, bImg, nImg image.Image, delta []float64, gw int
 	draw.Draw(out, image.Rect(w+gut, 0, 2*w+gut, h), nImg, nImg.Bounds().Min, draw.Src)
 
 	hx := 2 * (w + gut)
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			r, g, b, _ := nImg.At(nImg.Bounds().Min.X+x, nImg.Bounds().Min.Y+y).RGBA()
 			pr, pg, pb := float64(r>>8)*0.35, float64(g>>8)*0.35, float64(b>>8)*0.35
 			d := delta[(y/cellPx)*gw+x/cellPx]

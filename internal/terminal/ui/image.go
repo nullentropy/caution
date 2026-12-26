@@ -30,9 +30,9 @@ func (v *ImageView) PaintSelf(dl *gfx.DisplayList) {
 			}
 		}
 		src = v.shown
-		for i := len(v.waiting) - 1; i >= 0; i-- {
-			if v.UI.ImageReady(v.waiting[i]) {
-				src = v.waiting[i]
+		for i, w := range slices.Backward(v.waiting) {
+			if v.UI.ImageReady(w) {
+				src = w
 				v.waiting = slices.Clone(v.waiting[i+1:])
 				break
 			}

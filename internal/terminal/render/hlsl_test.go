@@ -24,7 +24,7 @@ func hlslStruct(t *testing.T, src, name string) []hlslField {
 	}
 	var out []hlslField
 	line := regexp.MustCompile(`^(?:nointerpolation\s+)?(\w+)\s+(\w+)\s*:\s*(\w+);$`)
-	for _, l := range strings.Split(m[1], "\n") {
+	for l := range strings.SplitSeq(m[1], "\n") {
 		l = strings.TrimSpace(l)
 		if l == "" {
 			continue

@@ -175,7 +175,7 @@ func (f *fakeSink) drained(id int) int {
 
 func (f *fakeSink) expect(t *testing.T, n int) {
 	t.Helper()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		select {
 		case <-f.plays:
 		case <-time.After(2 * time.Second):
@@ -205,7 +205,7 @@ func (f *fakeSink) waitEnded(t *testing.T, id int) {
 
 func tone() []byte {
 	var pcm bytes.Buffer
-	for i := 0; i < 480; i++ {
+	for i := range 480 {
 		binary.Write(&pcm, binary.LittleEndian, int16(math.Sin(float64(i)/10)*16000))
 	}
 	return wav(wavPCM, 1, 48000, 16, pcm.Bytes(), false)
@@ -294,7 +294,7 @@ func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
 
 func waitLoaded(t *testing.T, st *Store, src string) {
 	t.Helper()
-	for i := 0; i < 400; i++ {
+	for range 400 {
 		st.mu.Lock()
 		e := st.clips[src]
 		ready := e != nil && !e.loading

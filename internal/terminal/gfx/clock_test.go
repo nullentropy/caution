@@ -10,12 +10,12 @@ func TestClockEasing(t *testing.T) {
 	const frame = float32(1.0 / 60)
 	now := float32(10)
 	prev := c.Advance(now, 30, 1)
-	for i := 0; i < 120; i++ {
+	for range 120 {
 		now += frame
 		prev = c.Advance(now, 30, 1)
 	}
 	speeds := []float64{}
-	for i := 0; i < 240; i++ {
+	for i := range 240 {
 		now += frame
 		v := c.Advance(now, 120, 1)
 		step := float64(v - prev)
@@ -52,12 +52,12 @@ func TestClockStop(t *testing.T) {
 	var c Clock
 	const frame = float32(1.0 / 60)
 	now := float32(3)
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		c.Advance(now, 30, 0)
 		now += frame
 	}
 	read := c.Value()
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		c.Advance(now, 0, 0)
 		now += frame
 	}

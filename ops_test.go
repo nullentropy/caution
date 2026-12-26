@@ -218,10 +218,10 @@ func TestMotionFlood(t *testing.T) {
 	keys := 0
 	g := TermGrid().OnTermInput(func(TermInput) { keys++ }).OnTermMouse(func(TermMouse) {})
 	s := liveSession(Panel().Kids(g))
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		s.dispatch(clientMsg{T: "ev", ID: g.id, Ev: "term-mouse", Value: map[string]any{"kind": "motion", "x": float64(i % 200)}, Seq: 1})
 	}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		s.dispatch(clientMsg{T: "ev", ID: g.id, Ev: "term-input", Value: map[string]any{"t": "a"}, Seq: 1})
 	}
 	if keys != 10 {

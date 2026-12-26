@@ -29,11 +29,11 @@ func rowTree(rows int) (Widget, *Label) {
 	inner.Padding = 8
 	sv.Add(inner)
 	var first *Label
-	for i := 0; i < rows; i++ {
+	for i := range rows {
 		row := NewHStack()
 		row.StackSize = StackSize{Kind: "fixed", Px: 34}
 		inner.Add(row)
-		for j := 0; j < 4; j++ {
+		for j := range 4 {
 			p := NewPanel()
 			p.Bg = Theme["panel"]
 			p.Radius = gfx.CornerRadius(6)

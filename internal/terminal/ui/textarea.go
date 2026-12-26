@@ -38,7 +38,7 @@ type taCache struct {
 }
 
 func NewTextArea() *TextArea {
-	a := &TextArea{TextField: TextField{FontSize: 14}, Rows: 4}
+	a := &TextArea{FontSize: 14, Rows: 4}
 	a.self = a
 	return a
 }

@@ -145,7 +145,7 @@ func workspaceNotices(t *testing.T, imports string) string {
 		t.Fatal(err)
 	}
 	var goLine string
-	for _, l := range strings.Split(string(mod), "\n") {
+	for l := range strings.SplitSeq(string(mod), "\n") {
 		if strings.HasPrefix(l, "go ") {
 			goLine = l
 		}
@@ -277,7 +277,7 @@ func TestVendoredApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	var goLine string
-	for _, l := range strings.Split(string(mod), "\n") {
+	for l := range strings.SplitSeq(string(mod), "\n") {
 		if strings.HasPrefix(l, "go ") {
 			goLine = l
 		}

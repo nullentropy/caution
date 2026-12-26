@@ -141,14 +141,14 @@ func TestPlanClamp(t *testing.T) {
 	}
 
 	dl = &DisplayList{}
-	for i := 0; i < maxDamageRects+1; i++ {
+	for i := range maxDamageRects + 1 {
 		dl.ShaderQuad(R(float32(i*70), float32(i*50), 10, 10), "f", nil, true)
 	}
 	p = PlanDamage(dl, testView)
 	if len(p.Rects) > maxDamageRects {
 		t.Fatalf("capped rects = %v, want at most %d", p.Rects, maxDamageRects)
 	}
-	for i := 0; i < maxDamageRects+1; i++ {
+	for i := range maxDamageRects + 1 {
 		if !coveredBy(R(float32(i*70), float32(i*50), 10, 10), p.Rects) {
 			t.Fatalf("quad %d is not in %v", i, p.Rects)
 		}
@@ -281,8 +281,8 @@ func perturb(v reflect.Value) bool {
 			return true
 		}
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if perturb(v.Field(i)) {
+		for _, field := range v.Fields() {
+			if perturb(field) {
 				return true
 			}
 		}
@@ -400,7 +400,7 @@ func TestDiffNewLayer(t *testing.T) {
 func TestDiffWholeScreen(t *testing.T) {
 	prev := &DisplayList{}
 	next := &DisplayList{}
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		prev.Fill(R(0, float32(i)*35, 1000, 35), RGBA(0, 0, 0, 1), Corners{})
 		next.Fill(R(0, float32(i)*35, 1000, 35), RGBA(1, 1, 1, 1), Corners{})
 	}

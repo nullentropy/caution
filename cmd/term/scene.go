@@ -84,7 +84,7 @@ vec4 effect(vec2 uv) {
   return vec4(col * 0.8, 1.0);
 }`, nil, true)
 
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		x := 32 + float32(i)*110
 		r := gfx.R(x, 452, 80, 56)
 		dl.Shadow(r, gfx.Hex("#000000a0"), float32(4+i*8), gfx.CornerRadius(10), 0, 6)

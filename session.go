@@ -296,8 +296,6 @@ func normalizeCombo(combo string) string {
 }
 
 func (s *Session) run(mount MountFunc, first *websocket.Conn) {
-	s.upMu.Lock()
-	s.upMu.Unlock()
 	defer func() {
 		if s.conn != nil {
 			_ = s.conn.Close()

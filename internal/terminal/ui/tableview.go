@@ -546,7 +546,7 @@ func (t *TableView) selectRow(row int) {
 }
 
 func paintDisclosure(dl *gfx.DisplayList, x, cy float32, open bool) {
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		s := float32(9 - 2*i)
 		if open {
 			dl.Fill(gfx.R(x+(9-s)/2, cy-3+float32(i), s, 1), *Theme["inkDim"], gfx.Corners{})

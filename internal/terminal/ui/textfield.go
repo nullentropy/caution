@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -285,8 +286,7 @@ func (t *TextField) undoEdit() {
 	t.undo[len(t.undo)-1] = tfStep{}
 	t.undo = t.undo[:len(t.undo)-1]
 	v := t.Value
-	for i := len(step.edits) - 1; i >= 0; i-- {
-		e := step.edits[i]
+	for _, e := range slices.Backward(step.edits) {
 		v = v[:e.at] + e.old + v[e.at+len(e.next):]
 	}
 	t.redo = append(t.redo, tfStep{step.edits, t.selStart, t.selEnd})

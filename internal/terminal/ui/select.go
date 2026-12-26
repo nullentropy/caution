@@ -64,7 +64,7 @@ func (s *Select) PaintSelf(dl *gfx.DisplayList) {
 func paintChevron(dl *gfx.DisplayList, b gfx.Rect) {
 	cx := float32(math.Floor(float64(b.X + b.W - 15)))
 	cy := float32(math.Floor(float64(b.Y + b.H/2)))
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		w := float32(9 - 2*i)
 		dl.Fill(gfx.R(cx-w/2, cy-3+float32(i), w, 1), *Theme["inkDim"], gfx.Corners{})
 	}

@@ -149,7 +149,7 @@ func TestEditModel(t *testing.T) {
 	}
 	r := rand.New(rand.NewSource(3))
 	var m runeField
-	for step := 0; step < 6000; step++ {
+	for step := range 6000 {
 		what := "type"
 		switch n := r.Intn(10); {
 		case n < 5:

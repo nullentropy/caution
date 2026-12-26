@@ -15,7 +15,7 @@ func TestMeasureAppend(t *testing.T) {
 	shape := func(_ int, sub string) *Run { return sh.Shape(f, 2, sub) }
 	inc := NewMeasurer(shape, nil)
 	s := ""
-	for i := 0; i < 300; i++ {
+	for i := range 300 {
 		s += "word\tx "
 		if i%40 == 0 {
 			s += "\n"

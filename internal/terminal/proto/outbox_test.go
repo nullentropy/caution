@@ -136,7 +136,7 @@ func (c *slowConn) WriteMessage(data []byte) error {
 func (c *slowConn) SetWriteDeadline(time.Time) error { return nil }
 
 func TestLocalSlowServer(t *testing.T) {
-	c := &slowConn{closeConn: closeConn{closed: make(chan struct{})}, gate: make(chan struct{})}
+	c := &slowConn{closed: make(chan struct{}), gate: make(chan struct{})}
 	s := &Session{ui: ui.New(), conn: c, local: true}
 	for i := range outboxCap + 500 {
 		s.Event(1, wire.EvClick, i)

@@ -93,7 +93,7 @@ type shotInput struct {
 
 func parseShotInputs(s string) ([]shotInput, error) {
 	var out []shotInput
-	for _, part := range strings.Split(s, ";") {
+	for part := range strings.SplitSeq(s, ";") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

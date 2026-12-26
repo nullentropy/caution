@@ -59,7 +59,7 @@ func newParityScene() *parityScene {
 		{Kind: "fill", Weight: 1, Align: "stretch"},
 	}
 	s.split.Add(s.grid)
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		s.grid.Add(NewLabel(fmt.Sprintf("field %d", i), font, nil))
 		s.grid.Add(NewTextField())
 	}
@@ -78,7 +78,7 @@ func newParityScene() *parityScene {
 	s.vstack.Anchors = &Anchors{Left: f32p(0), Right: f32p(0), Top: f32p(0)}
 	s.vstack.Padding = 8
 	s.scroll.Add(s.vstack)
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		row := NewHStack()
 		row.StackSize = StackSize{Kind: "fixed", Px: 28}
 		s.vstack.Add(row)

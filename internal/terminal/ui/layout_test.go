@@ -380,7 +380,7 @@ func TestReflowSlide(t *testing.T) {
 	}
 
 	prev := c.Base().Bounds.Y
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		layout(u, root, 200, 400)
 		u.animWalk(root, 0.02)
 		y := c.Base().Bounds.Y
@@ -417,7 +417,7 @@ func TestInsertFade(t *testing.T) {
 	if fr := inserted.Base().still().fadeR; fr <= 0 || fr >= 1 {
 		t.Fatalf("inserted widget fadeR = %g; want mid-fade in (0,1)", fr)
 	}
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		layout(u, root, 200, 100)
 		u.animWalk(root, 0.02)
 	}

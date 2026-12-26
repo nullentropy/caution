@@ -1134,7 +1134,7 @@ func (r *Renderer) placeQuads(run *text.Run, tr *gfx.TextRun, dpr float32) *text
 		}
 		q = run.Quads
 	}
-	for try := 0; try < 2; try++ {
+	for range 2 {
 		q.Items = q.Items[:0]
 		reset := false
 		for _, g := range run.Glyphs {

@@ -267,7 +267,7 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 	run.Glyphs = make([]Placed, 0, total)
 	for _, li := range visualOrder(inputs, di.DirectionLTR) {
 		for _, g := range outs[li].Glyphs {
-			if runes[g.ClusterIndex] == '\t' {
+			if runes[g.TextIndex()] == '\t' {
 				// fonts have no tab glyph and harfbuzz would draw .notdef
 				if space == nil {
 					space = s.Shape(f, dpr, " ")
@@ -276,7 +276,7 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 				run.Glyphs = append(run.Glyphs, Placed{
 					GID:     space.Glyphs[0].GID,
 					X:       x,
-					Cluster: g.ClusterIndex,
+					Cluster: g.TextIndex(),
 					Face:    space.Glyphs[0].Face,
 				})
 				pen = fixed.Int26_6(NextTabStop(x, space.Width*TabSize)*dpr*64 + 0.5)
@@ -285,10 +285,10 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 			run.Glyphs = append(run.Glyphs, Placed{
 				GID:     g.GlyphID,
 				X:       fixed2f(pen+g.XOffset) / dpr,
-				Cluster: g.ClusterIndex,
+				Cluster: g.TextIndex(),
 				Face:    inputs[li].Face,
 			})
-			pen += g.XAdvance
+			pen += g.Advance
 		}
 	}
 	run.Width = fixed2f(pen) / dpr

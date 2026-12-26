@@ -66,7 +66,7 @@ func runLeaks() error {
 		dev.Present()
 	}
 
-	for i := 0; i < 150; i++ {
+	for i := range 150 {
 		draw(float32(320+i*2), float32(240+i))
 	}
 	layers, _, progs := r.PoolSizes()
@@ -75,7 +75,7 @@ func runLeaks() error {
 		return fmt.Errorf("layer pool retained %d textures across a resize storm - the per-size leak is back", layers)
 	}
 
-	for i := 0; i < 150; i++ {
+	for i := range 150 {
 		frag := fmt.Sprintf("vec4 effect(vec2 uv) { const float k = %d.0; return vec4(uv * (k / 150.0), 0.5, 1.0); }", i)
 		if i%10 == 9 {
 			frag = fmt.Sprintf("vec4 effect(vec2 uv) { syntax error %d }", i)
@@ -93,7 +93,7 @@ func runLeaks() error {
 	burst := ui.NewPanel()
 	burst.Frame = &gfx.Rect{X: 0, Y: 0, W: 600, H: 389}
 	y := float32(0)
-	for i := 0; i < 300; i++ {
+	for i := range 300 {
 		row := ui.NewPanel()
 		row.Frame = &gfx.Rect{X: 0, Y: y, W: 600, H: float32(40 + i)}
 		row.Bg = ui.Theme["panel"]
@@ -112,7 +112,7 @@ func runLeaks() error {
 	if bytes > 64<<20 {
 		return fmt.Errorf("layer pool holds %d MB after a burst - the byte cap is not holding", bytes>>20)
 	}
-	for i := 0; i < 70; i++ {
+	for range 70 {
 		u.InvalidateAll()
 		draw(620, 389)
 	}

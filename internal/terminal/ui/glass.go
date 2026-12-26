@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"time"
 
 	"github.com/nullentropy/caution/internal/terminal/gfx"
@@ -154,8 +155,8 @@ func (g *Glass) deepestAt(w Widget, x, y float32) Widget {
 	if b.Clips && !inside {
 		return nil
 	}
-	for i := len(b.Kids) - 1; i >= 0; i-- {
-		if hit := g.deepestAt(b.Kids[i], x, y); hit != nil {
+	for _, kid := range slices.Backward(b.Kids) {
+		if hit := g.deepestAt(kid, x, y); hit != nil {
 			return hit
 		}
 	}

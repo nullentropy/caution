@@ -49,7 +49,7 @@ func randomBytes(r *rand.Rand) string {
 func TestPatchBytes(t *testing.T) {
 	r := rand.New(rand.NewSource(7))
 	var w patchWriter
-	for i := 0; i < 20000; i++ {
+	for i := range 20000 {
 		s := randomBytes(r)
 		want, _ := json.Marshal(s)
 		got := appendString(nil, s)
@@ -94,7 +94,7 @@ func TestPatchBytes(t *testing.T) {
 		map[string]float64{"u_b": 2, "u_a": 1e-7}, map[string]float64(nil), ownUniforms{"z": -1, "a": 0.5}, ownUniforms{},
 		floatArrays{"h": {1, 2.5, 3}}, []TermRun(nil), cursors[0], cursors[1], cursors[2],
 	}
-	for i := 0; i < 300; i++ {
+	for i := range 300 {
 		var ops, ref []any
 		for n := 1 + r.Intn(6); n > 0; n-- {
 			id := r.Intn(5000)
@@ -141,13 +141,13 @@ func TestPatchBytes(t *testing.T) {
 func TestPatchReuse(t *testing.T) {
 	var labels []*LabelNode
 	root := VStack()
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		l := Label("")
 		labels = append(labels, l)
 		root.Add(l)
 	}
 	s := liveSession(root)
-	for round := 0; round < 3; round++ {
+	for round := range 3 {
 		var ref []any
 		for i, l := range labels[:40-15*round] {
 			l.SetText("draft")

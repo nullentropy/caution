@@ -19,8 +19,8 @@ func Default() *image.RGBA {
 	)
 	tile := [4]uint8{0x16, 0x18, 0x1d, 0xff}
 	rings := [][3]uint8{{0x4f, 0x8c, 0xff}, {0xa7, 0x8b, 0xfa}, {0x22, 0xc5, 0x5e}, {0x16, 0x18, 0x1d}}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := range size {
+		for x := range size {
 			px := math.Max(math.Abs(float64(x)+0.5-cx)-(cx-inset-radius), 0)
 			py := math.Max(math.Abs(float64(y)+0.5-cy)-(cy-inset-radius), 0)
 			d := math.Hypot(px, py) - radius

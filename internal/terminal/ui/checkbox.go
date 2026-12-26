@@ -91,7 +91,7 @@ func (c *Checkbox) OnHoverChange(h bool) {
 func PaintCheck(dl *gfx.DisplayList, cx, cy float32, c gfx.Color) {
 	cx = float32(math.Floor(float64(cx)))
 	cy = float32(math.Floor(float64(cy)))
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		y := cy - 1 + float32(i)
 		if i > 2 {
 			y = cy + 3 - float32(i)

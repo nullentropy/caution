@@ -89,7 +89,7 @@ func build(sh *text.Shaper) *scene {
 	s.pane.Animate = true
 	root.Add(s.pane)
 
-	for i := 0; i < 24; i++ {
+	for i := range 24 {
 		row := ui.NewPanel()
 		row.Frame = &gfx.Rect{X: 20, Y: float32(270 + i*8), W: 640, H: 7}
 		row.Bg = ui.Theme["panelAlt"]
@@ -301,7 +301,7 @@ func bench(bg gfx.Color, fbo gpu.Texture) error {
 	root := ui.NewPanel()
 	root.Bg = ui.Theme["bg"]
 	var first *ui.Label
-	for i := 0; i < benchRows; i++ {
+	for i := range benchRows {
 		y := float32(20 + i*5)
 		p := ui.NewPanel()
 		p.Frame = &gfx.Rect{X: 20, Y: y, W: W - 40, H: 4}
@@ -324,7 +324,7 @@ func bench(bg gfx.Color, fbo gpu.Texture) error {
 	if err != nil {
 		return err
 	}
-	a := build()
+	build()
 	root.Base().Bounds.Y += 3
 	for _, k := range root.Base().Kids {
 		k.Base().Frame.Y += 3
@@ -335,14 +335,14 @@ func bench(bg gfx.Color, fbo gpu.Texture) error {
 		k.Base().Frame.Y -= 3
 	}
 	u.InvalidateAll()
-	a = build()
+	a := build()
 	first.Text = "row 0 - PATCHED"
 	first.InvalidateWidget()
 	near := build()
 
 	timeIt := func(n int, lists ...*gfx.DisplayList) time.Duration {
 		start := time.Now()
-		for i := 0; i < n; i++ {
+		for i := range n {
 			r.Render(lists[i%len(lists)], bg, frame(fbo, float32(i)))
 			dev.Present()
 		}

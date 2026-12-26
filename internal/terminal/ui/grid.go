@@ -69,7 +69,7 @@ func (g *Grid) LayoutChildren() {
 	}
 	cells, rows := g.cells(g.place(), g.Bounds.W)
 	ys := make([]float32, len(rows)+1)
-	for i := 0; i < len(rows); i++ {
+	for i := range rows {
 		ys[i+1] = ys[i] + rows[i] + g.RowGap
 	}
 	for _, c := range cells {
@@ -88,7 +88,7 @@ func (g *Grid) cells(placed []gridPlaced, gw float32) ([]gridCell, []float32) {
 	n := len(g.Columns)
 	widths := g.columnWidths(placed, gw)
 	xs := make([]float32, n+1)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		xs[i+1] = xs[i] + widths[i] + g.ColGap
 	}
 	out := make([]gridCell, 0, len(placed))
@@ -181,13 +181,7 @@ func (g *Grid) place() []gridPlaced {
 	out := make([]gridPlaced, 0, len(g.Kids))
 	row, col := 0, 0
 	for _, child := range g.Kids {
-		span := child.Base().GridSpan
-		if span < 1 {
-			span = 1
-		}
-		if span > n {
-			span = n
-		}
+		span := min(max(child.Base().GridSpan, 1), n)
 		if col+span > n {
 			row++
 			col = 0

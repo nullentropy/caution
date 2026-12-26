@@ -488,7 +488,7 @@ func (r *RichText) lineBoundaries(l *richLayout, ln richLine) (xs []float32, bos
 		n := utf8.RuneCountInString(s)
 		rx := runeBoundaryXs(r.UI.Measure(l.fonts[f.span], s), n)
 		bo := f.start
-		for i := 0; i < n; i++ {
+		for i := range n {
 			xs = append(xs, f.x+rx[i])
 			bos = append(bos, bo)
 			_, sz := utf8.DecodeRuneInString(r.text[bo:])

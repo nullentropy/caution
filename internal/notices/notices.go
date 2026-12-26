@@ -430,7 +430,7 @@ func copyrightComment(src string) (string, error) {
 			continue
 		}
 		var lines []string
-		for _, l := range strings.Split(block, "\n") {
+		for l := range strings.SplitSeq(block, "\n") {
 			l = strings.TrimPrefix(strings.TrimSpace(l), "*")
 			lines = append(lines, strings.TrimPrefix(l, " "))
 		}

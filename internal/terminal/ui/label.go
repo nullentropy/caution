@@ -395,7 +395,7 @@ func (l *Label) byteAtPoint(x, y float32) int {
 	xs := runeBoundaryXs(run, utf8.RuneCountInString(lineText))
 	best := nearestBoundary(xs, x-l.Bounds.X)
 	bo := ln.Start
-	for i := 0; i < best; i++ {
+	for range best {
 		_, sz := utf8.DecodeRuneInString(l.Text[bo:])
 		bo += sz
 	}

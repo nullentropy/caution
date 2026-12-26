@@ -33,7 +33,7 @@ func TestAutoreleasePool(t *testing.T) {
 		t.Fatalf("child: %v\n%s", err, out)
 	}
 	var thread string
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if rest, ok := strings.CutPrefix(line, "thread "); ok {
 			thread = "(" + rest + ")"
 		}
@@ -41,7 +41,7 @@ func TestAutoreleasePool(t *testing.T) {
 	if thread == "" {
 		t.Fatalf("child printed no thread id:\n%s", out)
 	}
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		if strings.Contains(line, "no pool in place") && strings.Contains(line, thread) {
 			t.Fatalf("objects autoreleased with no pool on the calling thread: %s", line)
 		}

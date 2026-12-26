@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"math"
 	"time"
 	"unicode"
@@ -456,9 +457,7 @@ func (t *TermGrid) mouse(kind string, x, y float32, extra map[string]any) {
 	}
 	c, r := t.cellAt(x, y)
 	v := map[string]any{"kind": kind, "x": c, "y": r, "button": 1}
-	for k, val := range extra {
-		v[k] = val
-	}
+	maps.Copy(v, extra)
 	t.OnMouse(v)
 }
 

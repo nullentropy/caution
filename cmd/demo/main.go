@@ -196,8 +196,8 @@ func makeAvatar() []byte {
 		{R: 0x16, G: 0x18, B: 0x1d, A: 0xff},
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := range size {
+		for x := range size {
 			d := math.Hypot(float64(x)+0.5-center, float64(y)+0.5-center)
 			if d > center {
 				continue
@@ -215,7 +215,7 @@ func makeTones() map[string][]byte {
 		const rate = 48000
 		n := rate * ms / 1000
 		var pcm bytes.Buffer
-		for i := 0; i < n; i++ {
+		for i := range n {
 			t := float64(i) / rate
 			env := math.Exp(-t*18) * math.Min(1, float64(i)/200)
 			binary.Write(&pcm, binary.LittleEndian, int16(math.Sin(2*math.Pi*hz*t)*env*9000))

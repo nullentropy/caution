@@ -48,7 +48,7 @@ func TestUpdateNoBlock(t *testing.T) {
 	done := make(chan struct{})
 	sess.Update(func() {
 		go func() {
-			for i := 0; i < 10000; i++ {
+			for range 10000 {
 				sess.Update(func() {})
 			}
 			close(done)
