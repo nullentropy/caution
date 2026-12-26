@@ -1,8 +1,9 @@
 #import <Cocoa/Cocoa.h>
 
-void cautionFullscreenChanged(int on);
+void cautionFullscreenChanged(void *nswindow, int on);
 
 static int toolbarStyle;
+static void *toolbarWindow;
 
 static void applyToolbar(NSWindow *w, int style) {
 	if (style <= 0) {
@@ -21,6 +22,7 @@ void caution_custom_titlebar(void *nswindow, int style, double width, double hei
 	w.titlebarAppearsTransparent = YES;
 	w.titleVisibility = NSWindowTitleHidden;
 	toolbarStyle = style;
+	toolbarWindow = nswindow;
 	applyToolbar(w, style);
 
 	NSScreen *screen = w.screen ? w.screen : NSScreen.mainScreen;
@@ -45,13 +47,19 @@ void caution_watch_fullscreen(void *nswindow) {
 		// fullscreen has no traffic lights to center and AppKit would park
 		// the toolbar over our titlebar
 		w.toolbar = nil;
-		cautionFullscreenChanged(1);
+		cautionFullscreenChanged(nswindow, 1);
 	}];
 	[nc addObserverForName:NSWindowDidExitFullScreenNotification
 	                object:w
 	                 queue:nil
 	            usingBlock:^(NSNotification *note) {
-		applyToolbar(w, toolbarStyle);
-		cautionFullscreenChanged(0);
+		if (nswindow == toolbarWindow) applyToolbar(w, toolbarStyle);
+		cautionFullscreenChanged(nswindow, 0);
 	}];
+}
+
+void caution_set_fullscreen(void *nswindow, int on) {
+	NSWindow *w = (__bridge NSWindow *)nswindow;
+	BOOL full = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
+	if (full != (on != 0)) [w toggleFullScreen:nil];
 }

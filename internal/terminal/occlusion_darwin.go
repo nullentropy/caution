@@ -4,7 +4,7 @@ package terminal
 
 /*
 #cgo LDFLAGS: -framework Cocoa
-int caution_watch_occlusion(void *nswindow);
+int caution_watch_occlusion(void *nswindow, int observe);
 */
 import "C"
 
@@ -14,16 +14,18 @@ import (
 	"github.com/go-gl/glfw/v3.3/glfw"
 )
 
-var onOcclusion func(visible bool)
+var onOcclusion = map[unsafe.Pointer]func(visible bool){}
 
 //export cautionOcclusionChanged
-func cautionOcclusionChanged(visible C.int) {
-	if onOcclusion != nil {
-		onOcclusion(visible != 0)
+func cautionOcclusionChanged(win unsafe.Pointer, visible C.int) {
+	if fn := onOcclusion[win]; fn != nil {
+		fn(visible != 0)
 	}
 }
 
 func watchOcclusion(win *glfw.Window, fn func(visible bool)) bool {
-	onOcclusion = fn
-	return C.caution_watch_occlusion(unsafe.Pointer(win.GetCocoaWindow())) != 0
+	p := win.GetCocoaWindow()
+	_, again := onOcclusion[p]
+	onOcclusion[p] = fn
+	return C.caution_watch_occlusion(p, cbool(!again)) != 0
 }

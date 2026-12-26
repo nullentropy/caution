@@ -118,6 +118,9 @@ const (
 	EvSystem     Event = "system"
 	EvWarn       Event = "warn"
 	EvCapture    Event = "capture"
+
+	EvFrame        Event = "frame"
+	EvWindowClosed Event = "window-closed"
 )
 
 type DropPhase string
@@ -164,6 +167,9 @@ const (
 	OpZoom      Op = "zoom"
 	OpTextScale Op = "text-scale"
 	OpCapture   Op = "capture"
+
+	OpOpenWindow Op = "open-window"
+	OpFrame      Op = "frame"
 )
 
 const (
@@ -177,15 +183,17 @@ const (
 	CapVideo        = "video"
 	CapVideoHeaders = "videoheaders"
 
-	CapZoom      = "zoom"
-	CapTextScale = "textscale"
-	CapFontFaces = "fontfaces"
-	CapCapture   = "capture"
+	CapZoom       = "zoom"
+	CapTextScale  = "textscale"
+	CapFontFaces  = "fontfaces"
+	CapCapture    = "capture"
+	CapFullscreen = "fullscreen"
+	CapWindows    = "windows"
 )
 
 var Caps = []string{
 	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock,
-	CapZoom, CapTextScale, CapFontFaces, CapCapture,
+	CapZoom, CapTextScale, CapFontFaces, CapCapture, CapFullscreen, CapWindows,
 }
 
 const DeflateFrom = 1024
@@ -250,6 +258,8 @@ const (
 	WindowShow           Window = "show"
 	WindowQuit           Window = "quit"
 	WindowInterceptClose Window = "intercept-close"
+	WindowFullscreen     Window = "fullscreen"
+	WindowWindowed       Window = "windowed"
 )
 
 const (

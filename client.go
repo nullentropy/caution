@@ -157,7 +157,7 @@ func oneShots(ops []any) []any {
 	var keep []any
 	for _, op := range ops {
 		switch o := op.(type) {
-		case requestOp, saveOp:
+		case requestOp, saveOp, openWindowOp:
 			keep = append(keep, op)
 		case cmdOp:
 			if o.Cmd == wire.CmdBounds {

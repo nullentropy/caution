@@ -112,6 +112,15 @@ type Session struct {
 
 	capture   func(chord string)
 	captureID int
+
+	fullscreenAsk wire.Window
+
+	host    *Session
+	win     *Window
+	windows []*Window
+	group   []*Session
+	msgs    chan clientMsg
+	dead    chan *websocket.Conn
 }
 
 func (s *Session) Identity() any          { return s.identity }
@@ -122,6 +131,14 @@ func (s *Session) Update(fn func()) {
 	case <-s.done:
 		return
 	default:
+	}
+	if s.host != nil {
+		s.host.Update(func() {
+			if !s.ended {
+				s.safely("update", fn)
+			}
+		})
+		return
 	}
 	s.upMu.Lock()
 	s.updates = append(s.updates, fn)
@@ -140,8 +157,16 @@ func (s *Session) takeUpdates() []func() {
 	return fns
 }
 
-func (s *Session) Done() <-chan struct{}          { return s.done }
-func (s *Session) Close()                         { s.closed.Do(func() { close(s.closing) }) }
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+func (s *Session) Close() {
+	if s.win != nil {
+		s.Update(s.win.end)
+		return
+	}
+	s.closed.Do(func() { close(s.closing) })
+}
+
 func (s *Session) Viewport() (w, h float64)       { return s.vw, s.vh }
 func (s *Session) OnResize(fn func(w, h float64)) { s.onResize = fn }
 
@@ -286,7 +311,77 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 		s.ended = true
 		s.dropPending()
 	}()
+	defer s.closeWindows()
 
+	s.msgs = make(chan clientMsg, 16)
+	s.dead = make(chan *websocket.Conn, 4)
+	s.start(mount, first)
+	s.flush()
+	var expire <-chan time.Time
+	for {
+		s.waiting.Store(true)
+		select {
+		case m := <-s.msgs:
+			s.waiting.Store(false)
+			if t := m.to; !t.ended {
+				t.safely("event handler", func() { t.dispatch(m) })
+			}
+			s.flushAll()
+		case <-s.wake:
+			s.waiting.Store(false)
+			for _, fn := range s.takeUpdates() {
+				s.safely("update", fn)
+			}
+			s.flushAll()
+		case a := <-s.conns:
+			s.waiting.Store(false)
+			t := a.sess
+			switch {
+			case t.ended:
+				refuse(a.conn)
+				continue
+			case t == s:
+				expire = nil
+				t.resume(a)
+			case t.mounted:
+				t.resume(a)
+			default:
+				t.openWith(a)
+			}
+			s.flushAll()
+		case c := <-s.dead:
+			s.waiting.Store(false)
+			t := s.connOwner(c)
+			if t == nil {
+				continue
+			}
+			_ = t.conn.Close()
+			t.conn = nil
+			t.drop.reset()
+			t.dropPending()
+			s.flushAll()
+			if t.win != nil {
+				t.win.expire()
+			} else {
+				expire = time.After(s.grace)
+			}
+			clog.L.Info().Msgf("caution: session %d disconnected - resumable for %s", t.sid, t.grace)
+		case <-expire:
+			return
+		case <-s.closing:
+			return
+		}
+	}
+}
+
+func (s *Session) loop() *Session {
+	if s.host != nil {
+		return s.host
+	}
+	return s
+}
+
+func (s *Session) start(mount MountFunc, first *websocket.Conn) {
 	// requests made in mount go to the first connection
 	s.conn = first
 	s.safely("mount", func() { s.root = baseOf(mount(s)) })
@@ -295,100 +390,106 @@ func (s *Session) run(mount MountFunc, first *websocket.Conn) {
 	}
 	s.attach(s.root)
 	s.mounted = true
+	s.adopt(first, -1)
+}
 
-	msgs := make(chan clientMsg, 16)
-	dead := make(chan *websocket.Conn, 4)
-	pump := func(c *websocket.Conn) {
-		go func() {
-			for {
-				var m clientMsg
-				if err := readClientMsg(c, &m); err != nil {
-					dead <- c
-					return
+func (s *Session) pump(c *websocket.Conn) {
+	h := s.loop()
+	go func() {
+		for {
+			var m clientMsg
+			if err := readClientMsg(c, &m); err != nil {
+				select {
+				case h.dead <- c:
+				case <-h.done:
 				}
-				m.from = c
-				msgs <- m
+				return
 			}
-		}()
-	}
-	adopt := func(c *websocket.Conn, resumeSeq int) {
-		old := s.conn
-		if old != nil && old != c {
-			_ = old.Close()
-		}
-		c.SetReadLimit(maxClientMsg)
-		// a callback that retries from dropPending has to land on the new connection
-		s.conn = c
-		if old != c {
-			s.dropPending()
-		}
-		s.drop.reset()
-		if resumeSeq >= 0 && resumeSeq == s.seq {
-			if err := writeJSON(c, map[string]any{"t": wire.MsgResume, "seq": s.seq}); err != nil {
-				clog.L.Info().Msgf("caution: session %d resume ack failed: %v", s.sid, err)
+			m.from, m.to = c, s
+			select {
+			case h.msgs <- m:
+			case <-h.done:
+				return
 			}
-		} else {
-			s.sendMount()
 		}
-		pump(c)
-	}
+	}()
+}
 
-	adopt(first, -1)
+func (s *Session) adopt(c *websocket.Conn, resumeSeq int) {
+	old := s.conn
+	if old != nil && old != c {
+		_ = old.Close()
+	}
+	c.SetReadLimit(maxClientMsg)
+	// a callback that retries from dropPending has to land on the new connection
+	s.conn = c
+	if old != c {
+		s.dropPending()
+	}
+	s.drop.reset()
+	if resumeSeq >= 0 && resumeSeq == s.seq {
+		if err := writeJSON(c, map[string]any{"t": wire.MsgResume, "seq": s.seq}); err != nil {
+			clog.L.Info().Msgf("caution: session %d resume ack failed: %v", s.sid, err)
+		}
+		s.queueAsks()
+	} else {
+		s.sendMount()
+	}
+	s.pump(c)
+}
+
+func (s *Session) resume(a adoptedConn) {
+	clog.L.Info().Msgf("caution: session %d resumed", s.sid)
+	if a.why != "" {
+		clog.L.Warn().Msgf("caution: session %d client asked for a remount: %.200q", s.sid, a.why)
+	}
+	s.caps = a.caps
+	s.adopt(a.conn, a.seq)
+	if a.system != nil {
+		s.safely("color scheme handler", func() { s.noteSystem(a.system) })
+	}
 	s.flush()
-	var expire <-chan time.Time
-	for {
-		s.waiting.Store(true)
-		select {
-		case m := <-msgs:
-			s.waiting.Store(false)
-			s.safely("event handler", func() { s.dispatch(m) })
-			s.flush()
-		case <-s.wake:
-			s.waiting.Store(false)
-			for _, fn := range s.takeUpdates() {
-				s.safely("update", fn)
-			}
-			s.flush()
-		case a := <-s.conns:
-			s.waiting.Store(false)
-			expire = nil
-			clog.L.Info().Msgf("caution: session %d resumed", s.sid)
-			if a.why != "" {
-				clog.L.Warn().Msgf("caution: session %d client asked for a remount: %.200q", s.sid, a.why)
-			}
-			s.caps = a.caps
-			adopt(a.conn, a.seq)
-			if a.system != nil {
-				s.safely("color scheme handler", func() { s.noteSystem(a.system) })
-			}
-			s.flush()
-			if a.vw > 0 && (a.vw != s.vw || a.vh != s.vh || a.dpr > 0 && a.dpr != s.dpr) {
-				s.vw, s.vh = a.vw, a.vh
-				if a.dpr > 0 {
-					s.dpr = a.dpr
-				}
-				if s.onResize != nil {
-					s.onResize(s.vw, s.vh)
-					s.flush()
-				}
-			}
-		case c := <-dead:
-			s.waiting.Store(false)
-			if c != s.conn {
-				continue
-			}
-			_ = s.conn.Close()
-			s.conn = nil
-			s.drop.reset()
-			s.dropPending()
-			s.flush()
-			expire = time.After(s.grace)
-			clog.L.Info().Msgf("caution: session %d disconnected - resumable for %s", s.sid, s.grace)
-		case <-expire:
-			return
-		case <-s.closing:
-			return
+	if a.vw > 0 && (a.vw != s.vw || a.vh != s.vh || a.dpr > 0 && a.dpr != s.dpr) {
+		s.vw, s.vh = a.vw, a.vh
+		if a.dpr > 0 {
+			s.dpr = a.dpr
 		}
+		if s.onResize != nil {
+			s.onResize(s.vw, s.vh)
+			s.flush()
+		}
+	}
+}
+
+func (s *Session) connOwner(c *websocket.Conn) *Session {
+	if s.conn == c {
+		return s
+	}
+	for _, t := range s.group {
+		if t.conn == c {
+			return t
+		}
+	}
+	return nil
+}
+
+func (s *Session) flushAll() {
+	s.flush()
+	for _, t := range s.group {
+		t.flush()
+	}
+}
+
+func (s *Session) queueAsks() {
+	if s.fullscreenAsk != "" {
+		if s.clientHas(wire.CapFullscreen, "SetFullscreen") {
+			s.window(s.fullscreenAsk)
+		}
+		s.fullscreenAsk = ""
+	}
+	if w := s.win; w != nil && w.frameAsk {
+		w.frameAsk = false
+		s.ops = append(s.ops, frameOp{Op: wire.OpFrame, Frame: w.frame})
 	}
 }
 
@@ -444,6 +545,16 @@ func (s *Session) sendMount() {
 		msg["shortcuts"] = s.shortcuts
 	}
 	s.mountCapture(msg)
+	if s.fullscreenAsk != "" {
+		if s.clientHas(wire.CapFullscreen, "SetFullscreen") {
+			msg["window"] = s.fullscreenAsk
+		}
+		s.fullscreenAsk = ""
+	}
+	if w := s.win; w != nil && w.frameAsk {
+		w.frameAsk = false
+		msg["frame"] = w.frame
+	}
 	if s.idleAfter > 0 {
 		msg["idle"] = s.idleAfter.Milliseconds()
 	}

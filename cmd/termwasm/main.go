@@ -147,7 +147,8 @@ func main() {
 	if v := host().Get("sid"); v.Type() == js.TypeString {
 		sid = v.String()
 	}
-	sess = proto.NewSession(u, proto.Config{
+	child = host().Get("child").Truthy()
+	cfg := proto.Config{
 		URL:  host().Get("url").String(),
 		Dial: dial,
 		SID:  sid,
@@ -167,6 +168,7 @@ func main() {
 			u.SetMenubar(proto.MenubarSpec(menus), func(id int) { sess.Event(0, wire.EvMenu, id) })
 		},
 		SetTitle:     setTitle,
+		Window:       window,
 		SetCookie:    func(raw string) { call("setCookie", raw) },
 		Preload:      r.Images.Preload,
 		PreloadSound: func(src string) { call("preloadSound", src) },
@@ -189,7 +191,17 @@ func main() {
 				u.Remeasure()
 			}
 		},
-	})
+		OpenWindow: func(token, title string, f [4]int) { call("openWindow", token, title, f[0], f[1], f[2], f[3]) },
+		Child:      child,
+	}
+	if child {
+		cfg.SetFrame = func(f [4]int) { call("setFrame", f[0], f[1], f[2], f[3]) }
+		cfg.Frame = func() [4]int {
+			v := call("frame")
+			return [4]int{v.Index(0).Int(), v.Index(1).Int(), v.Index(2).Int(), v.Index(3).Int()}
+		}
+	}
+	sess = proto.NewSession(u, cfg)
 
 	js.Global().Set("__cautionTerm", map[string]any{
 		"paint":        js.FuncOf(paint),
@@ -217,6 +229,8 @@ func main() {
 		"fileDrag":     js.FuncOf(fileDrag),
 		"fileDropCap":  js.FuncOf(fileDropCap),
 		"fileDrop":     js.FuncOf(fileDrop),
+		"windowClosed": js.FuncOf(windowClosed),
+		"frameChanged": js.FuncOf(frameChanged),
 	})
 	select {}
 }

@@ -16,6 +16,12 @@ protocol and platform
   height, so fill-derived sizes are wrong server-side. report the space the
   tree lays out in, and re-report when a later menu op adds or removes the
   bar.
+- window teardown. no gpu backend can release a device, so a closed native
+  window is hidden and reused and its gpu memory stays until exit. a Close
+  on gpu.Device and render.Renderer would let closeWindow destroy it.
+- popup close after an opener reload. the opener page polls the popup it
+  opened, so once that page reloads a closed popup is only noticed when its
+  own connection's resume grace runs out.
 
 auth
 

@@ -6,10 +6,14 @@ import (
 	"syscall/js"
 
 	"github.com/nullentropy/caution/internal/terminal/proto"
+	"github.com/nullentropy/caution/internal/terminal/ui"
 	"github.com/nullentropy/caution/wire"
 )
 
-var title, badge string
+var (
+	title, badge string
+	child        bool
+)
 
 func setTitle(t string) {
 	title = t
@@ -17,6 +21,35 @@ func setTitle(t string) {
 		t = "(" + badge + ") " + t
 	}
 	call("setTitle", t)
+}
+
+func window(cmd wire.Window) {
+	if cmd == wire.WindowQuit && child {
+		call("closeWindow")
+		return
+	}
+	if cmd != wire.WindowFullscreen && cmd != wire.WindowWindowed {
+		return
+	}
+	var done js.Func
+	done = js.FuncOf(func(_ js.Value, a []js.Value) any {
+		done.Release()
+		if msg := a[0].String(); msg != "" {
+			ui.WarnOnce("the browser refused fullscreen:", msg)
+		}
+		return nil
+	})
+	call("setFullscreen", cmd == wire.WindowFullscreen).Call("then", done)
+}
+
+func windowClosed(_ js.Value, a []js.Value) any {
+	sess.Event(0, wire.EvWindowClosed, a[0].String())
+	return nil
+}
+
+func frameChanged(js.Value, []js.Value) any {
+	sess.NoteFrame()
+	return nil
 }
 
 func clientRequest(req wire.ClientRequest, reply func(any, string)) {

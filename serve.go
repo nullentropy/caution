@@ -63,6 +63,8 @@ type adoptedConn struct {
 	system map[string]any
 	caps   clientCaps
 	why    string
+	sess   *Session
+	req    *http.Request
 }
 
 type clientMsg struct {
@@ -75,6 +77,7 @@ type clientMsg struct {
 	Row   *int       `json:"row"`
 	Key   string     `json:"key"`
 	from  *websocket.Conn
+	to    *Session
 }
 
 var (
@@ -90,7 +93,16 @@ func newToken(instance string) string {
 }
 
 func ResumeInstance(r *http.Request) string {
-	instance, _, ok := strings.Cut(r.URL.Query().Get("resume"), ".")
+	q := r.URL.Query()
+	token := q.Get("resume")
+	if token == "" {
+		token = q.Get("window")
+	}
+	return tokenInstance(token)
+}
+
+func tokenInstance(token string) string {
+	instance, _, ok := strings.Cut(token, ".")
 	if !ok {
 		return ""
 	}
@@ -193,7 +205,14 @@ func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
 		system := querySystem(r)
 		caps := queryCaps(r)
 		why := r.URL.Query().Get("why")
-		if tryResume(r, identity, adoptedConn{conn: conn, vw: vw, vh: vh, dpr: dpr, seq: -1, system: system, caps: caps, why: why}) {
+		a := adoptedConn{conn: conn, vw: vw, vh: vh, dpr: dpr, seq: -1, system: system, caps: caps, why: why, req: r}
+		if tryResume(r, identity, a) {
+			return
+		}
+		if token := r.URL.Query().Get("window"); token != "" {
+			if !claimWindow(token, identity, a) {
+				refuse(conn)
+			}
 			return
 		}
 		s := &Session{
@@ -231,6 +250,10 @@ func deny(w http.ResponseWriter, r *http.Request, up websocket.Upgrader) {
 	if err != nil {
 		return
 	}
+	refuse(conn)
+}
+
+func refuse(conn *websocket.Conn) {
 	_ = conn.WriteJSON(map[string]any{"t": wire.MsgDenied})
 	_ = conn.Close()
 }
@@ -248,6 +271,7 @@ func tryResume(r *http.Request, identity any, a adoptedConn) bool {
 	if n, err := strconv.Atoi(r.URL.Query().Get("seq")); err == nil {
 		a.seq = n
 	}
+	a.sess = s
 	select {
 	case s.conns <- a:
 		return true

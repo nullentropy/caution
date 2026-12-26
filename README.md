@@ -327,6 +327,10 @@ s.OnFullscreen(func(on bool) {
 })
 ```
 
+`s.SetFullscreen(true)` makes the window fullscreen. `OnFullscreen` reports
+changes and `s.Fullscreen()` returns the current state. Browsers only allow
+it right after a click or key press.
+
 `s.OnFocus(func(focused bool))` reports the window gaining and losing focus.
 A hidden browser tab counts as unfocused. `s.Focused()` holds the last known
 state.
@@ -532,6 +536,29 @@ points.
 code at 1.32 times its size. Text scale multiplies with zoom, and
 `s.MeasureText` uses it. Both settings survive a reconnect.
 
+## Windows
+
+`s.OpenWindow` opens another window with its own session:
+
+```go
+w, err := s.OpenWindow(caution.WindowOptions{Title: "Review", W: 720, H: 480},
+    func(ws *caution.Session) caution.Node { return reviewView(ws) })
+if err != nil {
+    return // caution.ErrNoWindows: this client can't open windows
+}
+w.OnClose(dockReview)
+```
+
+The new session runs on the same goroutine as the opener, so handlers can
+change nodes in both. It starts with the opener's theme, fonts, zoom and
+text scale. Leave `X`, `Y`, `W` or `H` at 0 for a default. `w.SetFrame`
+moves and resizes the window, and `w.OnFrame` reports when the user does.
+`w.Close()` closes it, and `OnClose` fires however it closes. Closing the
+opener closes its windows.
+
+In the browser the window opens as a popup. If the browser blocks it, the
+page shows a link to open it.
+
 ## Glass
 
 `caution.Glass()` is a transparent pointer-capture surface for custom
@@ -680,6 +707,29 @@ families separately, and a sound plays through its own op:
 {"op": "sounds", "tokens": {"press": "/assets/click.wav"}}
 ```
 
+Zoom, text scale, key capture and fullscreen are session ops as well, and a
+font src ending in `#n` names face n of a collection:
+
+```jsonc
+{"op": "zoom", "zoom": 1.25}
+{"op": "text-scale", "scale": [1.1, 1.2]}
+{"op": "capture", "id": 3}
+{"op": "window", "value": "fullscreen"}
+```
+
+Opening a window sends the opener a one-time token. The new window connects
+with `window=<token>` in its query, and the server takes it only from the
+opener's identity. A `frame` op moves and resizes the window:
+
+```jsonc
+{"op": "open-window", "token": "c0ffee…", "title": "Review", "frame": [0, 0, 720, 480]}
+{"op": "frame", "frame": [200, 160, 720, 480]}
+```
+
+A client lists the features it supports in the `caps` query parameter of
+its connection, and the server sends these ops only to clients that list
+them.
+
 A text node's `font` prop and a span's `font` field name a family. The
 first mount that names fonts is applied once they load or three seconds
 pass, whichever comes first.
@@ -708,10 +758,13 @@ Each event carries the last patch seq the client applied.
 {"t": "ev", "id": 0, "ev": "aux", "value": 4, "seq": 2}
 {"t": "ev", "id": 0, "ev": "fullscreen", "value": true, "seq": 2}
 {"t": "ev", "id": 0, "ev": "capture", "value": {"id": 3, "chord": "cmd+k"}, "seq": 2}
+{"t": "ev", "id": 0, "ev": "frame", "value": {"x": 200, "y": 160, "w": 720, "h": 480}, "seq": 2}
+{"t": "ev", "id": 0, "ev": "window-closed", "value": "c0ffee…", "seq": 2}
 ```
 
 Node id 0 means the session owns the event, not a widget, as with a menu pick
-or a viewport resize.
+or a viewport resize. An opener sends `window-closed` with the token of a
+window that closed or never opened.
 
 ### Rules
 

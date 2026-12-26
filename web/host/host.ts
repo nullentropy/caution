@@ -4,6 +4,7 @@ import { Funnel } from './funnel';
 import { attachInput } from './input';
 import { SemanticsMirror } from './semantics';
 import { FRAME_DAMAGE, FRAME_PARTIAL, HostCallbacks, WasmTerm } from './wasm';
+import { openWindow, watchFrame, windowToken } from './windows';
 
 const CURSORS: Record<string, string> = {
   '': 'default',
@@ -66,6 +67,7 @@ export class Host {
     window.addEventListener('resize', () => this.invalidate());
     const fps = Number(new URLSearchParams(location.search).get('fps'));
     if (Number.isFinite(fps) && fps > 0) this.maxFps = fps;
+    if (windowToken) watchFrame(term);
     this.invalidate();
   }
 
@@ -142,14 +144,18 @@ export function hostCallbacks(
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextrestored', () => host?.invalidate());
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const sidKey = windowToken ? `caution:sid:${windowToken}` : 'caution:sid';
   const sounds = new SoundStore();
   let host: Host | null = null;
   let pendingInvalidate = false;
   let lastCursor = '';
   return {
     gl,
-    url: `${proto}://${location.host}/ws`,
-    sid: sessionStorage.getItem('caution:sid'),
+    url: windowToken
+      ? `${proto}://${location.host}/ws?window=${encodeURIComponent(windowToken)}`
+      : `${proto}://${location.host}/ws`,
+    sid: sessionStorage.getItem(sidKey),
+    child: windowToken != null,
     bind(h) {
       host = h;
       if (pendingInvalidate) h.invalidate();
@@ -166,6 +172,15 @@ export function hostCallbacks(
     },
     setTitle(title) {
       document.title = title;
+    },
+    async setFullscreen(on) {
+      try {
+        if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+        if (!on && document.fullscreenElement) await document.exitFullscreen();
+        return '';
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
     },
     setCookie(raw) {
       document.cookie = raw;
@@ -185,7 +200,7 @@ export function hostCallbacks(
     play: (src, loop) => sounds.play(src, loop),
     stop: (src) => sounds.stop(src || undefined),
     mounted(sid) {
-      if (sid) sessionStorage.setItem('caution:sid', sid);
+      if (sid) sessionStorage.setItem(sidKey, sid);
       probe().mounted = true;
     },
     bundle(hash) {
@@ -194,5 +209,12 @@ export function hostCallbacks(
       sessionStorage.setItem('caution:reloaded', hash);
       location.reload();
     },
+    openWindow,
+    setFrame(x, y, w, h) {
+      if (w > 0 && h > 0) resizeTo(w + outerWidth - innerWidth, h + outerHeight - innerHeight);
+      moveTo(x, y);
+    },
+    frame: () => [screenX, screenY, innerWidth, innerHeight],
+    closeWindow: () => window.close(),
   };
 }

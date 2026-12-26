@@ -12,7 +12,6 @@ import (
 
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
-	"github.com/nullentropy/caution/internal/terminal/pacer"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/ui"
@@ -259,12 +258,14 @@ func (f *frameLoop) loopWait() loopWait {
 	}
 }
 
-func armPacer(w loopWait) {
-	if d, ok := pacerDelay(w); ok {
-		pacer.Arm(d)
-	} else {
-		pacer.Idle()
+func (f *frameLoop) wait() (time.Duration, bool) {
+	if d, ok := nextStep(f.loopWait()); ok {
+		return d, true
 	}
+	if f.r.Held() > 0 {
+		return max(render.TrimAfter-time.Since(f.lastDraw), time.Millisecond), true
+	}
+	return 0, false
 }
 
 func (f *frameLoop) step() {
@@ -287,31 +288,6 @@ func (f *frameLoop) step() {
 		f.fullDraw()
 	} else if f.animatingVisibly() && f.animDue() && !f.partialDraw() {
 		f.fullDraw()
-	}
-}
-
-func (f *frameLoop) run() {
-	f.live = true
-	pacer.Install(func(nested bool) {
-		if nested {
-			drainPool(f.step)
-		}
-		armPacer(f.loopWait())
-	})
-	for !f.win.ShouldClose() {
-		drainPool(f.step)
-		w := f.loopWait()
-		armPacer(w)
-		switch d, ok := nextStep(w); {
-		case !ok && f.r.Held() > 0:
-			glfw.WaitEventsTimeout(max(render.TrimAfter-time.Since(f.lastDraw), time.Millisecond).Seconds())
-		case !ok:
-			glfw.WaitEvents()
-		case d > 0:
-			glfw.WaitEventsTimeout(d.Seconds())
-		default:
-			glfw.PollEvents()
-		}
 	}
 }
 

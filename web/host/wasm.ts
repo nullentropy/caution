@@ -27,6 +27,8 @@ export interface WasmTerm {
   fileDrag(over: boolean): void;
   fileDropCap(): number;
   fileDrop(x: number, y: number, files: { name: string; type: string; data: Uint8Array }[]): void;
+  windowClosed(token: string): void;
+  frameChanged(): void;
 }
 
 export const FRAME_DAMAGE = 2;
@@ -36,10 +38,12 @@ export interface HostCallbacks {
   gl: WebGL2RenderingContext;
   url: string;
   sid: string | null;
+  child: boolean;
   viewSize(): [number, number];
   invalidate(): void;
   setCursor(name: string): void;
   setTitle(title: string): void;
+  setFullscreen(on: boolean): Promise<string>;
   setCookie(raw: string): void;
   writeClipboard(text: string): void;
   saveFile(name: string, data: Uint8Array): void;
@@ -48,6 +52,10 @@ export interface HostCallbacks {
   stop(src: string): void;
   mounted(sid: string): void;
   bundle(hash: string): void;
+  openWindow(token: string, title: string, x: number, y: number, w: number, h: number): void;
+  setFrame(x: number, y: number, w: number, h: number): void;
+  frame(): [number, number, number, number];
+  closeWindow(): void;
 }
 
 declare global {

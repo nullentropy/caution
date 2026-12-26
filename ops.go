@@ -172,6 +172,18 @@ type captureOp struct {
 	ID int     `json:"id"`
 }
 
+type openWindowOp struct {
+	Op    wire.Op `json:"op"`
+	Token string  `json:"token"`
+	Title string  `json:"title,omitempty"`
+	Frame [4]int  `json:"frame"`
+}
+
+type frameOp struct {
+	Op    wire.Op `json:"op"`
+	Frame [4]int  `json:"frame"`
+}
+
 type requestOp struct {
 	Op  wire.Op             `json:"op"`
 	Req *wire.ClientRequest `json:"req"`
@@ -238,7 +250,7 @@ func (o *arraysOp) MarshalJSON() ([]byte, error) {
 }
 
 func (s *Session) offLoop() {
-	if s.waiting.Load() {
+	if s.loop().waiting.Load() {
 		clog.WarnOnce([2]any{"off loop", s.sid}, "caution: session %d: a node changed outside the session's loop; "+
 			"make the change inside s.Update(func() { ... }) or the client may never see it", s.sid)
 	}

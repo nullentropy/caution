@@ -24,9 +24,7 @@ import (
 	"github.com/nullentropy/caution/internal/terminal/pacer"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/internal/terminal/render"
-	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/internal/terminal/ui"
-	"github.com/nullentropy/caution/wire"
 
 	"github.com/go-gl/glfw/v3.3/glfw"
 	"github.com/gorilla/websocket"
@@ -297,17 +295,11 @@ func Run(o Options) error {
 		glfw.Terminate()
 	}()
 
-	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.CocoaRetinaFramebuffer, glfw.True)
-	if runtime.GOOS != "darwin" && !o.Fullscreen {
-		glfw.WindowHint(glfw.ScaleToMonitor, glfw.True)
-	}
 	appID := o.AppID
 	if appID == "" {
 		appID = appicon.Slug(o.Title)
 	}
-	glfw.WindowHintString(glfw.X11ClassName, appID)
-	glfw.WindowHintString(glfw.X11InstanceName, appID)
+	windowHints(appID, o.Fullscreen)
 	customTitlebar := o.CustomTitlebar && o.Shot == "" && !o.Fullscreen
 	if o.Shot != "" {
 		glfw.WindowHint(glfw.Visible, glfw.False)
@@ -385,46 +377,18 @@ func Run(o Options) error {
 		return err
 	}
 
-	u := ui.New()
-	fl := &frameLoop{win: win, dev: dev, out: presenter{dev: dev}, r: r, u: u, dirty: true}
-	fl.noteMetrics()
-	if o.MaxFPS > 0 {
-		fl.minFrame = time.Second / time.Duration(o.MaxFPS)
-	}
-	u.SetSystemReducedMotion(systemReducedMotion())
-	u.OnInvalidate = func() {
-		fl.dirty = true
-		if !fl.posted {
-			fl.posted = true
-			gate.wake()
-		}
-	}
-	u.Measure = func(f gfx.Font, s string) *text.Run {
-		return r.Shaper.Shape(f, fl.dpr, s)
-	}
-	u.Join = func(f gfx.Font, s string, head *text.Run, glyphs int, tail *text.Run, x float32) {
-		r.Shaper.Join(f, fl.dpr, s, head, glyphs, tail, x)
-	}
-	u.WriteClipboard = func(s string) { glfw.SetClipboardString(s) }
-	u.SaveFile = saveToDownloads
-	u.ReadClipboard = glfw.GetClipboardString
-
-	r.Images.Fetch = fetch
-	r.Images.OnLoad = gate.wake
-	u.ImageReady = r.Images.Ready
-	var playSound func(string, bool)
-	var stopSound, preloadSound func(string)
+	a := &app{o: o, appID: appID, gate: &gate, jar: jar, wsURL: wsURL, dialer: dialer, fetch: fetch, srv: srv}
 	if o.Shot == "" {
 		sounds := &audio.Store{Fetch: fetch}
-		preloadSound = sounds.Preload
-		playSound = func(src string, loop bool) {
+		a.preloadSound = sounds.Preload
+		a.playSound = func(src string, loop bool) {
 			if loop {
 				sounds.Loop(src)
 			} else {
 				sounds.Play(src)
 			}
 		}
-		stopSound = func(src string) {
+		a.stopSound = func(src string) {
 			if src == "" {
 				sounds.StopAll()
 			} else {
@@ -432,183 +396,19 @@ func Run(o Options) error {
 			}
 		}
 	}
-
-	cursors := map[string]*glfw.Cursor{
+	a.cursors = map[string]*glfw.Cursor{
 		"":           glfw.CreateStandardCursor(glfw.ArrowCursor),
 		"pointer":    glfw.CreateStandardCursor(glfw.HandCursor),
 		"text":       glfw.CreateStandardCursor(glfw.IBeamCursor),
 		"col-resize": glfw.CreateStandardCursor(glfw.HResizeCursor),
 		"row-resize": glfw.CreateStandardCursor(glfw.VResizeCursor),
 	}
-	cursorSet, cursorOK := "", false
-	u.SetCursor = func(name string) {
-		if _, ok := cursors[name]; !ok {
-			name = ""
-		}
-		if cursorOK && name == cursorSet {
-			return
-		}
-		// glfw on macOS sets the global NSCursor whenever the pointer is inside
-		// the content rect, even under another app's window
-		if runtime.GOOS == "darwin" && win.GetAttrib(glfw.Focused) != glfw.True {
-			cursorOK = false
-			return
-		}
-		win.SetCursor(cursors[name])
-		cursorSet, cursorOK = name, true
-	}
-
-	interceptClose := false
-	var sess *proto.Session
-	sess = proto.NewSession(u, proto.Config{
-		URL:      wsURL,
-		Server:   srv,
-		Title:    o.Title,
-		Local:    o.NetDial != nil || strings.HasPrefix(o.URL, "unix:"),
-		Dialer:   dialer,
-		Wake:     gate.wake,
-		ViewSize: fl.view,
-		DPR:      fl.dpr,
-		SetMenu: func(menus []proto.MenuSpec) {
-			pick := func(id int) { sess.Event(0, wire.EvMenu, id) }
-			if o.InWindowMenu || runtime.GOOS != "darwin" {
-				u.MenuAutoHide = o.MenuAutoHide || runtime.GOOS == "linux" && !o.InWindowMenu
-				u.SetMenubar(proto.MenubarSpec(menus), pick)
-				return
-			}
-			installMenu(menus, func(id int) { noteGesture(); u.Sound("select"); pick(id) })
-		},
-		SetStatus: func(st *proto.StatusSpec) {
-			installStatus(st, func(id int) { noteGesture(); sess.Event(0, wire.EvStatus, id) })
-		},
-		Window: func(cmd wire.Window) {
-			switch cmd {
-			case wire.WindowHide:
-				if o.Shot == "" {
-					hideWindow(win)
-				}
-			case wire.WindowShow:
-				if o.Shot == "" {
-					showWindow(win)
-				}
-			case wire.WindowQuit:
-				markQuitting()
-				win.SetShouldClose(true)
-				gate.wake()
-			case wire.WindowInterceptClose:
-				interceptClose = canHideToStatus
-			}
-		},
-		SetTitle:     win.SetTitle,
-		SetCookie:    jar.set,
-		Preload:      r.Images.Preload,
-		PreloadSound: preloadSound,
-		Play:         playSound,
-		Stop:         stopSound,
-		Fonts:        r.Fonts,
-		Fetch:        fetch,
-		Request:      clientRequest(win),
-		System:       systemState(),
-	})
-	fl.sess = sess
-	noteSystem := func() {
-		sys := systemState()
-		u.SetSystemReducedMotion(sys.ReducedMotion)
-		sess.NoteSystem(sys)
-	}
-	watchSystem(noteSystem)
-	systemFullscreen := false
-	noteWindow := func() {
-		if o.OnWindow == nil || o.Shot != "" || o.Fullscreen || systemFullscreen {
-			return
-		}
-		fl.noteMetrics()
-		w, h := fl.view()
-		o.OnWindow(w, h, win.GetAttrib(glfw.Maximized) == glfw.True)
-	}
-	win.SetMaximizeCallback(func(*glfw.Window, bool) { noteWindow() })
-	win.SetCloseCallback(func(w *glfw.Window) {
-		if interceptClose && !quitting() {
-			w.SetShouldClose(false)
-			sess.Event(0, wire.EvClose, nil)
-		}
-	})
-	watchFullscreen(win, func(on bool) {
-		systemFullscreen = on
-		noteWindow()
-		sess.NoteFullscreen(on)
-	})
-	watchFileDrag(win, sess.NoteFileDrag)
+	main := a.newWindow(win, dev, r, nil, "", o.Title)
+	watchSystem(a.noteSystem)
 	installQuitFilter()
-	u.PasteImage = func(x, y float32) bool {
-		data := clipboardImage()
-		if data == nil {
-			return false
-		}
-		sess.PasteImage(data, float64(x), float64(y))
-		return true
-	}
-	var iconified, occluded bool
-	noteVisible := func() {
-		if h := (iconified || occluded) && o.Shot == ""; h != fl.hidden {
-			fl.hidden = h
-			sess.NoteVisible(!h)
-			gate.wake()
-		}
-	}
-	win.SetIconifyCallback(func(_ *glfw.Window, on bool) {
-		iconified = on
-		noteVisible()
-	})
-	occluded = !watchOcclusion(win, func(visible bool) {
-		occluded = !visible
-		noteVisible()
-	})
-	noteVisible()
-
-	ptr := installInput(win, u, o.ExitOnInput, func() float32 { return fl.toView })
-	resized := func() {
-		fl.noteMetrics()
-		sess.NoteDPR(fl.dpr)
-		sess.NoteResize(fl.view())
-		noteWindow()
-		fl.dirty = true
-		fl.liveDraw()
-	}
-	win.SetSizeCallback(func(*glfw.Window, int, int) { resized() })
-	win.SetFramebufferSizeCallback(func(*glfw.Window, int, int) { fl.dirty = true })
-	if runtime.GOOS != "darwin" {
-		win.SetContentScaleCallback(func(*glfw.Window, float32, float32) { resized() })
-	}
-	win.SetFocusCallback(func(_ *glfw.Window, focused bool) {
-		cursorOK = false
-		sess.NoteFocus(focused)
-		if !focused {
-			u.HideMenubar()
-		}
-		if focused {
-			noteSystem()
-			if runtime.GOOS == "darwin" {
-				// cocoa sends no moves while unfocused, so the last pointer position is stale
-				x, y := win.GetCursorPos()
-				k := fl.toView
-				ptr.x, ptr.y = float32(x)*k, float32(y)*k
-				u.PointerMove(ptr.x, ptr.y)
-			}
-		}
-	})
-	win.SetDropCallback(func(_ *glfw.Window, paths []string) {
-		// glfw reports the drop point through the cursor callback first. ptr is
-		// used because on macOS the polled cursor position is the pointer's, not the drag's
-		sendDroppedFiles(sess, paths, float64(ptr.x), float64(ptr.y))
-	})
-	win.SetRefreshCallback(func(*glfw.Window) {
-		fl.dirty = true
-		fl.liveDraw()
-	})
 
 	if o.Shot != "" {
-		return fl.shot(o)
+		return main.fl.shot(o)
 	}
 	var serverGone atomic.Bool
 	watchWindowServer(func() {
@@ -616,11 +416,22 @@ func Run(o Options) error {
 		markQuitting()
 		gate.closeWindow(win)
 	})
-	fl.run()
+	a.run()
 	if serverGone.Load() {
 		return ErrWindowServerGone
 	}
 	return nil
+}
+
+func windowHints(appID string, fullscreen bool) {
+	glfw.DefaultWindowHints()
+	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
+	glfw.WindowHint(glfw.CocoaRetinaFramebuffer, glfw.True)
+	if runtime.GOOS != "darwin" && !fullscreen {
+		glfw.WindowHint(glfw.ScaleToMonitor, glfw.True)
+	}
+	glfw.WindowHintString(glfw.X11ClassName, appID)
+	glfw.WindowHintString(glfw.X11InstanceName, appID)
 }
 
 const shotTimeout = 30 * time.Second

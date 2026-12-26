@@ -48,6 +48,8 @@ type serverMsg struct {
 	Zoom      float64            `json:"zoom"`
 	TextScale []float64          `json:"textScale"`
 	Capture   int                `json:"capture"`
+	Window    wire.Window        `json:"window"`
+	Frame     []int              `json:"frame"`
 	Ops       []patchOp          `json:"-"`
 }
 
@@ -144,6 +146,8 @@ type rareOp struct {
 	Spans     []any               `json:"spans"`
 	Zoom      float64             `json:"zoom"`
 	Scale     []float64           `json:"scale"`
+	Token     string              `json:"token"`
+	Frame     []int               `json:"frame"`
 }
 
 type metaSpec struct {
@@ -218,6 +222,10 @@ type Config struct {
 	Server       *Server
 	SetZoom      func(zoom float32)
 	SetTextScale func(ui, mono float32)
+	OpenWindow   func(token, title string, frame [4]int)
+	SetFrame     func(frame [4]int)
+	Frame        func() [4]int
+	Child        bool
 }
 
 type System struct {
@@ -255,6 +263,10 @@ type Session struct {
 	server       *Server
 	setZoom      func(zoom float32)
 	setTextScale func(ui, mono float32)
+	openWindow   func(token, title string, frame [4]int)
+	setFrame     func(frame [4]int)
+	frame        func() [4]int
+	child        bool
 
 	queue chan func()
 
@@ -336,6 +348,10 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		server:       cfg.Server,
 		setZoom:      cfg.SetZoom,
 		setTextScale: cfg.SetTextScale,
+		openWindow:   cfg.OpenWindow,
+		setFrame:     cfg.SetFrame,
+		frame:        cfg.Frame,
+		child:        cfg.Child,
 		system:       cfg.System,
 		dpr:          cfg.DPR,
 		sid:          cfg.SID,
@@ -343,7 +359,7 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		retry:        500 * time.Millisecond,
 	}
 	s.store = NewNodeStore(s)
-	if !cfg.Local {
+	if !cfg.Local && !cfg.Child {
 		ui.ForwardWarnings(func(msg string) { s.Event(0, wire.EvWarn, msg) })
 	}
 	u.OnAux = func(button int) { s.Event(0, wire.EvAux, button) }
@@ -378,6 +394,8 @@ func (s *Session) Pump() {
 
 func (s *Session) Mounted() bool { return s.everMounted }
 
+func (s *Session) Connected() bool { return s.mounted }
+
 func (s *Session) Close() {
 	s.mu.Lock()
 	s.closed = true
@@ -395,6 +413,7 @@ func (s *Session) Close() {
 	if conn != nil {
 		conn.Close()
 	}
+	s.store.Reset()
 }
 
 func (s *Session) Post(fn func()) { s.post(fn) }
@@ -526,6 +545,10 @@ func (s *Session) readLoop(conn Conn) {
 				s.endStart()
 				s.mounted = false
 				s.hideBanner()
+				if s.child && s.window != nil {
+					s.window(wire.WindowQuit)
+					return
+				}
 				s.showStatus("access denied")
 			})
 			continue
@@ -629,6 +652,10 @@ func (s *Session) handle(msg *serverMsg) {
 		if msg.Intercept && s.window != nil {
 			s.window(wire.WindowInterceptClose)
 		}
+		if msg.Window != "" && s.window != nil {
+			s.window(msg.Window)
+		}
+		s.applyFrame(msg.Frame)
 		if msg.Title != "" && s.setTitle != nil {
 			s.setTitle(msg.Title)
 		}
@@ -899,6 +926,15 @@ func (s *Session) applyOp(op *patchOp) bool {
 		s.applyTextScale(op.Scale)
 	case wire.OpCapture:
 		s.applyCapture(op.ID)
+	case wire.OpOpenWindow:
+		frame, _ := frameOf(op.Frame)
+		if s.openWindow == nil {
+			s.Event(0, wire.EvWindowClosed, op.Token)
+		} else {
+			s.openWindow(op.Token, op.Title, frame)
+		}
+	case wire.OpFrame:
+		s.applyFrame(op.Frame)
 	case wire.OpPlay:
 		if s.play != nil {
 			s.play(op.Src, op.Loop)
@@ -1062,6 +1098,29 @@ func (s *Session) applyZoom(z float64) {
 		z = 1
 	}
 	s.setZoom(float32(z))
+}
+
+func (s *Session) applyFrame(f []int) {
+	if frame, ok := frameOf(f); ok && s.setFrame != nil {
+		s.setFrame(frame)
+	}
+}
+
+func frameOf(f []int) ([4]int, bool) {
+	var out [4]int
+	if len(f) != 4 {
+		return out, false
+	}
+	copy(out[:], f)
+	return out, true
+}
+
+func (s *Session) NoteFrame() {
+	if s.frame == nil {
+		return
+	}
+	f := s.frame()
+	s.Debounce(0, wire.EvFrame, map[string]int{"x": f[0], "y": f[1], "w": f[2], "h": f[3]}, 100*time.Millisecond)
 }
 
 func (s *Session) applyCapture(id int) {
@@ -1290,6 +1349,7 @@ func (s *Session) reportWindow(resumed bool) {
 	if hidden || resumed {
 		s.Event(0, wire.EvVisible, !hidden)
 	}
+	s.NoteFrame()
 }
 
 func (s *Session) NoteFullscreen(on bool) {

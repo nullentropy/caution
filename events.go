@@ -32,6 +32,7 @@ var streamEvents = map[wire.Event]bool{
 	wire.EvInput: true, wire.EvHeight: true, wire.EvColResize: true, wire.EvSplitResize: true,
 	wire.EvVisibleRange: true, wire.EvDrag: true, wire.EvRDrag: true, wire.EvWheel: true,
 	wire.EvResize: true, wire.EvFileDrag: true, wire.EvBounds: true, wire.EvLargePaste: true,
+	wire.EvFrame: true,
 }
 
 // pointer streams get their own budget so a fast sweep cannot starve keys or clicks
@@ -106,6 +107,14 @@ func (s *Session) dispatch(m clientMsg) {
 			id, _ := v["id"].(float64)
 			chord, _ := v["chord"].(string)
 			s.noteCapture(int(id), chord)
+		case wire.EvFrame:
+			if s.win != nil {
+				v, _ := m.Value.(map[string]any)
+				s.win.noteFrame(v)
+			}
+		case wire.EvWindowClosed:
+			token, _ := m.Value.(string)
+			s.windowClosed(token)
 		case wire.EvAux:
 			b, _ := m.Value.(float64)
 			clog.L.Trace().Msgf("caution: session %d <- mouse button %d", s.sid, int(b))
