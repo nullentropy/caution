@@ -115,7 +115,10 @@ dx_ctx *dx_new(void *hwnd, char **err) {
 	const char *dbg = getenv("CAUTION_D3D_DEBUG");
 	if (dbg && *dbg && strcmp(dbg, "0") != 0)
 		flags |= D3D11_CREATE_DEVICE_DEBUG;
-	HRESULT hr = createDevice(D3D_DRIVER_TYPE_HARDWARE, flags, &c->dev, &c->ctx);
+	// media foundation can only decode into this device if it was created with video support
+	HRESULT hr = createDevice(D3D_DRIVER_TYPE_HARDWARE, flags | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, &c->dev, &c->ctx);
+	if (FAILED(hr))
+		hr = createDevice(D3D_DRIVER_TYPE_HARDWARE, flags, &c->dev, &c->ctx);
 	// the debug layer is an optional Windows feature
 	if (FAILED(hr) && flags) {
 		fprintf(stderr, "d3d11: no debug layer (hr 0x%08lx), continuing without\n", (unsigned long)hr);
@@ -233,6 +236,27 @@ void dx_tex_free(dx_ctx *c, dx_tex *t) {
 	REL(t->srv);
 	REL(t->tex);
 	free(t);
+}
+
+void *dx_device(dx_ctx *c) { return c->dev; }
+
+dx_tex *dx_wrap(dx_ctx *c, void *tex, int w, int h) {
+	if (c->lost)
+		return NULL;
+	dx_tex *t = calloc(1, sizeof *t);
+	t->w = w, t->h = h;
+	t->tex = (ID3D11Texture2D *)tex;
+	if (FAILED(ID3D11Device_CreateShaderResourceView(c->dev, (ID3D11Resource *)t->tex, NULL, &t->srv))) {
+		checkRemoved(c);
+		free(t);
+		return NULL;
+	}
+	return t;
+}
+
+void dx_release(void *obj) {
+	if (obj)
+		IUnknown_Release((IUnknown *)obj);
 }
 
 static ID3DBlob *compileStage(dx_ctx *c, const char *src, const char *profile, char **err) {

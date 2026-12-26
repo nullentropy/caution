@@ -12,12 +12,15 @@ import (
 type nodeKind struct {
 	typ   wire.Type
 	takes map[string]bool
+	owned map[string]bool
+	gated map[string]string
+	cap   string
 }
 
 var kinds []*nodeKind
 
 func kind(typ wire.Type, takes map[string]bool) *nodeKind {
-	k := &nodeKind{typ, takes}
+	k := &nodeKind{typ: typ, takes: takes}
 	kinds = append(kinds, k)
 	return k
 }

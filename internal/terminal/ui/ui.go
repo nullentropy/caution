@@ -201,6 +201,13 @@ func (u *UI) NoteDPR(dpr float32) {
 
 func (u *UI) Reused() int { return u.reused }
 
+func (u *UI) DPR() float32 {
+	if u.dpr > 0 {
+		return u.dpr
+	}
+	return 1
+}
+
 func New() *UI { return &UI{} }
 
 func (u *UI) InvalidateAll() {

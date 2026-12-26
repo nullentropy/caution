@@ -20,3 +20,6 @@ int dx_erase(dx_ctx *c);
 int dx_read(dx_ctx *c, dx_tex *t, void *out);
 int dx_present(dx_ctx *c);
 int dx_is_lost(dx_ctx *c);
+void *dx_device(dx_ctx *c);
+dx_tex *dx_wrap(dx_ctx *c, void *tex, int w, int h);
+void dx_release(void *obj);

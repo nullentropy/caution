@@ -231,7 +231,7 @@ func (s *Session) offLoop() {
 
 func (s *Session) queueSet(id int, k string, v any) {
 	s.offLoop()
-	if n := s.nodes[id]; n != nil && n.born > s.seq {
+	if n := s.nodes[id]; n != nil && (n.born > s.seq || n.kind.gated[k] != "" && !s.caps.has(n.kind.gated[k])) {
 		return
 	}
 	if op := s.lastSet(id); op != nil {
@@ -315,6 +315,17 @@ func (s *Session) warnNoArrays() {
 		s.warnedArrays = true
 		clog.L.Warn().Msgf("caution: session %d: this client is older than shader arrays, so a shader that reads them will not draw", s.sid)
 	}
+}
+
+func (s *Session) warnNoCap(k *nodeKind) {
+	if s.warnedCaps[k.typ] {
+		return
+	}
+	if s.warnedCaps == nil {
+		s.warnedCaps = map[wire.Type]bool{}
+	}
+	s.warnedCaps[k.typ] = true
+	clog.L.Warn().Msgf("caution: session %d: this client lacks the %s capability, so a %s node will not show", s.sid, k.cap, k.typ)
 }
 
 func (s *Session) queueArray(n *Base, name string) {

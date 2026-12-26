@@ -13,6 +13,7 @@ goldens-out/
 /term
 /examples/hello/hello
 /examples/nyan/nyan
+/examples/video/video
 /examples/screensaver/screensaver
 
 linux/out/

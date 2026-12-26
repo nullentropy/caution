@@ -118,6 +118,7 @@ type Renderer struct {
 	failed    bool
 
 	liveImages map[string]bool
+	live       map[gfx.LiveSource]liveFrame
 
 	data                 []float32
 	count                int
@@ -264,6 +265,7 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 	r.time = fr.Time
 	imagesChanged := r.Images.drainUploads()
 	r.sweepImages(dl)
+	r.pullLive(dl)
 	dpr := float32(fr.DevW) / fr.ViewW
 	dprChanged := dpr != r.lastDPR
 	if dprChanged {
@@ -546,6 +548,7 @@ func (r *Renderer) RenderPartial(background gfx.Color, fr Frame) bool {
 	}
 	r.Frames.Partial++
 	r.trimLayerPool()
+	r.pullLive(dl)
 	r.time = fr.Time
 	r.count = 0
 	r.bound = false
@@ -619,10 +622,35 @@ func (r *Renderer) sweepImages(dl *gfx.DisplayList) {
 	}
 	if len(dl.Cmds) > 0 {
 		for i := range dl.Images {
-			r.liveImages[dl.Images[i].Src] = true
+			if dl.Images[i].Live == nil {
+				r.liveImages[dl.Images[i].Src] = true
+			}
 		}
 	}
 	r.Images.Sweep(r.liveImages)
+}
+
+type liveFrame struct {
+	tex  gpu.Texture
+	w, h int
+}
+
+func (r *Renderer) pullLive(dl *gfx.DisplayList) {
+	clear(r.live)
+	for i := range dl.Images {
+		src := dl.Images[i].Live
+		if src == nil {
+			continue
+		}
+		if _, ok := r.live[src]; ok {
+			continue
+		}
+		if r.live == nil {
+			r.live = map[gfx.LiveSource]liveFrame{}
+		}
+		tex, w, h := src.Frame(r.dev)
+		r.live[src] = liveFrame{tex, w, h}
+	}
 }
 
 func (r *Renderer) drawImage(cmd *gfx.Cmd, t target) {
@@ -630,6 +658,17 @@ func (r *Renderer) drawImage(cmd *gfx.Cmd, t target) {
 		return
 	}
 	im := r.retained.ImageOf(cmd)
+	if im.Live != nil {
+		f := r.live[im.Live]
+		if f.tex == nil || f.w <= 0 || f.h <= 0 {
+			return
+		}
+		r.flushBatch(t, nil)
+		quad, u0, v0, u1, v1 := fitImage(cmd.Rect, f.w, f.h, im.Fit)
+		r.inst(instance{rect: quad, radii: cmd.Radii, color: gfx.White, mode: modeTextured, uv: [4]float32{u0, v0, u1, v1}, clip: cmd.Clip, clipR: cmd.ClipR})
+		r.flushBatch(t, f.tex)
+		return
+	}
 	img := r.Images.get(im.Src, false)
 	if img.state != imgReady {
 		tint := imgPlaceholder

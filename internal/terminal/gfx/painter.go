@@ -1,6 +1,10 @@
 package gfx
 
-import "math"
+import (
+	"math"
+
+	"github.com/nullentropy/caution/internal/terminal/gpu"
+)
 
 type CmdKind uint8
 
@@ -41,8 +45,13 @@ type TextRun struct {
 }
 
 type ImageRef struct {
-	Src string
-	Fit Fit
+	Src  string
+	Fit  Fit
+	Live LiveSource
+}
+
+type LiveSource interface {
+	Frame(dev gpu.Device) (tex gpu.Texture, w, h int)
 }
 
 type ShaderRef struct {
@@ -325,6 +334,11 @@ func (dl *DisplayList) Text(s string, x, y float32, f Font, color Color) {
 
 func (dl *DisplayList) Image(r Rect, src string, fit Fit, radius Corners) {
 	dl.AddImage(Cmd{Rect: dl.at(r), Radii: radius, Clip: dl.clip(), ClipR: dl.clipR()}, ImageRef{Src: src, Fit: fit})
+}
+
+func (dl *DisplayList) LiveImage(r Rect, src LiveSource, fit Fit, radius Corners, animate bool) {
+	dl.AddImage(Cmd{Rect: dl.at(r), Radii: radius, Clip: dl.clip(), ClipR: dl.clipR(), Animated: animate},
+		ImageRef{Live: src, Fit: fit})
 }
 
 func (dl *DisplayList) PushClip(r Rect) { dl.PushRoundClip(r, 0) }

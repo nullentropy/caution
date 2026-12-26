@@ -412,6 +412,10 @@ func (s *Session) dispatch(m clientMsg) {
 		}
 	case wire.EvTermInput, wire.EvTermMouse, wire.EvGridSize, wire.EvTermFocus:
 		n.dispatchTerm(m.Ev, m.Value)
+	default:
+		if fn := n.custom[m.Ev]; fn != nil {
+			fn(m.Value)
+		}
 	}
 }
 

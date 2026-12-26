@@ -249,6 +249,8 @@ func (b *Core) takeRequests() {
 
 func (b *Core) Base() *Core { return b }
 
+func (b *Core) Bind(self Widget) { b.self = self }
+
 func (b *Core) SetDisabled(on bool) {
 	if b.Disabled == on {
 		return

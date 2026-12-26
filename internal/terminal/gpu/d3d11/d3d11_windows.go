@@ -91,6 +91,21 @@ func (d *Device) DeleteTexture(t gpu.Texture) {
 	tt.handle = nil
 }
 
+func (d *Device) Native() unsafe.Pointer { return C.dx_device(d.ctx) }
+
+func (d *Device) WrapTexture(handle unsafe.Pointer, w, h int) (gpu.Texture, error) {
+	t := C.dx_wrap(d.ctx, handle, C.int(w), C.int(h))
+	if t == nil {
+		if d.Lost() {
+			return nil, errLost
+		}
+		return nil, fmt.Errorf("d3d11: wrapping a %dx%d texture failed", w, h)
+	}
+	return &texture{handle: t, w: w, h: h}, nil
+}
+
+func (d *Device) Retire(obj unsafe.Pointer) { C.dx_release(obj) }
+
 func (d *Device) NewPipeline(vert, frag string, instanced bool) (gpu.Pipeline, error) {
 	vm, err := shaderx.Compile(shaderx.Vertex, vert, shaderx.HLSL)
 	if err != nil {

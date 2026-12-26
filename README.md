@@ -296,8 +296,8 @@ s.OnAux(func(button int) {
 })
 ```
 
-Both terminals swallow the press whether or not the app handles it, so the
-browser will not navigate its own history out from under the app.
+caution swallows the press whether or not the app handles it, so the
+browser won't go back a page.
 
 Entering and leaving the system's own fullscreen is reported the same way. On
 macOS that is the green button and Cmd+Ctrl+F, in the browser it is the
@@ -424,6 +424,32 @@ caution.Button("Send").Sound("whoosh") // a token you added to the table
 caution.Button("Cancel").Sound("none")
 ```
 
+## Video
+
+Import `github.com/nullentropy/caution/video` to add video to your app.
+
+```go
+clip := video.New("https://example.com/clip.mp4").
+    Poster("/thumbs/clip.jpg").
+    Width(480).Height(270)
+```
+
+`Poster` sets an image to show before the video starts. The video has its
+own playback controls. To use your own, turn them off with
+`Controls(false)` and call `Play`, `Pause`, `Seek` and `Volume`.
+
+The events are `OnReady`, `OnTime`, `OnPlaying`, `OnEnded` and `OnError`.
+
+Use `Header` to send a header with the video request, such as an auth token.
+
+On Linux, desktop apps need libmpv installed.
+
+If your app uses its own `ServeMux`, send `/caution/video/` to caution:
+
+```go
+mux.Handle("/caution/video/", http.DefaultServeMux)
+```
+
 ## Fonts
 
 Text draws with the embedded Go faces unless the app registers its own.
@@ -455,8 +481,8 @@ caution.RichText(
 before the first frame, with a three second limit after which the frame
 draws with fallbacks and swaps when they arrive. A font registered later
 swaps in when it arrives. A file that fails to fetch or parse is logged and
-skipped. Both terminals shape and rasterize the same files with the same
-engine, so a custom font looks the same in the window and in the browser.
+skipped. A custom font looks the same in the desktop app and in the
+browser.
 
 ## Glass
 

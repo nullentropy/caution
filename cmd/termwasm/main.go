@@ -17,6 +17,7 @@ import (
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/internal/terminal/ui"
+	_ "github.com/nullentropy/caution/internal/terminal/video"
 	"github.com/nullentropy/caution/wire"
 )
 

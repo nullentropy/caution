@@ -3,6 +3,8 @@ package gfx
 import (
 	"reflect"
 	"testing"
+
+	"github.com/nullentropy/caution/internal/terminal/gpu"
 )
 
 var testView = R(0, 0, 1000, 700)
@@ -273,6 +275,11 @@ func perturb(v reflect.Value) bool {
 	case reflect.Pointer:
 		v.Set(reflect.New(v.Type().Elem()))
 		return true
+	case reflect.Interface:
+		if s := reflect.ValueOf(&liveStub{}); s.Type().Implements(v.Type()) {
+			v.Set(s)
+			return true
+		}
 	case reflect.Struct:
 		for i := 0; i < v.NumField(); i++ {
 			if perturb(v.Field(i)) {
@@ -288,6 +295,10 @@ func perturb(v reflect.Value) bool {
 	}
 	return false
 }
+
+type liveStub struct{ n int }
+
+func (*liveStub) Frame(gpu.Device) (gpu.Texture, int, int) { return nil, 0, 0 }
 
 func TestDiffClean(t *testing.T) {
 	build := func() *DisplayList {

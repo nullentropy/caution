@@ -196,7 +196,7 @@ func sameMachine(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func transport(o Options, jar http.CookieJar) (wsURL string, dialer *websocket.Dialer, fetch func(string) ([]byte, error), err error) {
+func transport(o Options, jar http.CookieJar) (wsURL string, dialer *websocket.Dialer, fetch func(string) ([]byte, error), srv *proto.Server, err error) {
 	d := *websocket.DefaultDialer
 	d.Jar = jar
 	var rt http.RoundTripper = http.DefaultTransport
@@ -219,7 +219,7 @@ func transport(o Options, jar http.CookieJar) (wsURL string, dialer *websocket.D
 		wsURL = o.URL
 		u, perr := url.Parse(o.URL)
 		if perr != nil {
-			return "", nil, nil, fmt.Errorf("bad url %q: %w", o.URL, perr)
+			return "", nil, nil, nil, fmt.Errorf("bad url %q: %w", o.URL, perr)
 		}
 		scheme := "http"
 		if u.Scheme == "wss" {
@@ -245,7 +245,7 @@ func transport(o Options, jar http.CookieJar) (wsURL string, dialer *websocket.D
 		}
 		return io.ReadAll(resp.Body)
 	}
-	return wsURL, &d, fetch, nil
+	return wsURL, &d, fetch, &proto.Server{Base: base, Client: &http.Client{Transport: rt, Jar: jar}}, nil
 }
 
 func Run(o Options) error {
@@ -380,7 +380,7 @@ func Run(o Options) error {
 	}
 
 	jar := openCookieJar(appicon.Slug(appID + " " + o.URL))
-	wsURL, dialer, fetch, err := transport(o, jar)
+	wsURL, dialer, fetch, srv, err := transport(o, jar)
 	if err != nil {
 		return err
 	}
@@ -462,6 +462,7 @@ func Run(o Options) error {
 	var sess *proto.Session
 	sess = proto.NewSession(u, proto.Config{
 		URL:      wsURL,
+		Server:   srv,
 		Title:    o.Title,
 		Local:    o.NetDial != nil || strings.HasPrefix(o.URL, "unix:"),
 		Dialer:   dialer,

@@ -40,6 +40,7 @@ const (
 	Shader Type = "shader"
 	Glass  Type = "glass"
 	Veil   Type = "veil"
+	Video  Type = "video"
 
 	TermGrid Type = "termgrid"
 )
@@ -49,7 +50,7 @@ var Types = []Type{
 	VStack, HStack, Dock, Flow, Scroll, Grid, Split,
 	Table, Tree,
 	Select, Progress, Slider, Radio, Tabs,
-	Dialog, Image, Shader, Glass, Veil,
+	Dialog, Image, Shader, Glass, Veil, Video,
 	TermGrid,
 }
 
@@ -88,6 +89,13 @@ const (
 	EvRPick Event = "rpick"
 	EvRDrag Event = "rdrag"
 	EvRDrop Event = "rdrop"
+
+	EvReady   Event = "ready"
+	EvTime    Event = "time"
+	EvEnded   Event = "ended"
+	EvError   Event = "error"
+	EvPlaying Event = "playing"
+	EvMuted   Event = "muted"
 
 	EvTermInput Event = "term-input"
 	EvTermMouse Event = "term-mouse"
@@ -160,6 +168,9 @@ const (
 	CapAppend  = "append"
 	CapHidden  = "hidden"
 	CapClock   = "clock"
+
+	CapVideo        = "video"
+	CapVideoHeaders = "videoheaders"
 )
 
 var Caps = []string{CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock}
@@ -216,6 +227,7 @@ const (
 	CmdTabOut Cmd = "tabout"
 	CmdBounds Cmd = "bounds"
 	CmdClock  Cmd = "clock"
+	CmdSeek   Cmd = "seek"
 )
 
 type Window string

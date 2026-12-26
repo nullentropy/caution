@@ -155,7 +155,9 @@ func (d *Device) WriteFrame(t gpu.Texture, frame any) error {
 	glx.ActiveTexture(glx.TEXTURE0)
 	glx.BindTexture(glx.TEXTURE_2D, t.(*texture).id)
 	glx.TexSubImageSource(glx.TEXTURE_2D, 0, 0, 0, glx.RGBA, glx.UNSIGNED_BYTE, bitmap)
-	bitmap.Call("close")
+	if bitmap.Get("close").Type() == js.TypeFunction {
+		bitmap.Call("close")
+	}
 	return nil
 }
 

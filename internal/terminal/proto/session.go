@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -179,6 +180,11 @@ type Conn interface {
 	Close() error
 }
 
+type Server struct {
+	Base   string
+	Client *http.Client
+}
+
 type Config struct {
 	URL          string
 	Title        string
@@ -204,6 +210,7 @@ type Config struct {
 	Fetch        func(src string) ([]byte, error)
 	Request      func(req wire.ClientRequest, reply func(value any, err string))
 	System       System
+	Server       *Server
 }
 
 type System struct {
@@ -238,6 +245,7 @@ type Session struct {
 	fonts        *text.Registry
 	fetch        func(src string) ([]byte, error)
 	request      func(req wire.ClientRequest, reply func(value any, err string))
+	server       *Server
 
 	queue chan func()
 
@@ -316,6 +324,7 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		fonts:        cfg.Fonts,
 		fetch:        cfg.Fetch,
 		request:      cfg.Request,
+		server:       cfg.Server,
 		system:       cfg.System,
 		dpr:          cfg.DPR,
 		sid:          cfg.SID,
@@ -377,6 +386,10 @@ func (s *Session) Close() {
 	}
 }
 
+func (s *Session) Post(fn func()) { s.post(fn) }
+
+func (s *Session) Server() *Server { return s.server }
+
 func (s *Session) post(fn func()) {
 	s.queue <- fn
 	if s.Wake != nil {
@@ -415,7 +428,7 @@ func (s *Session) connect() {
 	if s.desync && s.why != "" {
 		q.Set("why", s.why)
 	}
-	q.Set("caps", strings.Join(wire.Caps, ","))
+	q.Set("caps", strings.Join(Caps(), ","))
 	sys := s.system
 	s.mu.Unlock()
 	if sys.ColorScheme != "" {
@@ -630,6 +643,7 @@ func (s *Session) handle(msg *serverMsg) {
 		s.store.Reset()
 		if msg.Root != nil {
 			root := s.store.Build(*msg.Root)
+			s.store.Settle()
 			s.mounted = true
 			s.everMounted = true
 			s.endStart()
@@ -665,6 +679,7 @@ func (s *Session) handle(msg *serverMsg) {
 				return
 			}
 		}
+		s.store.Settle()
 		s.mu.Lock()
 		if s.resyncs < resyncLimit {
 			s.resyncs = 0
@@ -968,6 +983,10 @@ func (s *Session) command(w ui.Widget, cmd wire.Cmd, value string) {
 			t.ForceValue(value)
 		case *ui.TextArea:
 			t.ForceValue(value)
+		}
+	default:
+		if c, ok := w.(Custom); ok {
+			c.Command(cmd, value)
 		}
 	}
 }

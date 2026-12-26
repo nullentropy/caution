@@ -105,6 +105,12 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 					l.pace.note(dl.ShaderOf(c).FPS)
 				}
 			}
+		case CmdImage:
+			if c.Animated {
+				if l := animate(Intersect(c.Rect, c.Clip)); l != nil {
+					l.pace.note(0)
+				}
+			}
 		}
 	}
 

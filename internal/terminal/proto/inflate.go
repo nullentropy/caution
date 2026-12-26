@@ -337,23 +337,40 @@ func applyLabelFont(l *ui.Label, p props) {
 type NodeStore struct {
 	ByID map[int]ui.Widget
 	sink EventSink
+	host Host
 
-	parked   map[ui.Widget]ui.Widget
-	families map[ui.Widget][]ui.Widget
+	parked    map[ui.Widget]ui.Widget
+	families  map[ui.Widget][]ui.Widget
+	unsettled []Custom
 }
 
 func NewNodeStore(sink EventSink) *NodeStore {
-	return &NodeStore{ByID: map[int]ui.Widget{}, sink: sink}
+	ns := &NodeStore{ByID: map[int]ui.Widget{}, sink: sink}
+	ns.host, _ = sink.(Host)
+	return ns
 }
 
 func (ns *NodeStore) Reset() {
+	for _, w := range ns.ByID {
+		if c, ok := w.(Custom); ok {
+			c.Release()
+		}
+	}
 	clear(ns.ByID)
 	clear(ns.parked)
 	clear(ns.families)
+	ns.unsettled = ns.unsettled[:0]
+}
+
+func (ns *NodeStore) Settle() {
+	for _, c := range ns.unsettled {
+		c.Settle()
+	}
+	ns.unsettled = ns.unsettled[:0]
 }
 
 func (ns *NodeStore) Build(json nodeJSON) ui.Widget {
-	w := construct(json.Type)
+	w := ns.construct(json.Type)
 	ns.ByID[json.ID] = w
 	w.Base().ID = json.ID
 	ns.Apply(w, json.ID, json.P)
@@ -762,6 +779,9 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		}
 	case *ui.TermGrid:
 		applyTermGrid(t, id, p, ns.sink)
+	case Custom:
+		t.Apply(id, p)
+		ns.unsettled = append(ns.unsettled, t)
 	case *ui.Grid:
 		if v, ok := p[wire.PropColumns].([]any); ok {
 			t.Columns = t.Columns[:0]
@@ -857,6 +877,9 @@ func (ns *NodeStore) prune(n ui.Widget) {
 	b := n.Base()
 	if b.ID != 0 && ns.ByID[b.ID] == n {
 		delete(ns.ByID, b.ID)
+	}
+	if c, ok := n.(Custom); ok {
+		c.Release()
 	}
 	kids := b.Kids
 	if all, ok := ns.families[n]; ok {
@@ -991,9 +1014,12 @@ var widgets = map[wire.Type]func() ui.Widget{
 	wire.TermGrid: func() ui.Widget { return ui.NewTermGrid() },
 }
 
-func construct(typ wire.Type) ui.Widget {
+func (ns *NodeStore) construct(typ wire.Type) ui.Widget {
 	if ctor, ok := widgets[typ]; ok {
 		return ctor()
+	}
+	if build, ok := customs[typ]; ok && ns.host != nil {
+		return build(ns.host)
 	}
 	clog.L.Error().Msgf("caution: unknown node type %q, using panel", typ)
 	return ui.NewPanel()

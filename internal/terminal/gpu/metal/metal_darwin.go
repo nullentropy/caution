@@ -455,6 +455,11 @@ int mtl_is_lost(void *ctx) {
 	Ctx *c = (__bridge Ctx *)ctx;
 	return atomic_load(c->lost);
 }
+
+void *mtl_device(void *ctx) {
+	Ctx *c = (__bridge Ctx *)ctx;
+	return (__bridge void *)c->dev;
+}
 */
 import "C"
 
@@ -538,6 +543,17 @@ func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 }
 
 func (d *Device) DeleteTexture(t gpu.Texture) { C.mtl_release_later(d.ctx, t.(*texture).handle) }
+
+func (d *Device) Native() unsafe.Pointer { return C.mtl_device(d.ctx) }
+
+func (d *Device) WrapTexture(handle unsafe.Pointer, w, h int) (gpu.Texture, error) {
+	if d.Lost() {
+		return nil, errLost
+	}
+	return &texture{handle: handle, w: w, h: h}, nil
+}
+
+func (d *Device) Retire(obj unsafe.Pointer) { C.mtl_release_later(d.ctx, obj) }
 
 func (d *Device) NewPipeline(vert, frag string, instanced bool) (gpu.Pipeline, error) {
 	if d.Lost() {

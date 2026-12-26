@@ -7,6 +7,7 @@ import (
 	"runtime/pprof"
 
 	"github.com/nullentropy/caution/internal/terminal"
+	_ "github.com/nullentropy/caution/internal/terminal/video"
 )
 
 func main() {

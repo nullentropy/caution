@@ -1,5 +1,7 @@
 package gpu
 
+import "unsafe"
+
 type Texture interface {
 	Size() (w, h int)
 }
@@ -37,4 +39,10 @@ type Device interface {
 	ReadPixels(t Texture) ([]byte, error)
 	Present() bool
 	Lost() bool
+}
+
+type Native interface {
+	Native() unsafe.Pointer
+	WrapTexture(handle unsafe.Pointer, w, h int) (Texture, error)
+	Retire(obj unsafe.Pointer)
 }

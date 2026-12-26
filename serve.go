@@ -30,11 +30,17 @@ type Options struct {
 	MaxDropBytes    int64
 }
 
-type clientCaps struct{ clear, arrays, menuRow, clock bool }
+type clientCaps struct {
+	clear, arrays, menuRow, clock bool
+	names                         map[string]bool
+}
+
+func (c clientCaps) has(name string) bool { return c.names[name] }
 
 func queryCaps(r *http.Request) clientCaps {
-	var c clientCaps
+	c := clientCaps{names: map[string]bool{}}
 	for name := range strings.SplitSeq(r.URL.Query().Get("caps"), ",") {
+		c.names[name] = true
 		switch name {
 		case wire.CapClear:
 			c.clear = true

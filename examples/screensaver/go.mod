@@ -19,10 +19,6 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 )
 
-// The module is fetchable straight from the (private) repo once you set
-//   go env -w GOPRIVATE=github.com/nullentropy/*
-// and route github over SSH. Inside this repo, the example resolves against
-// the checkout instead:
 replace github.com/nullentropy/caution => ../..
 
 tool github.com/nullentropy/caution/cmd/appbundle

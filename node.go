@@ -2,6 +2,7 @@ package caution
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -49,6 +50,7 @@ type hooks struct {
 	onNav        func(dir int)
 	onHeight     func(h float64)
 	onSpanClick  func(action string)
+	custom       map[wire.Event]func(value any)
 
 	onSelect  func(index int)
 	onDismiss func()
@@ -153,7 +155,7 @@ func baseOf(n Node) *Base {
 
 func (b *Base) set(k string, v any) *Base {
 	old, ok := b.props[k]
-	if ok && !clientOwned[k] && same(old, v) {
+	if ok && !clientOwned[k] && !b.kind.owned[k] && same(old, v) {
 		return b
 	}
 	if !ok {
@@ -285,11 +287,24 @@ type nodeJSON struct {
 }
 
 func (b *Base) toJSON() nodeJSON {
-	j := nodeJSON{ID: b.id, Type: b.kind.typ, P: b.props}
+	j := nodeJSON{ID: b.id, Type: b.kind.typ, P: b.wireProps()}
 	for _, k := range b.kids {
 		j.Kids = append(j.Kids, k.toJSON())
 	}
 	return j
+}
+
+func (b *Base) wireProps() map[string]any {
+	p, cloned := b.props, false
+	for k, need := range b.kind.gated {
+		if _, ok := p[k]; ok && (b.sess == nil || !b.sess.caps.has(need)) {
+			if !cloned {
+				p, cloned = maps.Clone(b.props), true
+			}
+			delete(p, k)
+		}
+	}
+	return p
 }
 
 func mustBeOneOf[T ~string](what string, v T, allowed ...T) {

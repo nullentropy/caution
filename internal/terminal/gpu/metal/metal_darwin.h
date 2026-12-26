@@ -15,3 +15,4 @@ void mtl_erase(void *ctx);
 int mtl_read(void *ctx, void *tex, void *out, int w, int h);
 int mtl_present(void *ctx);
 int mtl_is_lost(void *ctx);
+void *mtl_device(void *ctx);

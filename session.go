@@ -104,6 +104,7 @@ type Session struct {
 	caps     clientCaps
 
 	warnedArrays bool
+	warnedCaps   map[wire.Type]bool
 }
 
 func (s *Session) Identity() any          { return s.identity }
@@ -514,6 +515,9 @@ func (s *Session) attach(n *Base) {
 	s.nodes[n.id] = n
 	if n.kind.typ == wire.Shader && !s.caps.arrays && n.props[wire.PropArrays] != nil {
 		s.warnNoArrays()
+	}
+	if n.kind.cap != "" && !s.caps.has(n.kind.cap) {
+		s.warnNoCap(n.kind)
 	}
 	if n.wantsFocus {
 		n.wantsFocus = false
