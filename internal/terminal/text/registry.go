@@ -2,6 +2,7 @@ package text
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"sync"
 
@@ -81,16 +82,36 @@ var (
 type FontFile struct {
 	font       *font.Font
 	italic     bool
+	stretched  bool
 	minW, maxW int
 	variable   bool
 	faces      map[int]*font.Face
 }
 
-func ParseFont(data []byte) (*FontFile, error) {
-	ld, err := opentype.NewLoader(bytes.NewReader(data))
+func FaceFamilies(data []byte) ([]string, error) {
+	lds, err := opentype.NewLoaders(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
+	out := make([]string, len(lds))
+	var buf []byte
+	for i, ld := range lds {
+		var d font.Description
+		d, buf = font.Describe(ld, buf)
+		out[i] = d.Family
+	}
+	return out, nil
+}
+
+func ParseFont(data []byte, face int) (*FontFile, error) {
+	lds, err := opentype.NewLoaders(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if face < 0 || face >= len(lds) {
+		return nil, fmt.Errorf("the font has %d faces and no face %d", len(lds), face)
+	}
+	ld := lds[face]
 	ft, err := font.NewFont(ld)
 	if err != nil {
 		return nil, err
@@ -100,7 +121,10 @@ func ParseFont(data []byte) (*FontFile, error) {
 	if w == 0 {
 		w = 400
 	}
-	ff := &FontFile{font: ft, italic: desc.Aspect.Style == font.StyleItalic, minW: w, maxW: w, faces: map[int]*font.Face{}}
+	ff := &FontFile{
+		font: ft, italic: desc.Aspect.Style == font.StyleItalic, stretched: desc.Aspect.Stretch != 0 && desc.Aspect.Stretch != font.StretchNormal,
+		minW: w, maxW: w, faces: map[int]*font.Face{},
+	}
 	if raw, err := ld.RawTable(fvarTag); err == nil {
 		if fv, _, err := tables.ParseFvar(raw); err == nil {
 			for _, ax := range fv.FvarRecords.Axis {
@@ -183,13 +207,16 @@ func (r *Registry) familyFace(family string, f gfx.Font) *font.Face {
 		return nil
 	}
 	var best *FontFile
-	bestKey := [2]int{}
+	bestKey := [3]int{}
 	for _, ff := range files {
-		key := [2]int{0, ff.distance(f.Weight)}
+		key := [3]int{0, 0, ff.distance(f.Weight)}
 		if ff.italic != f.Italic {
 			key[0] = 1
 		}
-		if best == nil || key[0] < bestKey[0] || (key[0] == bestKey[0] && key[1] < bestKey[1]) {
+		if ff.stretched {
+			key[1] = 1
+		}
+		if best == nil || slices.Compare(key[:], bestKey[:]) < 0 {
 			best, bestKey = ff, key
 		}
 	}

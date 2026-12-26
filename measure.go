@@ -85,12 +85,13 @@ func measureAt(dpr float64, ui, mono string, fallback []string, s string, size f
 	defer measurer.Unlock()
 	measurerInit()
 	for _, p := range measurer.pending {
-		data := measureFontBytes(p.src)
+		file, face := wire.FontFace(p.src)
+		data := measureFontBytes(file)
 		if data == nil {
 			clog.L.Warn().Msgf("caution: MeasureText cannot load %s for %q, so it measures with the fallback face", p.src, p.family)
 			continue
 		}
-		if ff, err := text.ParseFont(data); err == nil {
+		if ff, err := text.ParseFont(data, face); err == nil {
 			measurer.reg.Add(p.family, ff)
 		}
 	}

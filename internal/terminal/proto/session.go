@@ -1036,37 +1036,52 @@ func (s *Session) setFonts(d fontDefaults) {
 
 func (s *Session) loadFonts(specs []fontSpec) {
 	for _, spec := range specs {
+		faces := map[string][]int{}
+		var files []string
 		for _, src := range spec.Srcs {
-			s.loadFont(spec.Family, src)
+			key := spec.Family + "\x00" + src
+			if s.fonts == nil || s.fontSrcs[key] {
+				continue
+			}
+			if s.fontSrcs == nil {
+				s.fontSrcs = map[string]bool{}
+			}
+			s.fontSrcs[key] = true
+			file, face := wire.FontFace(src)
+			if _, ok := faces[file]; !ok {
+				files = append(files, file)
+			}
+			faces[file] = append(faces[file], face)
+		}
+		for _, file := range files {
+			s.loadFont(spec.Family, file, faces[file])
 		}
 	}
 }
 
-func (s *Session) loadFont(family, src string) {
-	if s.fonts == nil {
-		return
-	}
-	key := family + "\x00" + src
-	if s.fontSrcs[key] {
-		return
-	}
-	if s.fontSrcs == nil {
-		s.fontSrcs = map[string]bool{}
-	}
-	s.fontSrcs[key] = true
+func (s *Session) loadFont(family, src string, faces []int) {
 	s.fontsLoading++
 	go func() {
 		data, err := s.fontBytes(src)
-		var file *text.FontFile
-		if err == nil {
-			file, err = text.ParseFont(data)
+		var files []*text.FontFile
+		for _, face := range faces {
+			if err != nil {
+				break
+			}
+			var file *text.FontFile
+			if file, err = text.ParseFont(data, face); err == nil {
+				files = append(files, file)
+			}
 		}
 		s.post(func() {
 			s.fontsLoading--
 			if err != nil {
 				log.Printf("caution: font %q failed: %v", src, err)
-			} else {
+			}
+			for _, file := range files {
 				s.fonts.Add(family, file)
+			}
+			if len(files) > 0 {
 				s.ui.Remeasure()
 			}
 			if s.fontsLoading == 0 {

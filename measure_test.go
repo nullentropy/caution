@@ -12,7 +12,7 @@ import (
 func TestMeasureText(t *testing.T) {
 	s := &Session{}
 	s.AddFontData("Caps", gosmallcaps.TTF)
-	caps, err := text.ParseFont(gosmallcaps.TTF)
+	caps, err := text.ParseFont(gosmallcaps.TTF, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

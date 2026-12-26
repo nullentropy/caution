@@ -484,6 +484,25 @@ swaps in when it arrives. A file that fails to fetch or parse is logged and
 skipped. A custom font looks the same in the desktop app and in the
 browser.
 
+Collections (`.ttc`, `.otc`) work too, and most macOS system fonts ship as
+one. `AddFontFile` reads files off the server's disk. From a collection it
+takes the faces whose family matches the name given, or every face when
+none does. `AddInstalledFont` finds an installed family by name:
+
+```go
+s.AddInstalledFont("Helvetica")
+s.AddFontFile("Code", "/System/Library/Fonts/Menlo.ttc")
+s.SetFonts("Helvetica", "Code", "Inter") // families after the first two are fallbacks
+```
+
+`SetFonts` can switch families at any time, and text already on screen lays
+out again. `caution.InstalledFonts()` lists the installed families, each
+marked monospace or not, for a settings picker. It reads CoreText on macOS.
+The list is read once and kept. A family missing from it makes
+`AddInstalledFont` read it again, so a font installed while the app runs is
+still found. On Linux and Windows it returns nothing and `AddInstalledFont`
+returns an error, so ship the files there or name them with `AddFontFile`.
+
 ## Glass
 
 `caution.Glass()` is a transparent pointer-capture surface for custom

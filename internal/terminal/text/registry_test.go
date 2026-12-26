@@ -13,7 +13,7 @@ import (
 
 func parseTestFont(t *testing.T, data []byte) *FontFile {
 	t.Helper()
-	f, err := ParseFont(data)
+	f, err := ParseFont(data, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -171,9 +172,11 @@ const (
 
 	CapVideo        = "video"
 	CapVideoHeaders = "videoheaders"
+
+	CapFontFaces = "fontfaces"
 )
 
-var Caps = []string{CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock}
+var Caps = []string{CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapFontFaces}
 
 const DeflateFrom = 1024
 
@@ -271,3 +274,14 @@ func DataURI(src string) ([]byte, error) {
 	}
 	return []byte(unescaped), nil
 }
+
+func FontFace(src string) (file string, face int) {
+	if i := strings.LastIndexByte(src, '#'); i >= 0 {
+		if n, err := strconv.Atoi(src[i+1:]); err == nil && n >= 0 {
+			return src[:i], n
+		}
+	}
+	return src, 0
+}
+
+func FaceSrc(file string, face int) string { return file + "#" + strconv.Itoa(face) }

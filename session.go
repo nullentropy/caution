@@ -105,6 +105,7 @@ type Session struct {
 
 	warnedArrays bool
 	warnedCaps   map[wire.Type]bool
+	warnedNamed  map[string]bool
 }
 
 func (s *Session) Identity() any          { return s.identity }
