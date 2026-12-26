@@ -60,6 +60,17 @@ func TestAnchorsPin(t *testing.T) {
 	wantBounds(t, c, 0, 70, 190, 20)
 }
 
+func TestAnchorTopKeepsHeight(t *testing.T) {
+	u := fakeUi()
+	root := NewPanel()
+	c := NewPanel()
+	root.Add(c)
+	c.Height = f32p(40)
+	c.Anchors = &Anchors{Left: f32p(0), Right: f32p(0), Top: f32p(80)}
+	layout(u, root, 200, 100)
+	wantBounds(t, c, 0, 80, 200, 40)
+}
+
 func TestAnchorsCenter(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
@@ -395,6 +406,29 @@ func TestReflowSlide(t *testing.T) {
 	layout(u, root, 200, 400)
 	u.animWalk(root, 0.016)
 	wantBounds(t, c, 50, 100, 100, 30)
+}
+
+func TestPlacedSnaps(t *testing.T) {
+	u := fakeUi()
+	root := NewPanel()
+	c := NewPanel()
+	kid := NewPanel()
+	root.Add(c)
+	c.Add(kid)
+	c.Frame = &gfx.Rect{X: 0, Y: 0, W: 100, H: 30}
+	kid.Width, kid.Height = f32p(20), f32p(10)
+	kid.Anchors = &Anchors{Right: f32p(0), Top: f32p(0)}
+	layout(u, root, 200, 400)
+	u.animWalk(root, 0.016)
+
+	c.Frame = &gfx.Rect{X: 40, Y: 0, W: 120, H: 30}
+	c.Base().NotePlaced()
+	layout(u, root, 200, 400)
+	u.structural = true
+	u.animWalk(root, 0.016)
+	u.structural = false
+	wantBounds(t, c, 40, 0, 120, 30)
+	wantBounds(t, kid, 140, 0, 20, 10)
 }
 
 func TestInsertFade(t *testing.T) {

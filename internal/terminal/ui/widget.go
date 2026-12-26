@@ -137,6 +137,7 @@ type Core struct {
 	Hidden     bool
 
 	hadFrame    bool
+	placed      bool
 	dirty       bool
 	needsPaint  bool
 	cacheOK     bool
@@ -207,6 +208,8 @@ func (b *Core) move() *motion {
 	}
 	return b.motion
 }
+
+func (b *Core) NotePlaced() { b.placed = true }
 
 func (b *Core) moving() bool {
 	m := b.motion
@@ -504,7 +507,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 			switch {
 			case a.Top != nil:
 				y = p.Y + *a.Top
-				h = max(0, min(h, p.H-*a.Top))
+				h = fitIn(h, p.H-*a.Top, cb.Height)
 			case a.Bottom != nil:
 				h = max(0, min(h, p.H-*a.Bottom))
 				y = p.Y + p.H - *a.Bottom - h
@@ -520,7 +523,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 		switch {
 		case a.Left != nil:
 			x = p.X + *a.Left
-			w = max(0, min(w, p.W-*a.Left))
+			w = fitIn(w, p.W-*a.Left, cb.Width)
 		case a.Right != nil:
 			w = max(0, min(w, p.W-*a.Right))
 			x = p.X + p.W - *a.Right - w
@@ -540,7 +543,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 			h = max(0, p.H-*a.Top-*a.Bottom)
 		case a.Top != nil:
 			y = p.Y + *a.Top
-			h = max(0, min(h, p.H-*a.Top))
+			h = fitIn(h, p.H-*a.Top, cb.Height)
 		case a.Bottom != nil:
 			h = max(0, min(h, p.H-*a.Bottom))
 			y = p.Y + p.H - *a.Bottom - h
@@ -556,6 +559,13 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 		x, y, w, h = p.X, p.Y, sz.W, sz.H
 	}
 	return gfx.R(x, y, w, h)
+}
+
+func fitIn(size, room float32, fixed *float32) float32 {
+	if fixed != nil {
+		return size
+	}
+	return max(0, min(size, room))
 }
 
 func (b *Core) PaintSelf(_ *gfx.DisplayList)    {}

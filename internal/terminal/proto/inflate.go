@@ -224,8 +224,16 @@ func pair(v any, a, b float32) (float32, float32) {
 	return a, b
 }
 
+var placement = [...]string{wire.PropFrame, wire.PropAnchor, wire.PropDock, wire.PropWidth, wire.PropHeight}
+
 func applyCommon(w ui.Widget, p props) {
 	b := w.Base()
+	for _, k := range placement {
+		if _, ok := p[k]; ok {
+			b.NotePlaced()
+			break
+		}
+	}
 	if v, ok := p[wire.PropFrame]; ok {
 		b.Frame = frame(v)
 	}

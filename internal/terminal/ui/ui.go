@@ -109,6 +109,7 @@ type UI struct {
 	frameAt         time.Time
 	inNew           bool
 	inNoFade        bool
+	inPlaced        bool
 	inHidden        bool
 	walkAll         bool
 	trackGen        uint32
@@ -365,6 +366,7 @@ func (u *UI) animGeometry(dl *gfx.DisplayList) {
 func (u *UI) markPaint(w Widget) bool {
 	b := w.Base()
 	b.takeRequests()
+	b.placed = false
 	need := b.selfNeedsPaint()
 	b.dirty = false
 	outerHidden := u.inHidden
@@ -402,6 +404,8 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	b := w.Base()
 	bb := &b.Bounds
 	isNew := !b.hadFrame
+	placed := u.inPlaced || b.placed
+	b.placed = false
 	if u.sem.on {
 		u.noteSemantics(w, b, b.dirty || isNew || *bb != b.walkedAt)
 	}
@@ -418,7 +422,11 @@ func (u *UI) animWalk(w Widget, dt float32) {
 		} else if b.SlideIn == 0 && u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
 			b.move().fadeR = 1
 		}
-	} else if u.structural && (bb.X != b.prevX || bb.Y != b.prevY) {
+	} else if moved := bb.X != b.prevX || bb.Y != b.prevY; moved && placed {
+		if m := b.motion; m != nil {
+			m.animR, m.animDx, m.animDy = 0, 0, 0
+		}
+	} else if moved && u.structural {
 		m := b.move()
 		k := 1 - easeOut(1-m.animR)
 		m.animDx = b.prevX + m.animDx*k - bb.X
@@ -432,13 +440,14 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	b.takeRequests()
 	need := b.selfNeedsPaint()
 	b.dirty = false
-	outer, outerNoFade, outerHidden := u.inNew, u.inNoFade, u.inHidden
+	outer, outerNoFade, outerPlaced, outerHidden := u.inNew, u.inNoFade, u.inPlaced, u.inHidden
 	u.noteVeil(w)
 	u.inNew = outer || isNew
 	u.inNoFade = outerNoFade || b.NoFade
+	u.inPlaced = placed
 	kidsNeed, clean := u.walkKids(b, true, dt)
 	need = need || kidsNeed
-	u.inNew, u.inNoFade, u.inHidden = outer, outerNoFade, outerHidden
+	u.inNew, u.inNoFade, u.inPlaced, u.inHidden = outer, outerNoFade, outerPlaced, outerHidden
 	b.needsPaint = need
 	b.noteVisualBounds()
 	b.walked(clean)
