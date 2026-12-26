@@ -1054,6 +1054,13 @@ func (u *UI) pointerUp(x, y float32) {
 
 func (u *UI) wheel(x, y, dx, dy float32) {
 	u.clearTip()
+	if u.Overlay != nil {
+		if st, ok := u.Overlay.HitTest(x, y).(ScrollTarget); ok {
+			st.ScrollBy(dy)
+			u.rehover()
+			return
+		}
+	}
 	var scope Widget = u.Root
 	if d := u.dialog(); d != nil {
 		scope = d
