@@ -1,4 +1,4 @@
-FROM golang:1.26-trixie
+FROM golang:1.27.3-trixie
 
 # libgl1-mesa-dev only satisfies go-gl/glfw's GL/gl.h include and -lGL flag
 # --as-needed drops libGL from the binary

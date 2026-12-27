@@ -28,4 +28,5 @@ int vk_erase(vkctx *c);
 int vk_read(vkctx *c, vktex *t, void *out);
 int vk_present(vkctx *c);
 int vk_is_lost(vkctx *c);
+void vk_set_transparent(vkctx *c, int on);
 int vk_max_texture(vkctx *c);

@@ -33,7 +33,10 @@ type Options struct {
 	CustomTitlebar bool
 	TitlebarStyle  string
 	InWindowMenu   bool
-	MenuAutoHide   bool
+
+	Shaped bool
+
+	MenuAutoHide bool
 
 	Fullscreen  bool
 	HideCursor  bool
@@ -64,6 +67,7 @@ func Run(mount caution.MountFunc, o Options) error {
 		AppID:          o.AppID,
 		CustomTitlebar: o.CustomTitlebar,
 		TitlebarStyle:  o.TitlebarStyle,
+		Shaped:         o.Shaped,
 		InWindowMenu:   o.InWindowMenu,
 		MenuAutoHide:   o.MenuAutoHide,
 		Fullscreen:     o.Fullscreen,

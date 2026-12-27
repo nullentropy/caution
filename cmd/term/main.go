@@ -25,6 +25,7 @@ func main() {
 	title := flag.String("title", "", "window title (default \"caution\")")
 	appID := flag.String("appid", "", "app id advertised as WM_CLASS, matching an installed .desktop entry's StartupWMClass (default: slug of the title)")
 	customTitlebar := flag.Bool("customtitlebar", false, "hide the system window chrome; the app draws its own titlebar (mark it with WindowDrag)")
+	shaped := flag.Bool("shaped", false, "borderless window with a transparent background; only what the app paints shows and takes the pointer")
 	titlebarStyle := flag.String("titlebarstyle", "", `traffic-light placement with -customtitlebar: "" (top-left inset), "compact" (centered, ~40pt strip), "tall" (centered, ~66pt strip)`)
 	menubar := flag.Bool("menubar", false, "realize menus as the in-window bar widget (the default off macOS)")
 	menuAutoHide := flag.Bool("menuautohide", false, "hide the in-window menu bar until Alt is pressed and released alone (the default on Linux)")
@@ -54,6 +55,7 @@ func main() {
 		Shot: *shot, SettleMs: *settle, Clicks: *clicks, Frames: *frames, FrameMs: *every,
 		InWindowMenu: *menubar, MenuAutoHide: *menuAutoHide, Fullscreen: *fullscreen,
 		AppID: *appID, CustomTitlebar: *customTitlebar, TitlebarStyle: *titlebarStyle,
+		Shaped: *shaped,
 	}
 	if *sceneFlag {
 		o.Scene = scene

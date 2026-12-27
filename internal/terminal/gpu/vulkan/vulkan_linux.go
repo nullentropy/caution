@@ -219,6 +219,14 @@ func (d *Device) ReadPixels(t gpu.Texture) ([]byte, error) {
 
 func (d *Device) Present() bool { return C.vk_present(d.ctx) != 0 }
 
+func (d *Device) SetTransparent(on bool) {
+	v := C.int(0)
+	if on {
+		v = 1
+	}
+	C.vk_set_transparent(d.ctx, v)
+}
+
 func (d *Device) Lost() bool { return C.vk_is_lost(d.ctx) != 0 }
 
 var errLost = errors.New("vulkan: drawing stopped after a device error")

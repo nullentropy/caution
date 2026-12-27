@@ -108,6 +108,8 @@ type Renderer struct {
 	Atlas  *text.Atlas
 	Images *ImageStore
 
+	Transparent bool
+
 	dev       gpu.Device
 	eraser    eraser
 	prog      gpu.Pipeline
@@ -246,7 +248,7 @@ func (r *Renderer) fail(err error) {
 }
 
 func (r *Renderer) Render(dl *gfx.DisplayList, background gfx.Color, fr Frame) FrameResult {
-	res := r.render(dl, background, fr)
+	res := r.render(dl, r.backdrop(background), fr)
 	res.Stopped = res.Stopped || r.failed
 	return res
 }
@@ -288,7 +290,7 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 	if !dprChanged && !imagesChanged {
 		diff = gfx.Compare(r.retained, dl, view, &plan)
 	}
-	partial := diff.Partial && r.sceneMatches(fr) && r.lastBgSet && background == r.lastBg
+	partial := diff.Partial && r.sceneMatches(fr) && r.lastBgSet && background == r.lastBg && r.canRepaint(background)
 
 	r.trimLayerPool()
 	r.syncShaders(dl)
@@ -320,7 +322,8 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 	r.prepare(-1, r.viewRect[:], dpr)
 	scene := r.sceneTarget()
 	r.bindTarget(scene)
-	r.dev.Clear(background.R, background.G, background.B, 1)
+	a := background.A
+	r.dev.Clear(background.R*a, background.G*a, background.B*a, a)
 	r.paint(0, len(dl.Cmds), scene, nil, dpr)
 	r.flushBatch(scene, nil)
 	r.settleLayers()
@@ -536,11 +539,12 @@ func (r *Renderer) RenderPartial(background gfx.Color, fr Frame) bool {
 	if r.dev.Lost() || r.failed {
 		return false
 	}
+	background = r.backdrop(background)
 	dl := r.retained
 	if dl == nil || r.scene == nil || len(r.plan.Rects) == 0 || dl.GeomAnimation {
 		return false
 	}
-	if !r.sceneMatches(fr) {
+	if !r.sceneMatches(fr) || !r.canRepaint(background) {
 		return false
 	}
 	if float32(fr.DevW)/fr.ViewW != r.lastDPR {
@@ -565,8 +569,6 @@ func (r *Renderer) repaint(rects []gfx.Rect, background gfx.Color, dpr float32) 
 	r.prepare(-1, rects, dpr)
 	scene := r.sceneTarget()
 	fill := gfx.R(-1, -1, scene.viewW+2, scene.viewH+2)
-	opaque := background
-	opaque.A = 1
 	for i := range rects {
 		sc, ok := r.scissorOf(scene, rects[i])
 		if !ok {
@@ -575,11 +577,27 @@ func (r *Renderer) repaint(rects []gfx.Rect, background gfx.Color, dpr float32) 
 		t := scene
 		t.scissor = &sc
 		r.bindTarget(t)
+		if background.A < 1 {
+			r.eraser.Erase()
+		}
 		// this is a draw because clears in explicit APIs ignore the scissor
-		r.inst(instance{rect: fill, color: opaque, mode: modeSolid, clip: fill})
+		if background.A > 0 {
+			r.inst(instance{rect: fill, color: background, mode: modeSolid, clip: fill})
+		}
 		r.paint(0, len(r.retained.Cmds), t, &rects[i], dpr)
 		r.flushBatch(t, nil)
 	}
+}
+
+func (r *Renderer) backdrop(c gfx.Color) gfx.Color {
+	if !r.Transparent {
+		c.A = 1
+	}
+	return c
+}
+
+func (r *Renderer) canRepaint(background gfx.Color) bool {
+	return background.A >= 1 || r.eraser != nil
 }
 
 func (r *Renderer) ensureScene(fr Frame) bool {

@@ -49,6 +49,8 @@ type Options struct {
 	CustomTitlebar bool
 	TitlebarStyle  string
 
+	Shaped bool
+
 	Fullscreen bool
 	HideCursor bool
 
@@ -300,7 +302,11 @@ func Run(o Options) error {
 		appID = appicon.Slug(o.Title)
 	}
 	windowHints(appID, o.Fullscreen)
-	customTitlebar := o.CustomTitlebar && o.Shot == "" && !o.Fullscreen
+	if o.Shaped {
+		glfw.WindowHint(glfw.Decorated, glfw.False)
+		glfw.WindowHint(glfw.TransparentFramebuffer, glfw.True)
+	}
+	customTitlebar := o.CustomTitlebar && !o.Shaped && o.Shot == "" && !o.Fullscreen
 	if o.Shot != "" {
 		glfw.WindowHint(glfw.Visible, glfw.False)
 	} else if (o.Maximized || customTitlebar) && !o.Fullscreen {
@@ -344,6 +350,12 @@ func Run(o Options) error {
 	r, err := render.New(dev)
 	if err != nil {
 		return fmt.Errorf("renderer: %w", err)
+	}
+	if o.Shaped {
+		r.Transparent = true
+		if t, ok := dev.(interface{ SetTransparent(bool) }); ok {
+			t.SetTransparent(true)
+		}
 	}
 
 	if o.Scene != nil {
@@ -404,6 +416,10 @@ func Run(o Options) error {
 		"row-resize": glfw.CreateStandardCursor(glfw.VResizeCursor),
 	}
 	main := a.newWindow(win, dev, r, nil, "", o.Title)
+	if o.Shaped && o.Shot == "" {
+		main.fl.shaped = true
+		trackShape(win, main.fl.hitShape)
+	}
 	watchSystem(a.noteSystem)
 	installQuitFilter()
 

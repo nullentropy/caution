@@ -123,6 +123,7 @@ void *mtl_new(void *nswindow, char **err) {
 			l.maximumDrawableCount = 3;
 			l.displaySyncEnabled = YES;
 			l.contentsScale = win.backingScaleFactor;
+			l.opaque = win.isOpaque;
 			NSView *v = win.contentView;
 			v.wantsLayer = YES;
 			v.layer = l;

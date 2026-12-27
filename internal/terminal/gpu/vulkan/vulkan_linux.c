@@ -55,6 +55,7 @@ typedef struct {
 } blitpipe;
 
 struct vkctx {
+	int transparent;
 	VkInstance inst;
 	VkPhysicalDevice phys;
 	VkDevice dev;
@@ -357,7 +358,9 @@ static int sc_create(vkctx *c, int w, int h) {
 	free(fs);
 
 	VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-	if (!(caps.supportedCompositeAlpha & alpha)) {
+	if (c->transparent && (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR))
+		alpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+	else if (!(caps.supportedCompositeAlpha & alpha)) {
 		VkCompositeAlphaFlagBitsKHR all[] = {VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR, VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
 		                                     VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR};
 		for (int i = 0; i < 3; i++)
@@ -1065,6 +1068,8 @@ static int hasExt(VkExtensionProperties *e, uint32_t n, const char *name) {
 const char *vk_device_name(vkctx *c) { return c->name; }
 
 int vk_is_lost(vkctx *c) { return c->lost; }
+
+void vk_set_transparent(vkctx *c, int on) { c->transparent = on; }
 
 int vk_max_texture(vkctx *c) { return (int)c->maxTex; }
 

@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"fmt"
+	"image"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -44,6 +45,9 @@ type frameLoop struct {
 
 	lists        [3]gfx.DisplayList
 	built, shown *gfx.DisplayList
+
+	shaped bool
+	shape  []image.Rectangle
 }
 
 func (f *frameLoop) zoomed() float32 {
@@ -108,11 +112,18 @@ func (f *frameLoop) build(w, h float32) *gfx.DisplayList {
 }
 
 func (f *frameLoop) render(dl *gfx.DisplayList, fr render.Frame) render.FrameResult {
-	res := f.r.Render(dl, *ui.Tok("bg"), fr)
+	res := f.r.Render(dl, f.background(), fr)
 	if !res.Empty && !res.Oversized && !res.Stopped {
 		f.shown = dl
 	}
 	return res
+}
+
+func (f *frameLoop) background() gfx.Color {
+	if f.shaped {
+		return gfx.Color{}
+	}
+	return *ui.Tok("bg")
 }
 
 func (f *frameLoop) windowFrame() render.Frame {
@@ -129,6 +140,7 @@ func (f *frameLoop) fullDraw() {
 	dl := f.build(fr.ViewW, fr.ViewH)
 	fr.SkipUnpainted = !f.out.unshown
 	res := f.render(dl, fr)
+	f.reshape()
 	f.animating = dl.WantsAnimation() && !res.Oversized && !res.Stopped && !res.Empty
 	f.out.frame(res)
 	f.lastDraw = time.Now()
@@ -150,7 +162,7 @@ func (f *frameLoop) liveDraw() {
 }
 
 func (f *frameLoop) partialDraw() bool {
-	if !f.r.RenderPartial(*ui.Tok("bg"), f.windowFrame()) {
+	if !f.r.RenderPartial(f.background(), f.windowFrame()) {
 		return false
 	}
 	f.out.present()
