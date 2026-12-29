@@ -1149,19 +1149,25 @@ func (u *UI) paintTip(dl *gfx.DisplayList, vw, vh float32) {
 	if !u.tipShown() {
 		return
 	}
-	text := u.tipText
+	lines := strings.Split(u.tipText, "\n")
 	f := gfx.NewFont(12, gfx.FontOpts{})
-	m := u.Measure(f, text)
+	_, adv := lineMetrics(u, f)
+	var tw float32
+	for _, ln := range lines {
+		tw = max(tw, u.Measure(f, ln).Width)
+	}
 	const padX, padY = 8, 5
-	w := ceil32(m.Width) + padX*2
-	h := ceil32(m.Ascent+m.Descent) + padY*2
+	w := ceil32(tw) + padX*2
+	h := wrappedHeight(u, f, len(lines)) + padY*2
 	x := max(4, min(u.tipX+12, vw-w-4))
 	y := max(4, min(u.tipY+18, vh-h-4))
 	box := gfx.R(x, y, w, h)
 	dl.Shadow(box, gfx.WithAlpha(gfx.Black, 0.35), 10, gfx.CornerRadius(Metrics.RadiusControl), 0, 2)
 	edge := Theme["edgeSoft"]
 	dl.Rect(box, *Theme["panelAlt"], gfx.RectOpts{Radius: gfx.CornerRadius(Metrics.RadiusControl), BorderWidth: Metrics.BorderWidth, BorderColor: edge})
-	dl.Text(text, x+padX, y+padY, f, *Theme["ink"])
+	for i, ln := range lines {
+		dl.Text(ln, x+padX, y+padY+float32(i)*adv, f, *Theme["ink"])
+	}
 }
 
 func (u *UI) charInput(r rune) {
