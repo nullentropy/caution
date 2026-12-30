@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>caution</title>
+<meta name="description" content="Write an app once in Go and open it as a desktop window or in a browser tab.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>(function(){var t;try{var u=new URL(location.href),q=u.searchParams.get("theme");if(q==="light"||q==="dark"){t=q;u.searchParams.delete("theme");history.replaceState(history.state,"",u.href)}}catch(e){}try{if(t)localStorage.setItem("theme",t);else t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t})()</script>
+<script src="page.js" defer></script>
+<script src="wordmark.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">caution</a>
+  <nav>
+    <a href="index.html" aria-current="page" class="hide-narrow">Overview</a>
+    <a href="reference.html">Reference</a>
+    <a href="protocol.html" class="hide-narrow">Protocol</a>
+    <a href="developing.html" class="hide-narrow">Developing</a>
+    <a href="https://github.com/nullentropy/caution">GitHub</a>
+    <button class="mode" type="button" aria-label="Light theme" aria-pressed="false">
+      <svg class="sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <h1>Build it once, run it on the desktop or in a browser.</h1>
+  <p class="lead">You build the interface in Go. The same program can open as a desktop window or serve the app to a browser.</p>
+  <p class="links">
+    <a class="button" href="reference.html">Read the reference</a>
+  </p>
+</section>
+
+<figure>
+  <img class="for-dark" src="img/demo.webp" width="1600" height="1058" alt="The demo app in a desktop window.">
+  <img class="for-light" src="img/demo-light.webp" width="1600" height="1058" alt="The demo app in a desktop window.">
+</figure>
+
+<h2 id="terminals"><a class="anchor" href="#terminals">Two terminals</a></h2>
+<p>caution calls the program that draws your app a terminal. Your code runs in both terminals without changes.</p>
+<ul>
+  <li>The <strong>browser terminal</strong> loads in a web page as WebAssembly and draws with WebGL2.</li>
+  <li>The <strong>native terminal</strong> opens a desktop window through GLFW and draws with the system's GPU API.</li>
+</ul>
+
+<h2 id="app"><a class="anchor" href="#app">A complete app</a></h2>
+<p>Here is a complete counter app.</p>
+<pre><code><span class="k">package</span> main
+
+<span class="k">import</span> (
+    <span class="s">"log"</span>
+    <span class="s">"strconv"</span>
+
+    caution <span class="s">"github.com/nullentropy/caution"</span>
+    <span class="s">"github.com/nullentropy/caution/native"</span>
+)
+
+<span class="k">func</span> <span class="f">mount</span>(s *caution.<span class="t">Session</span>) caution.<span class="t">Node</span> {
+    count := <span class="n">0</span>
+    counter := caution.<span class="f">Label</span>(<span class="s">"0"</span>).<span class="f">FontSize</span>(<span class="n">28</span>).<span class="f">Weight</span>(<span class="n">600</span>)
+
+    <span class="k">return</span> caution.<span class="f">VStack</span>().<span class="f">Pad</span>(<span class="n">16</span>).<span class="f">Gap</span>(<span class="n">12</span>).<span class="f">Kids</span>(
+        caution.<span class="f">Label</span>(<span class="s">"Counter"</span>).<span class="f">FontSize</span>(<span class="n">15</span>).<span class="f">Weight</span>(<span class="n">600</span>),
+        counter,
+        caution.<span class="f">HStack</span>().<span class="f">Gap</span>(<span class="n">8</span>).<span class="f">Kids</span>(
+            caution.<span class="f">Button</span>(<span class="s">"−"</span>).<span class="f">OnClick</span>(<span class="k">func</span>() { count--; counter.<span class="f">SetText</span>(strconv.<span class="f">Itoa</span>(count)) }),
+            caution.<span class="f">Button</span>(<span class="s">"+"</span>).<span class="f">Primary</span>().<span class="f">OnClick</span>(<span class="k">func</span>() { count++; counter.<span class="f">SetText</span>(strconv.<span class="f">Itoa</span>(count)) }),
+        ),
+    )
+}
+
+<span class="k">func</span> <span class="f">main</span>() {
+    caution.<span class="f">ServeClient</span>()
+    <span class="k">if</span> native.<span class="f">InBundle</span>() {
+        log.<span class="f">Fatal</span>(native.<span class="f">Run</span>(mount, native.<span class="t">Options</span>{Title: <span class="s">"Counter"</span>}))
+        <span class="k">return</span>
+    }
+    log.<span class="f">Fatal</span>(caution.<span class="f">Serve</span>(<span class="s">":8787"</span>, mount))
+}</code></pre>
+<p>Each window or browser tab that connects gets its own session. <code>mount</code> builds the widgets for that session. When you click <code>+</code>, the handler runs in your Go program and <code>SetText</code> changes the number on screen.</p>
+<p>You can ship the same binary in any of these ways:</p>
+<ul>
+  <li><code>caution.Serve(":8787", mount)</code> listens on a port, so people open the app in their browser.</li>
+  <li><code>caution.Serve("unix:/path.sock", mount)</code> listens on a unix socket on the same machine.</li>
+  <li><code>native.Run(mount, native.Options{...})</code> opens the app in its own window and listens on nothing.</li>
+</ul>
+
+<h2 id="how"><a class="anchor" href="#how">How it works</a></h2>
+<p>Text editing and scrolling happen inside the terminal, so they stay responsive on a slow connection. Your Go code holds the widgets and runs your handlers.</p>
+<p>The terminal and your program talk over one WebSocket. When a terminal connects, your program sends every widget in a <code>mount</code> message. After that it sends <code>patch</code> messages that hold only the changes. The terminal sends back only the events you have handlers for. The <a href="protocol.html">protocol page</a> lists each message.</p>
+<p>If the connection drops, your program keeps the session for a while. Reload the page and you get the same session back.</p>
+<p>The terminal redraws only the parts of the window that change. Animated shaders keep drawing while they are visible. A desktop window that nobody can see stops drawing, and it shows the latest state when it becomes visible again.</p>
+
+<h2 id="clojure"><a class="anchor" href="#clojure">Clojure</a></h2>
+<p>To write your app in Clojure, use <a href="https://github.com/nullentropy/cljaution">cljaution</a>, which has its own repository. Each view is a function that takes session state and returns hiccup.</p>
+<p><a href="https://github.com/nullentropy/caution/tree/main/examples/clojure">examples/clojure</a> takes another approach: a Go program embeds Glojure and runs a Clojure view. Run <code>go run .</code> in that folder to open a window, or <code>go run . -web</code> to serve it on <code>:8080</code>.</p>
+
+<h2 id="limits"><a class="anchor" href="#limits">Limits</a></h2>
+<ul>
+  <li>Browser tools that read page text, such as find in page, can't see inside the canvas.</li>
+  <li>Password managers fill fields only some of the time, through a hidden input.</li>
+  <li>Every handler call crosses the network, so a slow connection delays the app's response to clicks.</li>
+  <li>Complex scripts are shaped correctly, but right-to-left scripts show placeholder boxes.</li>
+  <li>Emoji are monochrome.</li>
+  <li>Composing text with an input method works only in the browser.</li>
+</ul>
+
+<h2 id="next"><a class="anchor" href="#next">Next</a></h2>
+<div class="cards">
+  <a href="reference.html"><b>Reference</b><span>Look up any widget or session call.</span></a>
+  <a href="protocol.html"><b>Wire protocol</b><span>Read this before writing an SDK or a terminal of your own.</span></a>
+  <a href="developing.html"><b>Developing caution</b><span>Build and test caution itself.</span></a>
+</div>
+</main>
+
+<footer>
+  <span>caution</span>
+  <nav>
+    <a href="reference.html">Reference</a>
+    <a href="protocol.html">Protocol</a>
+    <a href="developing.html">Developing</a>
+    <a href="https://github.com/nullentropy/caution">GitHub</a>
+  </nav>
+</footer>
+</body>
+</html>

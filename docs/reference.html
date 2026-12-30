@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · caution</title>
+<meta name="description" content="How to use each caution widget and session call: layout, events, tables, menus, shaders, sound, video, fonts, windows and deployment.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>(function(){var t;try{var u=new URL(location.href),q=u.searchParams.get("theme");if(q==="light"||q==="dark"){t=q;u.searchParams.delete("theme");history.replaceState(history.state,"",u.href)}}catch(e){}try{if(t)localStorage.setItem("theme",t);else t=localStorage.getItem("theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t})()</script>
+<script src="page.js" defer></script>
+<script src="wordmark.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">caution</a>
+  <nav>
+    <a href="index.html" class="hide-narrow">Overview</a>
+    <a href="reference.html" aria-current="page">Reference</a>
+    <a href="protocol.html" class="hide-narrow">Protocol</a>
+    <a href="developing.html" class="hide-narrow">Developing</a>
+    <a href="https://github.com/nullentropy/caution">GitHub</a>
+    <button class="mode" type="button" aria-label="Light theme" aria-pressed="false">
+      <svg class="sun" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main class="doc">
+<nav class="side" aria-label="On this page">
+  <h4>The tree</h4>
+  <ul>
+    <li><a href="#widgets">Widgets</a></li>
+    <li><a href="#tips-menus">Tooltips and menus</a></li>
+    <li><a href="#richtext">Rich text</a></li>
+    <li><a href="#layout">Layout</a></li>
+    <li><a href="#tree">Adding and moving nodes</a></li>
+  </ul>
+  <h4>Behavior</h4>
+  <ul>
+    <li><a href="#events">Events and state</a></li>
+    <li><a href="#text-fields">Text fields</a></li>
+    <li><a href="#styling">Styling</a></li>
+    <li><a href="#motion">Motion</a></li>
+    <li><a href="#tables">Tables and trees</a></li>
+  </ul>
+  <h4>Session</h4>
+  <ul>
+    <li><a href="#menus">Menus</a></li>
+    <li><a href="#shortcuts">Shortcuts</a></li>
+    <li><a href="#mouse">Mouse buttons</a></li>
+    <li><a href="#fullscreen">Fullscreen, focus, visibility</a></li>
+    <li><a href="#file-drops">File drops</a></li>
+  </ul>
+  <h4>Drawing</h4>
+  <ul>
+    <li><a href="#shaders">Custom shaders</a></li>
+    <li><a href="#shader-inputs">Shader inputs</a></li>
+    <li><a href="#bleed-blur">Bleed and blur</a></li>
+    <li><a href="#uniforms">Changing uniforms</a></li>
+    <li><a href="#shader-cost">Cost and errors</a></li>
+    <li><a href="#sprites">Sprite animation</a></li>
+  </ul>
+  <h4>Media</h4>
+  <ul>
+    <li><a href="#sound">Sound</a></li>
+    <li><a href="#video">Video</a></li>
+    <li><a href="#fonts">Fonts</a></li>
+    <li><a href="#zoom">Zoom and text size</a></li>
+  </ul>
+  <h4>Windows</h4>
+  <ul>
+    <li><a href="#windows">More windows</a></li>
+    <li><a href="#glass">Glass</a></li>
+    <li><a href="#native">Native apps</a></li>
+    <li><a href="#titlebar">Window options</a></li>
+    <li><a href="#accessibility">Accessibility</a></li>
+  </ul>
+  <h4>Shipping</h4>
+  <ul>
+    <li><a href="#deployment">Deployment</a></li>
+    <li><a href="#signing-in">Signing in</a></li>
+    <li><a href="#assets">Assets</a></li>
+  </ul>
+</nav>
+
+<div class="content">
+<h1>Reference</h1>
+<p>Code on this page imports <code>caution "github.com/nullentropy/caution"</code> and calls the session <code>s</code>. Names such as <code>card</code> stand for nodes in your own tree.</p>
+
+<h2 id="widgets"><a class="anchor" href="#widgets">Widgets</a></h2>
+<p>You build every screen from these widgets. When none of them fits, <code>Shader</code> lets you draw anything and <code>Glass</code> lets you handle the pointer yourself. The middle column is what a widget does on its own, with no code from you.</p>
+<div class="table"><table>
+<thead><tr><th>Widget</th><th>Works without your code</th><th>Events</th></tr></thead>
+<tbody>
+<tr><td><code>Panel</code></td><td>fills, borders, rounded corners, clips its children</td><td></td></tr>
+<tr><td><code>Label</code></td><td>wraps or truncates with an ellipsis; you can select and copy its text</td><td></td></tr>
+<tr><td><code>RichText</code></td><td>mixes weights, italics, mono, colors and backgrounds in one block; wraps; selectable</td><td><code>OnSpanClick</code></td></tr>
+<tr><td><code>Image</code></td><td>loads in the background, keeps its aspect ratio, can round its corners</td><td></td></tr>
+<tr><td><code>Button</code></td><td>shows hover, press and focus; works from the keyboard</td><td><code>OnClick</code></td></tr>
+<tr><td><code>TextField</code></td><td>caret, selection, input methods, undo, revert</td><td><code>OnInput</code> (debounced), <code>OnCommit</code>, <code>OnSubmit</code>, <code>OnTab</code>, <code>OnNav</code></td></tr>
+<tr><td><code>TextArea</code></td><td>several lines, wrapped to its width</td><td><code>OnInput</code>, <code>OnCommit</code>, <code>OnSubmit</code>, <code>OnTab</code></td></tr>
+<tr><td><code>Checkbox</code>, <code>Radio</code></td><td>checks and unchecks</td><td><code>OnToggle</code>, <code>OnSelect</code></td></tr>
+<tr><td><code>Slider</code></td><td>moves by drag or arrow keys, snaps to steps</td><td><code>OnSlide</code>, <code>OnSlideEnd</code></td></tr>
+<tr><td><code>Progress</code></td><td>fills to a fraction you set</td><td></td></tr>
+<tr><td><code>Select</code></td><td>opens a list you can move through with the keyboard</td><td><code>OnSelect</code></td></tr>
+<tr><td><code>Scroll</code></td><td>scrolls by wheel or trackpad with momentum, shows scrollbars</td><td>the visible range, when you ask for it</td></tr>
+<tr><td><code>Table</code></td><td>scrolls through any number of rows, sorts, resizes columns, moves with the keyboard</td><td><code>OnRowSelect</code>, <code>OnRowActivate</code>, <code>OnSort</code>, <code>OnCellActivate</code></td></tr>
+<tr><td><code>Tree</code></td><td>a table whose rows open and close</td><td>the table's events and <code>OnRowToggle</code></td></tr>
+<tr><td><code>TabBar</code>, <code>HSplit</code>, <code>VSplit</code>, <code>Dialog</code></td><td>tabs; two panes with a divider you drag; a modal card over the window</td><td><code>OnSelect</code>, <code>OnResize</code>, <code>OnDismiss</code></td></tr>
+<tr><td><code>Shader</code></td><td>shows whatever your fragment shader draws</td><td></td></tr>
+<tr><td><code>Glass</code></td><td>an invisible layer that hands you raw pointer input</td><td><code>OnPick</code>, <code>OnDragTo</code>, <code>OnDrop</code>, <code>OnWheel</code>, plus right-button versions</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="tips-menus"><a class="anchor" href="#tips-menus">Tooltips and menus</a></h2>
+<p>You can put these on any widget. <code>Tip</code> gives it a tooltip that appears when the pointer stops over it. <code>Context</code> gives it a menu on right click. <code>PopMenu</code> gives it a menu that opens below it on a normal click:</p>
+<pre><code>caution.<span class="f">Button</span>(<span class="s">"Sort"</span>).<span class="f">Tip</span>(<span class="s">"Sort the list"</span>).<span class="f">PopMenu</span>(
+    caution.<span class="t">ContextItem</span>{Title: <span class="s">"By name"</span>, Checked: <span class="k">true</span>, OnPick: byName},
+    caution.<span class="t">ContextItem</span>{Title: <span class="s">"By date"</span>, OnPick: byDate},
+    caution.<span class="t">ContextItem</span>{Sep: <span class="k">true</span>},
+    caution.<span class="t">ContextItem</span>{Title: <span class="s">"By size"</span>, Disabled: <span class="k">true</span>},
+)</code></pre>
+<p>Mark an item <code>Checked</code> to show a tick, or <code>Disabled</code> to grey it out. The menu closes when you press Escape or click somewhere else.</p>
+
+<h2 id="richtext"><a class="anchor" href="#richtext">Rich text</a></h2>
+<p>Use <code>RichText</code> when one paragraph needs several styles. You pass it spans, and each span sets its own style:</p>
+<pre><code>caution.<span class="f">RichText</span>(
+    caution.<span class="t">Span</span>{Text: <span class="s">"The "</span>},
+    caution.<span class="t">Span</span>{Text: <span class="s">"quick"</span>, Bold: <span class="k">true</span>},
+    caution.<span class="t">Span</span>{Text: <span class="s">" fox "</span>, Mono: <span class="k">true</span>, Bg: <span class="s">"$panelInset"</span>},
+    caution.<span class="t">Span</span>{Text: <span class="s">"jumps"</span>, Italic: <span class="k">true</span>, Color: <span class="s">"$accent"</span>, Action: <span class="s">"jump"</span>},
+).<span class="f">FontSize</span>(<span class="n">14</span>).<span class="f">Selectable</span>().<span class="f">OnSpanClick</span>(<span class="k">func</span>(action <span class="t">string</span>) {})</code></pre>
+<p>The text wraps to whatever width layout gives it. A word can start in one span and end in the next, and selecting and copying treats the whole block as one string. <code>FontSize</code> applies to all spans. <code>Color</code> applies to any span that doesn't set its own.</p>
+<p>Give a span an <code>Action</code> to make it a link. The pointer turns into a hand over it, and clicking it calls <code>OnSpanClick</code> with that action. Dragging across it to select text doesn't count as a click. Call <code>SetSpans</code> to swap in new spans at any time.</p>
+
+<h2 id="layout"><a class="anchor" href="#layout">Layout</a></h2>
+<p>There are five ways to place a widget. You can nest them, for example a stack inside a docked sidebar.</p>
+<h3 id="layout-frame"><a class="anchor" href="#layout-frame">Frame</a></h3>
+<p><code>n.Frame(x, y, w, h)</code> puts the widget at an exact position and size inside its parent.</p>
+<h3 id="layout-anchors"><a class="anchor" href="#layout-anchors">Anchors</a></h3>
+<p>Anchors hold a widget a set distance from its parent's edges or center. If you anchor only the left edge, the widget keeps its own width. Anchor left and right and it stretches with the parent. This panel sits 16px in from each side and 12px from the top:</p>
+<pre><code>n.<span class="f">Anchor</span>(caution.<span class="t">A</span>{Left: caution.<span class="f">Px</span>(<span class="n">16</span>), Right: caution.<span class="f">Px</span>(<span class="n">16</span>), Top: caution.<span class="f">Px</span>(<span class="n">12</span>)})</code></pre>
+<p>Inside a <code>Dialog</code>, anchors measure from the window, because the dialog fills the window.</p>
+<h3 id="layout-dock"><a class="anchor" href="#layout-dock">Dock</a></h3>
+<p>A dock is the usual app frame. Create it with <code>caution.Dock()</code>, then give each child a side with <code>n.Dock(caution.DockTop)</code> or another side. Children claim their sides in the order you add them. The last child gets the space in the middle.</p>
+<h3 id="layout-stack"><a class="anchor" href="#layout-stack">Stack</a></h3>
+<p><code>caution.VStack()</code> puts children in a column and <code>caution.HStack()</code> puts them in a row, with a gap and alignment you choose. By default a child is as big as its content. Call <code>Fixed(px)</code> on it for an exact size, or <code>Grow(weight)</code> to share the leftover space with other growing children. A scrolling widget or a <code>Shader</code> with no size of its own takes the room that is left.</p>
+<h3 id="layout-grid"><a class="anchor" href="#layout-grid">Grid</a></h3>
+<p>A grid lines children up in columns, which suits a form with labels on the left. Each <code>GridCol</code> sets a column's width with <code>Fixed</code> or <code>Grow</code>. A column with neither is as wide as its content. <code>Align</code> sets how cells line up in the column. Here the labels get 110px and the fields take the rest:</p>
+<pre><code>form := caution.<span class="f">Grid</span>([]caution.<span class="t">GridCol</span>{{Fixed: <span class="n">110</span>}, {Grow: <span class="n">1</span>}}).<span class="f">ColGap</span>(<span class="n">12</span>).<span class="f">RowGap</span>(<span class="n">12</span>)</code></pre>
+<p>A <code>Panel</code> you don't size grows to fit what's inside it.</p>
+
+<h2 id="tree"><a class="anchor" href="#tree">Adding and moving nodes</a></h2>
+<p>Call <code>n.Add(child)</code> to put a child at the end, or <code>n.Insert(i, child)</code> to put it at position <code>i</code>. An index past the end puts it at the end.</p>
+<p>To move a widget, add it again under its new parent, or under the same one at a new index. It keeps its state, such as scroll position and typed text, and slides to the new spot.</p>
+<p>Order matters when you move widgets into a new container. If the container isn't on screen yet, the widgets you move into it are rebuilt from scratch when it appears, and they lose that state. Add the container first, then move them in. Adding a widget inside itself panics.</p>
+
+<h2 id="events"><a class="anchor" href="#events">Events and state</a></h2>
+<p><code>mount</code> builds the first screen. After that, you change what's on screen by calling setters on nodes from your handlers. All the changes one handler makes reach the screen together, when the handler returns.</p>
+<p>A session's handlers never run at the same time as each other, so you can keep its state in ordinary local variables, as the counter does with <code>count</code>. To change the screen when nobody clicked anything, for example from a timer, wrap the change in <code>s.Update</code>. It runs your function in that same sequence:</p>
+<pre><code>s.<span class="f">Update</span>(<span class="k">func</span>() {
+    clock.<span class="f">SetText</span>(time.<span class="f">Now</span>().<span class="f">Format</span>(<span class="s">"15:04:05"</span>))
+})</code></pre>
+
+<h2 id="text-fields"><a class="anchor" href="#text-fields">Text fields</a></h2>
+<p>Typing in a field happens locally. <code>OnInput</code> gets the text once the user pauses for 150ms. Change the pause with <code>Debounce(d)</code>, or use <code>Debounce(0)</code> to get every keystroke. If someone types and then clicks a button straight away, <code>OnInput</code> still arrives before <code>OnClick</code>.</p>
+<p>Three calls replace the text from your code:</p>
+<ul>
+  <li><code>SetValue(v)</code> changes the text even while someone is typing in the field, and the caret stays put.</li>
+  <li><code>SetValueNow(v)</code> changes the text, puts the caret at the end and forgets the undo history.</li>
+  <li><code>ClearValue()</code> empties the field and forgets the undo history.</li>
+</ul>
+<p>Use <code>OnCommit</code> to save a value when the user is done with it. It runs when they press Enter or leave the field, but only if the text is different. Use <code>OnSubmit</code> for a search box or chat input. It runs each time they press Enter, or Cmd+Enter in a text area, and leaving the field doesn't trigger it.</p>
+<p><code>OnTab(func(shift bool, value string, caret int) bool)</code> lets you build tab completion. It runs when the user presses Tab or Shift+Tab in the field, with the current text and the caret position counted in runes. Return true to stop focus from moving. Inside the handler, <code>SetValueNow(v)</code> writes the completed text and leaves the caret after it. Return false and Tab moves focus as usual.</p>
+<p><code>OnNav(func(dir int))</code> turns the Up and Down arrows in a one-line field into -1 and +1 for you to handle. Use it to move through suggestions under a search box.</p>
+
+<h2 id="styling"><a class="anchor" href="#styling">Styling</a></h2>
+<p>Widgets take their colors from a theme and their sizes from a metrics table. You can set either one in <code>mount</code> or swap it later, for example from a settings screen:</p>
+<pre><code>s.<span class="f">SetTheme</span>(<span class="k">map</span>[<span class="t">string</span>]<span class="t">string</span>{     <span class="c">// colors</span>
+    <span class="s">"bg"</span>: <span class="s">"#16181d"</span>,
+    <span class="s">"accent"</span>: <span class="s">"#4f8cff"</span>,
+    <span class="s">"ink"</span>: <span class="s">"#e8eaf0"</span>,
+})
+s.<span class="f">SetMetrics</span>(caution.MetricsCompact)  <span class="c">// geometry: radii, heights, padding</span></code></pre>
+<p>Each theme entry names a color, like <code>bg</code> or <code>accent</code>. When you change the theme, the old colors fade into the new ones.</p>
+<p>The metrics table has around sixteen numbers, like <code>radius.control</code> and <code>row.height</code>. Changing them changes corner radii and spacing across every widget. Start from <code>MetricsCompact</code> or <code>MetricsComfortable</code>, which are ordinary maps you can copy and edit.</p>
+<p>Setting a value on one node, like <code>Radius</code> on a panel or <code>RowHeight</code> on a table, overrides the metrics table for that node. A color is a hex value, such as <code>#4f8cff</code> or <code>#4f8cff80</code>, or a theme name with a dollar sign, such as <code>"$accent"</code>.</p>
+
+<h2 id="motion"><a class="anchor" href="#motion">Motion</a></h2>
+<p>Changes you make from Go are animated for you. New widgets fade in over 200ms. Widgets moved by a layout change slide to their new position.</p>
+<p>If the user has asked their system for less motion, or their browser reports <code>prefers-reduced-motion</code>, all of that is skipped and changes show up instantly. Your shaders and effects keep animating either way. You can also set the motion level yourself:</p>
+<pre><code>s.<span class="f">SetMotion</span>(caution.MotionReduced) <span class="c">// or MotionFull, or MotionSystem (default)</span>
+list := caution.<span class="f">Scroll</span>().<span class="f">NoFade</span>() <span class="c">// inserts here appear at once</span></code></pre>
+<p><code>NoFade</code> applies to anything added anywhere inside that node. Widgets still slide when the layout changes.</p>
+
+<h2 id="tables"><a class="anchor" href="#tables">Tables and trees</a></h2>
+<p>A table doesn't need its rows up front. You give it the row count and a function that returns any range of rows, and it calls that function for the rows coming into view as the user scrolls.</p>
+<pre><code>t := caution.<span class="f">Table</span>([]caution.<span class="t">Col</span>{
+    {Key: <span class="s">"id"</span>, Title: <span class="s">"ID"</span>, Width: <span class="n">80</span>},
+    {Key: <span class="s">"name"</span>, Title: <span class="s">"Name"</span>, Weight: <span class="n">1</span>},
+    {Key: <span class="s">"ok"</span>, Title: <span class="s">"OK"</span>, Width: <span class="n">60</span>, <span class="t">Kind</span>: <span class="s">"checkbox"</span>},
+}, rowCount).<span class="f">RowKey</span>(<span class="n">0</span>)
+
+t.<span class="f">RowsFunc</span>(<span class="k">func</span>(start, end <span class="t">int</span>) [][]<span class="t">string</span> { ... })
+t.<span class="f">OnRowSelectKey</span>(<span class="k">func</span>(row <span class="t">int</span>, key <span class="t">string</span>) { ... })
+t.<span class="f">OnRowActivateKey</span>(<span class="k">func</span>(row <span class="t">int</span>, key <span class="t">string</span>) { ... }) <span class="c">// double-click or Enter</span>
+t.<span class="f">OnSort</span>(<span class="k">func</span>(key <span class="t">string</span>, asc <span class="t">bool</span>) { ... })</code></pre>
+<p><code>RowKey(0)</code> says the first column identifies each row. The selected row then stays selected when you re-sort or reload the data. Cells are always strings, but <code>Col.Kind</code> can draw a column as a widget instead, such as a checkbox. When someone clicks one, <code>OnCellActivate(row, key, col, value)</code> tells you which.</p>
+<p>For nested data, use <code>Tree</code>. It works like a table with a triangle on each row that has children. <code>OnRowToggle</code> runs when a row opens or closes.</p>
+
+<h2 id="menus"><a class="anchor" href="#menus">Menus</a></h2>
+<pre><code>s.<span class="f">SetMenu</span>(caution.<span class="t">Menu</span>{Title: <span class="s">"Rows"</span>, Items: []caution.<span class="t">MenuItem</span>{
+    {Title: <span class="s">"Add Row"</span>, Shortcut: <span class="s">"n"</span>, OnPick: addRow}, <span class="c">// a bare key means Cmd+N</span>
+    {Sep: <span class="k">true</span>},
+    {Title: <span class="s">"Clear Rows…"</span>, Shortcut: <span class="s">"shift+cmd+k"</span>, OnPick: clearRows},
+}})</code></pre>
+<p>On a Mac, the desktop app puts these in the system menu bar at the top of the screen. In a browser, and in the desktop app on Linux, they appear as a menu bar across the top of the window. Either way, choosing an item runs its <code>OnPick</code>.</p>
+<p>Set <code>App: true</code> for the menu named after your app, where Settings usually goes:</p>
+<pre><code>s.<span class="f">SetMenu</span>(
+    caution.<span class="t">Menu</span>{Title: <span class="s">"Rowboat"</span>, App: <span class="k">true</span>, Items: []caution.<span class="t">MenuItem</span>{
+        {Title: <span class="s">"Settings…"</span>, Shortcut: <span class="s">","</span>, OnPick: openSettings},
+    }},
+    caution.<span class="t">Menu</span>{Title: <span class="s">"Edit"</span>, Items: editItems},
+)</code></pre>
+
+<h2 id="shortcuts"><a class="anchor" href="#shortcuts">Shortcuts</a></h2>
+<p>For a shortcut with no menu item, call <code>s.OnShortcut("cmd+k", fn)</code>. The focused widget sees the keys first, so a text field keeps its own editing keys.</p>
+<p>To let users pick their own shortcut in a settings screen, call <code>s.CaptureShortcut</code>. It waits for the next key combination and hands it to you as a string you can pass straight to <code>OnShortcut</code>:</p>
+<pre><code>s.<span class="f">CaptureShortcut</span>(<span class="k">func</span>(chord <span class="t">string</span>) {
+    <span class="k">if</span> chord != <span class="s">""</span> {
+        s.<span class="f">OnShortcut</span>(chord, openPalette)
+    }
+})</code></pre>
+<p>Only combinations with Cmd, Ctrl or Option count, plus the function keys on their own. Pressing Esc or clicking elsewhere cancels the capture, and you get <code>""</code>. You also get <code>""</code> if the window loses focus. To stop waiting from your own code, call the function that <code>CaptureShortcut</code> returned, and your callback won't run. Keys the system or browser keeps for itself, such as Cmd+Tab, never reach your app.</p>
+
+<h2 id="mouse"><a class="anchor" href="#mouse">Mouse buttons</a></h2>
+<p>Many mice have back and forward buttons on the side. <code>s.OnAux</code> receives them for the whole window, as 4 for back and 5 for forward:</p>
+<pre><code>s.<span class="f">OnAux</span>(<span class="k">func</span>(button <span class="t">int</span>) {
+    <span class="k">switch</span> button {
+    <span class="k">case</span> <span class="n">4</span>:
+        <span class="f">goBack</span>()
+    <span class="k">case</span> <span class="n">5</span>:
+        <span class="f">goForward</span>()
+    }
+})</code></pre>
+<p>In the browser, these buttons never move the page back or forward, even if you don't handle them.</p>
+
+<h2 id="fullscreen"><a class="anchor" href="#fullscreen">Fullscreen, focus, visibility</a></h2>
+<p><code>s.OnFullscreen</code> tells you when the window enters or leaves fullscreen. It covers the macOS green button and the browser's fullscreen mode. If you draw your own title bar, use it to shrink the bar, since the window buttons it makes room for disappear in fullscreen:</p>
+<pre><code>s.<span class="f">OnFullscreen</span>(<span class="k">func</span>(on <span class="t">bool</span>) {
+    bar.<span class="f">Height</span>(<span class="k">map</span>[<span class="t">bool</span>]<span class="t">float64</span>{<span class="k">false</span>: <span class="n">38</span>, <span class="k">true</span>: <span class="n">28</span>}[on])
+})</code></pre>
+<p>Call <code>s.SetFullscreen(true)</code> to go fullscreen from a button, and <code>s.Fullscreen()</code> to ask whether you are. A browser only allows this in direct response to a click or key press.</p>
+<p><code>s.OnFocus(func(focused bool))</code> runs when the user switches to or away from your window. A browser tab in the background counts as not focused. <code>s.Focused()</code> gives you the latest answer.</p>
+<p><code>s.OnVisible(func(visible bool))</code> runs when a desktop window can no longer be seen, for example because it was minimized, and again when it can. Use it to pause work nobody would see.</p>
+
+<h2 id="file-drops"><a class="anchor" href="#file-drops">File drops</a></h2>
+<p>Users can drag files from their desktop onto your window. Your handler gets each file's bytes, so it works even when your program runs on a server across the network:</p>
+<pre><code>s.<span class="f">OnFileDrop</span>(<span class="k">func</span>(files []caution.<span class="t">File</span>, x, y <span class="t">float64</span>) {
+    <span class="k">for</span> _, f := <span class="k">range</span> files {
+        log.<span class="f">Println</span>(f.Name, f.Type, <span class="f">len</span>(f.Data))
+    }
+})
+s.<span class="f">OnFileDrag</span>(<span class="k">func</span>(over <span class="t">bool</span>) {
+    hint := <span class="s">""</span>
+    <span class="k">if</span> over {
+        hint = <span class="s">"release to drop"</span>
+    }
+    status.<span class="f">SetText</span>(hint)
+})</code></pre>
+<p><code>x</code> and <code>y</code> say where in the window the files landed, in logical pixels. <code>File.Type</code> is a media type such as <code>image/png</code>, or empty when it's unknown. Your handler runs once for the whole drop, after all the data is in.</p>
+<p>Drops larger than <code>Options.MaxDropBytes</code>, 32MB unless you change it, are ignored and logged. If the connection drops halfway, the handler doesn't run. Folders are left out.</p>
+<p><code>OnFileDrag</code> gets <code>true</code> when a drag carrying files comes over the window, and <code>false</code> when it leaves or the files are dropped. Use it to show a drop hint. In the desktop app this works on macOS only, because GLFW doesn't report drags entering a window anywhere else.</p>
+<p>The <a href="protocol.html#filedrop">protocol page</a> has the messages that carry the files.</p>
+
+<h2 id="shaders"><a class="anchor" href="#shaders">Custom shaders</a></h2>
+<p>You can write GLSL fragment shaders and use them three ways:</p>
+<ul>
+  <li><code>n.Effect(caution.FX{Frag: src})</code> passes a widget and everything inside it through your shader, for example to add a glow. Clicks still go to where the widgets really are, so if you bend them far out of place, the pointer won't match what you see. <code>n.ClearEffect()</code> takes the effect off.</li>
+  <li><code>caution.Shader(caution.FX{Frag: src, Animate: true})</code> is a widget whose whole picture comes from your shader, such as a background or a visualizer.</li>
+  <li><code>s.SetEffect(caution.FX{Frag: src})</code> passes the entire window through your shader. That includes everything drawn on top of your widgets, such as dialogs and tooltips. Pass an empty <code>caution.FX{}</code> to remove it.</li>
+</ul>
+
+<h3 id="shader-inputs"><a class="anchor" href="#shader-inputs">Shader inputs</a></h3>
+<p>Your shader defines <code>vec4 effect(vec2 uv)</code> and returns a color for each point. <code>uv</code> runs from 0 to 1, starting at the top left. Inside it you can use:</p>
+<ul>
+  <li><code>u_time</code>: a clock in seconds</li>
+  <li><code>u_res</code>: the area's width and height in logical pixels</li>
+  <li>each number you put in <code>FX.Uniforms</code>, under the same name, with no declaration needed</li>
+  <li>in an effect, <code>src(uv)</code>: the widget's own pixels at that point</li>
+  <li>in an effect, <code>u_fxBleed</code>: the <code>Bleed</code> you set, in logical pixels</li>
+  <li>in an effect with <code>Blur</code> set, <code>blurred(uv)</code>: a blurred copy of those pixels</li>
+</ul>
+
+<h3 id="bleed-blur"><a class="anchor" href="#bleed-blur">Bleed and blur</a></h3>
+<p>A glow reaches past the widget's edges, and an effect normally can't draw there. Set <code>Bleed</code> to give it room and <code>Blur</code> to get a soft copy to add back. This is the left panel in <code>go run ./cmd/demo -console</code>:</p>
+<pre><code>core.<span class="f">Effect</span>(caution.<span class="t">FX</span>{
+    Frag: <span class="s">`vec4 effect(vec2 uv) {
+  return src(uv) + blurred(uv) * u_glow;
+}`</span>,
+    <span class="c">// the layer and its output grow 40 logical px on each side</span>
+    Bleed: <span class="n">40</span>,
+    <span class="c">// blurred(uv) is a Gaussian blur of the layer, standard deviation in logical px</span>
+    Blur: <span class="n">10</span>,
+    Uniforms: <span class="k">map</span>[<span class="t">string</span>]<span class="t">float64</span>{<span class="s">"u_glow"</span>: <span class="n">1.8</span>},
+})</code></pre>
+<p>Without <code>Bleed</code>, nothing the effect draws can land outside the widget. With it, <code>uv</code> and <code>u_res</code> describe the larger area, and the widget itself begins <code>u_fxBleed</code> pixels in from each edge.</p>
+<p>The blurred copy is made only if you set <code>Blur</code>, and it is remade only when the widget's contents change. Calling <code>blurred</code> without setting <code>Blur</code> is a compile error.</p>
+<p>Window effects can use <code>Blur</code> as well. The console scene's scanlines and soft glow come from this one call:</p>
+<pre><code>s.<span class="f">SetEffect</span>(caution.<span class="t">FX</span>{Frag: screenFrag, Blur: <span class="n">4</span>})</code></pre>
+<p>On a <code>Shader</code> widget, <code>Bleed</code> and <code>Blur</code> do nothing, and you'll see a warning in the log.</p>
+
+<h3 id="uniforms"><a class="anchor" href="#uniforms">Changing uniforms</a></h3>
+<p>To animate a shader from Go, change its uniforms. Only the values you pass are sent, and the rest keep their current values, so you can update one every frame without sending the shader again:</p>
+<div class="table"><table>
+<thead><tr><th>Where</th><th>One key</th><th>Several keys</th></tr></thead>
+<tbody>
+<tr><td>a <code>Shader</code></td><td><code>sh.SetUniform(k, v)</code></td><td><code>sh.SetUniforms(map[string]float64{...})</code></td></tr>
+<tr><td>any node with an <code>Effect</code></td><td><code>n.SetEffectUniform(k, v)</code></td><td><code>n.SetEffectUniforms(map[string]float64{...})</code></td></tr>
+<tr><td>the window effect</td><td><code>s.SetEffectUniform(k, v)</code></td><td><code>s.SetEffectUniforms(map[string]float64{...})</code></td></tr>
+</tbody>
+</table></div>
+<pre><code>glow.<span class="f">OnSlide</span>(<span class="k">func</span>(v <span class="t">float64</span>) {
+    core.<span class="f">SetEffectUniform</span>(<span class="s">"u_glow"</span>, v)
+})</code></pre>
+<p>Calling <code>SetEffectUniform</code> on a widget without an effect, or on the session before you've called <code>SetEffect</code>, does nothing except log a warning. NaN and infinity become 0.</p>
+
+<h3 id="shader-cost"><a class="anchor" href="#shader-cost">Cost and errors</a></h3>
+<p>A shader that doesn't animate is drawn once and then left alone. With <code>Animate: true</code> it redraws every frame while it's on screen, and only its own area is repainted. Effects cost more: when anything inside one changes, the whole effect is redrawn. With a window effect, that means every change redraws the whole window.</p>
+<p>If your shader has an error, the compiler message goes to the log and the content shows unchanged.</p>
+<p>Window effects need a terminal that reports the <code>effect</code> <a href="protocol.html#caps">capability</a>, and so do <code>Bleed</code> and <code>Blur</code>. Older terminals still connect. On them, <code>SetEffect</code> only logs a warning. A widget's <code>SetEffectUniform</code> sends the whole effect again instead of one value. An effect that uses <code>Bleed</code> or <code>Blur</code> draws the widget without the effect. The log shows one warning per session.</p>
+<p>Don't pass shader source from users without checking it. The GPU driver compiles it on the same thread that draws the window, and a macro that expands forever will freeze the window.</p>
+
+<h3 id="sprites"><a class="anchor" href="#sprites">Sprite animation</a></h3>
+<p>To play a sprite, load all its frames up front with <code>s.Preload</code>, then point one <code>Image</code> at the next frame on each tick. <a href="https://github.com/nullentropy/caution/tree/main/examples/nyan">examples/nyan</a> animates at 12 frames a second this way, sending about 40 bytes per frame.</p>
+
+<h2 id="sound"><a class="anchor" href="#sound">Sound</a></h2>
+<p>Give each sound a URL or a <code>data:</code> URI, the same as an image:</p>
+<pre><code>s.<span class="f">PreloadSounds</span>(<span class="s">"/assets/ding.wav"</span>) <span class="c">// decode ahead of time</span>
+s.<span class="f">Play</span>(<span class="s">"/assets/ding.wav"</span>)          <span class="c">// from any handler or Update</span></code></pre>
+<p><code>Play</code> doesn't wait for the sound to finish. Files must be WAV, with integer or float samples of up to 32 bits. Any number of channels works.</p>
+<p>For music or an alarm, <code>Loop</code> plays a sound over and over until you stop it:</p>
+<pre><code>s.<span class="f">Loop</span>(<span class="s">"/assets/alarm.wav"</span>) <span class="c">// repeats until Stop</span>
+s.<span class="f">Stop</span>(<span class="s">"/assets/alarm.wav"</span>) <span class="c">// every playing instance</span>
+s.<span class="f">StopAll</span>()</code></pre>
+<p>Stopping fades the sound out over 10ms so it doesn't click.</p>
+<h3 id="sound-feedback"><a class="anchor" href="#sound-feedback">Interaction sounds</a></h3>
+<p>To give interactions a sound, list the files once. They play the instant the user acts, with no wait for your code:</p>
+<pre><code>s.<span class="f">SetSounds</span>(<span class="k">map</span>[<span class="t">string</span>]<span class="t">string</span>{
+    <span class="s">"press"</span>:  <span class="s">"/assets/click.wav"</span>,  <span class="c">// buttons, row activation</span>
+    <span class="s">"toggle"</span>: <span class="s">"/assets/tick.wav"</span>,   <span class="c">// checkboxes, radios, tree disclosure</span>
+    <span class="s">"select"</span>: <span class="s">"/assets/pick.wav"</span>,   <span class="c">// tabs, dropdown options, rows, menu items</span>
+    <span class="s">"open"</span>:   <span class="s">"/assets/open.wav"</span>,   <span class="c">// popovers</span>
+    <span class="s">"close"</span>:  <span class="s">"/assets/close.wav"</span>,  <span class="c">// popovers closing without a pick, dialog dismiss</span>
+    <span class="s">"type"</span>:   <span class="s">"/assets/key.wav"</span>,    <span class="c">// each character typed</span>
+})</code></pre>
+<p>Leave a name out to keep that action quiet. A single widget can use another name from the table, or <code>"none"</code> for silence:</p>
+<pre><code>caution.<span class="f">Button</span>(<span class="s">"Send"</span>).<span class="f">Sound</span>(<span class="s">"whoosh"</span>) <span class="c">// a token you added to the table</span>
+caution.<span class="f">Button</span>(<span class="s">"Cancel"</span>).<span class="f">Sound</span>(<span class="s">"none"</span>)</code></pre>
+
+<h2 id="video"><a class="anchor" href="#video">Video</a></h2>
+<p>Video is in its own package, <code>github.com/nullentropy/caution/video</code>:</p>
+<pre><code>clip := video.<span class="f">New</span>(<span class="s">"https://example.com/clip.mp4"</span>).
+    <span class="f">Poster</span>(<span class="s">"/thumbs/clip.jpg"</span>).
+    <span class="f">Width</span>(<span class="n">480</span>).<span class="f">Height</span>(<span class="n">270</span>)</code></pre>
+<p><code>Poster</code> is the still image people see until the video plays. The player has its own controls. To draw your own instead, hide them with <code>Controls(false)</code> and call <code>Play</code>, <code>Pause</code>, <code>Seek</code> and <code>Volume</code> from your buttons.</p>
+<p>Listen with <code>OnReady</code>, <code>OnTime</code>, <code>OnPlaying</code>, <code>OnEnded</code> and <code>OnError</code>. If the video URL needs a token, add it with <code>Header</code>.</p>
+<p>A desktop app on Linux plays video through libmpv, so users need it installed. If your server routes requests with its own <code>ServeMux</code>, hand <code>/caution/video/</code> to the default one:</p>
+<pre><code>mux.<span class="f">Handle</span>(<span class="s">"/caution/video/"</span>, http.DefaultServeMux)</code></pre>
+
+<h2 id="fonts"><a class="anchor" href="#fonts">Fonts</a></h2>
+<p>By default, text uses the built-in Go fonts. To use your own, register TTF or OTF files by URL or <code>data:</code> URI under a family name, then pick the families for normal and monospace text:</p>
+<pre><code>s.<span class="f">AddFont</span>(<span class="s">"Body"</span>, <span class="s">"/assets/Body-Regular.ttf"</span>, <span class="s">"/assets/Body-Italic.ttf"</span>)
+s.<span class="f">AddFont</span>(<span class="s">"Code"</span>, <span class="s">"/assets/Code.ttf"</span>)
+s.<span class="f">SetFonts</span>(<span class="s">"Body"</span>, <span class="s">"Code"</span>) <span class="c">// default for normal text, default for Mono text</span></code></pre>
+<p>You don't say which file is bold or italic. caution reads that from the files, so a family can be a set of static files or one variable font. With a variable font, <code>Weight(650)</code> draws at exactly 650. Ask for a weight the files don't have and you get the closest one. A character the family is missing comes from the Go font, or failing that the emoji font.</p>
+<p>To use a family for one label or one span, name it with <code>Font</code>:</p>
+<pre><code>caution.<span class="f">Label</span>(<span class="s">"Title"</span>).<span class="f">Font</span>(<span class="s">"Display"</span>).<span class="f">Weight</span>(<span class="n">800</span>)
+caution.<span class="f">RichText</span>(
+    caution.<span class="t">Span</span>{Text: <span class="s">"plain, then "</span>},
+    caution.<span class="t">Span</span>{Text: <span class="s">"code"</span>, Font: <span class="s">"Code"</span>},
+)</code></pre>
+<p>An empty name means the default you set with <code>SetFonts</code>. Fonts you register before <code>mount</code> returns are loaded before anything is drawn, so the first screen doesn't flash. If they take more than three seconds, the screen appears with fallback fonts and updates when they load. Fonts you register later appear when they finish loading. A file that can't be fetched or read is logged and skipped. Your fonts render the same in the browser as in the desktop app.</p>
+<h3 id="installed-fonts"><a class="anchor" href="#installed-fonts">Collections and installed fonts</a></h3>
+<p>Font collections, <code>.ttc</code> and <code>.otc</code>, work as well. Most of the fonts that come with macOS are collections. <code>AddFontFile</code> loads a file from the disk your program runs on. Given a collection, it picks the faces whose family has the name you passed, or all of them if none match. <code>AddInstalledFont</code> looks a family up by name among the fonts installed on that machine:</p>
+<pre><code>s.<span class="f">AddInstalledFont</span>(<span class="s">"Helvetica"</span>)
+s.<span class="f">AddFontFile</span>(<span class="s">"Code"</span>, <span class="s">"/System/Library/Fonts/Menlo.ttc"</span>)
+s.<span class="f">SetFonts</span>(<span class="s">"Helvetica"</span>, <span class="s">"Code"</span>, <span class="s">"Inter"</span>) <span class="c">// families after the first two are fallbacks</span></code></pre>
+<p>Call <code>SetFonts</code> again whenever you like. Text on screen reflows in the new font.</p>
+<p>To build a font picker, call <code>caution.InstalledFonts()</code>. It returns each installed family and whether it is monospace. On macOS it asks CoreText once and remembers the answer. If <code>AddInstalledFont</code> can't find a name in that list, it asks again, so a font the user installs while your app is open still works. On Linux and Windows, <code>InstalledFonts</code> returns an empty list and <code>AddInstalledFont</code> returns an error. Bundle your font files or load them with <code>AddFontFile</code> there.</p>
+
+<h2 id="zoom"><a class="anchor" href="#zoom">Zoom and text size</a></h2>
+<p><code>s.SetZoom(1.25)</code> makes everything in the window 25% bigger. Any value from 0.25 to 4 works. Sizes your code sees shrink to match: at zoom 1.5, a window 1200 points wide reports a width of 800 to <code>OnResize</code>, and pointer positions scale the same way. <code>native.Options.OnWindow</code> is the exception and keeps reporting real window points.</p>
+<p>For a text size setting, use <code>s.SetTextScale(ui, mono)</code>, which enlarges text and leaves everything else alone. <code>ui</code> scales all text. <code>mono</code> scales monospace text a second time, so <code>SetTextScale(1.1, 1.2)</code> makes code 1.32 times its normal size. Text scale stacks with zoom, and <code>s.MeasureText</code> takes it into account. Zoom and text scale both stay set when the terminal reconnects.</p>
+
+<h2 id="windows"><a class="anchor" href="#windows">More windows</a></h2>
+<p>To open a second window, such as an inspector or a detached panel, call <code>s.OpenWindow</code> with a function that builds its contents:</p>
+<pre><code>w, err := s.<span class="f">OpenWindow</span>(caution.<span class="t">WindowOptions</span>{Title: <span class="s">"Review"</span>, W: <span class="n">720</span>, H: <span class="n">480</span>},
+    <span class="k">func</span>(ws *caution.<span class="t">Session</span>) caution.<span class="t">Node</span> { <span class="k">return</span> <span class="f">reviewView</span>(ws) })
+<span class="k">if</span> err != <span class="k">nil</span> {
+    <span class="k">return</span> <span class="c">// caution.ErrNoWindows: this client can't open windows</span>
+}
+w.<span class="f">OnClose</span>(dockReview)</code></pre>
+<p>Handlers in either window can safely change widgets in the other, because both windows' handlers take turns. The new window starts with the first window's settings, such as its theme and fonts. Any of <code>X</code>, <code>Y</code>, <code>W</code> and <code>H</code> left at 0 gets a default.</p>
+<p>Move or resize the window with <code>w.SetFrame</code>, and find out when the user moves it with <code>w.OnFrame</code>. Close it with <code>w.Close()</code>. <code>OnClose</code> runs whether you closed it or the user did. When the original window closes, the ones it opened close too.</p>
+<p>In a browser, the new window is a popup. If a popup blocker stops it, the page shows a link the user can click to open it.</p>
+
+<h2 id="glass"><a class="anchor" href="#glass">Glass</a></h2>
+<p>Put a <code>caution.Glass()</code> over an area when you want to handle the mouse yourself, for example for a drawing canvas. <code>OnPick(x, y, target)</code> runs on press and tells you which of your widgets is under the pointer. <code>OnDragTo</code> follows the drag, skipping positions if the pointer moves faster than your handler keeps up. <code>OnDrop</code> gives you the exact release point. Add <code>OnWheel</code> to receive scrolling over the area.</p>
+<p><code>OnRightPick</code>, <code>OnRightDragTo</code> and <code>OnRightDrop</code> do the same for the right button, which suits orbiting a camera or measuring a distance. If you don't set them, right clicks open context menus as normal.</p>
+
+<h2 id="native"><a class="anchor" href="#native">Native apps</a></h2>
+<p>A desktop app is a normal Go binary. <code>native.Run(mount, native.Options{...})</code> starts your app and its window in one process, with nothing on the network. Build it with <code>go build</code>.</p>
+<p>To turn it into something you can hand to users, run the packager for each platform:</p>
+<pre><code>go run ./cmd/appbundle -pkg ./cmd/demo -name "My App"          <span class="c"># macOS</span>
+go run ./cmd/winapp -pkg ./cmd/demo -name "My App"             <span class="c"># Windows</span>
+go run ./cmd/linuxapp -pkg ./cmd/demo -name "My App" -install  <span class="c"># Linux</span></code></pre>
+<p>Each package includes the licenses of the code inside it. You'll find <code>THIRD_PARTY_NOTICES.txt</code> under <code>Contents/Resources</code> in a Mac app and under <code>share/doc/&lt;slug&gt;</code> on Linux. On Windows it sits beside the <code>.exe</code> as <code>&lt;name&gt;-THIRD_PARTY_NOTICES.txt</code>.</p>
+<p>Run <code>go run ./cmd/notices</code> to rebuild the notices file at the top of this repository. If you serve the browser build and need its licenses on their own, <code>go run ./cmd/notices -wasm -o &lt;file&gt;</code> writes just those for <code>embedded/term.wasm.gz</code>.</p>
+
+<h2 id="titlebar"><a class="anchor" href="#titlebar">Window options</a></h2>
+<p>Set these in <code>native.Options</code>, or pass them as flags to <code>cmd/term</code>:</p>
+<ul>
+  <li><code>Fullscreen</code>, <code>HideCursor</code> and <code>ExitOnInput</code>, for kiosks and screensavers</li>
+  <li><code>MaxFPS</code>, to limit how often animations redraw</li>
+  <li><code>CustomTitlebar</code>, to remove the macOS title bar and draw your own</li>
+</ul>
+<p>Your own title bar is a panel. Call <code>WindowDrag</code> on it so users can drag the window by it:</p>
+<pre><code>bar := caution.<span class="f">Panel</span>().<span class="f">Bg</span>(<span class="s">"$titlebar"</span>).<span class="f">WindowDrag</span>().<span class="f">Height</span>(<span class="n">40</span>).<span class="f">Kids</span>(
+    caution.<span class="f">Label</span>(<span class="s">"my app"</span>),
+    caution.<span class="f">Button</span>(<span class="s">"settings"</span>).<span class="f">Height</span>(<span class="n">26</span>).<span class="f">Anchor</span>(caution.<span class="t">A</span>{Right: caution.<span class="f">Px</span>(<span class="n">8</span>), Top: caution.<span class="f">Px</span>(<span class="n">7</span>)}),
+)</code></pre>
+<p>To resize the bar in fullscreen, see <a href="#fullscreen">Fullscreen, focus, visibility</a>.</p>
+
+<h2 id="accessibility"><a class="anchor" href="#accessibility">Accessibility</a></h2>
+<p>In a browser, screen readers can read your app. caution keeps an invisible copy of your widgets in the page for them.</p>
+
+<h2 id="deployment"><a class="anchor" href="#deployment">Deployment</a></h2>
+<p>To serve your app to browsers with more control, use <code>caution.ServeOpts(addr, mount, caution.Options{...})</code>:</p>
+<ul>
+  <li><code>Authorize(r) (identity, error)</code> decides who may connect. It runs every time a client connects or reconnects. A reconnecting client must come back as the same identity, so someone who steals a session token still can't use it. A refused user sees "access denied" and the page stops retrying. <code>Authorize</code> covers only the app's connection. Anything else you serve, including <code>ServeAssets</code>, needs its own check.</li>
+  <li><code>ResumeGrace</code> sets how long a session waits for a dropped client to come back. The default is 60s.</li>
+  <li><code>AllowedOrigins</code> lists other sites allowed to connect. By default only your own page can.</li>
+  <li><code>TLSCert</code> and <code>TLSKey</code> turn on HTTPS.</li>
+  <li><code>MaxDropBytes</code> caps the size of a <a href="#file-drops">file drop</a>.</li>
+</ul>
+<p>If your code panics, for example in a handler, the server keeps running. The stack trace goes to the log and the user sees a crash dialog.</p>
+<p>Sessions are kept in memory in one process. If you run several copies behind a load balancer, route each user back to the same copy. A user who reconnects to a different copy starts over with a new session.</p>
+
+<h2 id="signing-in"><a class="anchor" href="#signing-in">Signing in</a></h2>
+<p>A login screen is an ordinary screen. Show a form in <code>mount</code>, check the password in its submit handler, and call <code>SetRoot</code> with the real app once it passes. To keep people signed in after a reload, create a token and save it as a cookie:</p>
+<pre><code>s.<span class="f">SetCookie</span>(&amp;http.<span class="t">Cookie</span>{Name: <span class="s">"login"</span>, Value: token, MaxAge: <span class="n">30</span> * <span class="n">86400</span>})</code></pre>
+<p>Browsers store it with their other cookies, and the desktop app keeps a cookie file for each app. On the next visit, <code>mount</code> finds it with <code>s.Request().Cookie("login")</code> and can go straight to the app. <code>Authorize</code> can read it too. If you set a cookie while the client is offline, it gets it on reconnect.</p>
+<p>Signing out takes two steps. Set the same cookie with <code>MaxAge: -1</code> to delete it, then call <code>s.Close()</code>. The client connects again and gets a new session, which shows the login screen.</p>
+<p>Some sign-in systems, such as SSO, need you to redirect before the page loads at all. For that, serve the app's scripts with <code>ServeTerminal()</code> and write the <code>/</code> handler yourself:</p>
+<pre><code>caution.<span class="f">ServeTerminal</span>() <span class="c">// /app.js and /term.wasm</span>
+http.<span class="f">HandleFunc</span>(<span class="s">"/"</span>, <span class="k">func</span>(w http.<span class="t">ResponseWriter</span>, r *http.<span class="t">Request</span>) {
+    <span class="k">if</span> _, err := r.<span class="f">Cookie</span>(<span class="s">"login"</span>); err != <span class="k">nil</span> {
+        http.<span class="f">Redirect</span>(w, r, <span class="s">"/login"</span>, http.StatusFound)
+        <span class="k">return</span>
+    }
+    caution.<span class="f">HostPage</span>(w, r)
+})</code></pre>
+
+<h2 id="assets"><a class="anchor" href="#assets">Assets</a></h2>
+<p><code>ServeAssets(prefix, dir)</code> serves a folder of static files. You can also skip files and give <code>Image()</code>, <code>Play()</code> and <code>AddFont()</code> a <code>data:</code> URI. Images larger than 64 megapixels aren't loaded, and the log says so.</p>
+<p>Call <code>s.Preload(srcs...)</code> for images and <code>s.PreloadSounds(srcs...)</code> for sounds you'll need on a later screen, so they're ready when it appears.</p>
+</div>
+</main>
+
+<footer>
+  <span>caution</span>
+  <nav>
+    <a href="index.html">Overview</a>
+    <a href="protocol.html">Protocol</a>
+    <a href="developing.html">Developing</a>
+    <a href="https://github.com/nullentropy/caution">GitHub</a>
+  </nav>
+</footer>
+</body>
+</html>
