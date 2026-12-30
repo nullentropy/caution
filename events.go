@@ -266,11 +266,7 @@ func (s *Session) dispatch(m clientMsg) {
 		start, end := rowWindow(toInt(v["start"]), toInt(v["end"]))
 		h := n.own()
 		h.lastStart, h.lastEnd, h.hasRange = start, end, true
-		if end >= start {
-			if rows, meta := n.rowsWindow(start, end); rows != nil {
-				s.queueRows(n.id, start, rows, meta, false)
-			}
-		}
+		s.sendRows(n, start, end, false)
 	case wire.EvSort:
 		v, _ := m.Value.(map[string]any)
 		key, _ := v["key"].(string)
@@ -280,6 +276,7 @@ func (s *Session) dispatch(m clientMsg) {
 			dir = SortAsc
 		}
 		n.echo(wire.PropSortBy, map[string]any{"key": key, "dir": string(dir)})
+		n.forgetRows()
 		if n.onSort != nil {
 			n.onSort(key, asc)
 		}

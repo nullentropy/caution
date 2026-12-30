@@ -30,9 +30,23 @@ const (
 	Nearest
 )
 
+type Format int
+
+const (
+	RGBA8 Format = iota
+	R8
+)
+
+func (f Format) Bytes() int {
+	if f == R8 {
+		return 1
+	}
+	return 4
+}
+
 type Device interface {
 	MaxTextureSize() int
-	NewTexture(w, h int, f Filter) (Texture, error)
+	NewTexture(w, h int, f Filter, fm Format) (Texture, error)
 	WriteTexture(t Texture, y0 int, rows []byte) error
 	DeleteTexture(t Texture)
 

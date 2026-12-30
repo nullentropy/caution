@@ -49,7 +49,7 @@ func TestLayerPixels(t *testing.T) {
 	fr := Frame{ViewW: 320, ViewH: 220, DevW: W, DevH: H}
 	bg := gfx.Hex("#16181d")
 	draw := func(r *Renderer, dl *gfx.DisplayList) []byte {
-		target, err := dev.NewTexture(W, H, gpu.Nearest)
+		target, err := dev.NewTexture(W, H, gpu.Nearest, gpu.RGBA8)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestBlurEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := dev.NewTexture(W, H, gpu.Nearest)
+	target, err := dev.NewTexture(W, H, gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -63,6 +64,11 @@ type TableView struct {
 	colDragX     float32
 	colDragW     float32
 	hoverDivider int
+
+	widths    []float32
+	widthKey  widthKey
+	widthCols []TableColumn
+	widthsOK  bool
 
 	cache       map[int][]string
 	meta        map[int]RowMeta
@@ -228,8 +234,9 @@ func (t *TableView) evictFarRows() {
 	}
 	first := int(t.ScrollY / t.rowH())
 	last := int((t.ScrollY + t.viewport().H) / t.rowH())
+	// the server skips rows inside the last reported range
 	for k := range t.cache {
-		if k < first-keep || k > last+keep {
+		if (k < first-keep || k > last+keep) && !(t.hasSent && k >= t.lastSent[0] && k <= t.lastSent[1]) {
 			delete(t.cache, k)
 			delete(t.meta, k)
 		}
@@ -560,6 +567,7 @@ func (t *TableView) OnPointerDrag(x, y float32) {
 	if t.colDragIdx >= 0 {
 		col := t.Columns[t.colDragIdx]
 		t.colOverrides[col.Key] = max(t.headerMinW(col), t.colDragW+(x-t.colDragX))
+		t.widthsOK = false
 		t.InvalidateWidget()
 		return
 	}
@@ -627,7 +635,28 @@ func (t *TableView) rowAt(y float32) int {
 	return -1
 }
 
+type widthKey struct {
+	w, pad  float32
+	ui      *UI
+	measure bool
+	epoch   int
+}
+
 func (t *TableView) colWidths() []float32 {
+	k := widthKey{w: t.Bounds.W, pad: tblCellPad(), ui: t.UI}
+	if t.UI != nil {
+		k.measure, k.epoch = t.UI.Measure != nil, t.UI.measureEpoch
+	}
+	if t.widthsOK && k == t.widthKey && slices.Equal(t.widthCols, t.Columns) {
+		return t.widths
+	}
+	t.widths = t.computeWidths(t.widths)
+	t.widthKey, t.widthsOK = k, true
+	t.widthCols = append(t.widthCols[:0], t.Columns...)
+	return t.widths
+}
+
+func (t *TableView) computeWidths(out []float32) []float32 {
 	px := func(c TableColumn) float32 {
 		w := c.Width
 		if o, ok := t.colOverrides[c.Key]; ok {
@@ -639,7 +668,7 @@ func (t *TableView) colWidths() []float32 {
 		return max(w, t.headerMinW(c))
 	}
 	var fixed, weightSum float32
-	out := make([]float32, len(t.Columns))
+	out = slices.Grow(out[:0], len(t.Columns))[:len(t.Columns)]
 	for i, c := range t.Columns {
 		out[i] = px(c)
 		if out[i] > 0 {

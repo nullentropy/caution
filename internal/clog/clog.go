@@ -2,37 +2,26 @@ package clog
 
 import (
 	"fmt"
-	"os"
-	"strings"
 	"sync"
-	"time"
-
-	"github.com/rs/zerolog"
+	"sync/atomic"
 )
 
-var L = zerolog.New(os.Stderr).Level(level()).Hook(unixTime{})
+const warnedMax = 4096
 
-func level() zerolog.Level {
-	switch strings.ToLower(os.Getenv("CLOG_VERBOSE")) {
-	case "v":
-		return zerolog.DebugLevel
-	case "vv":
-		return zerolog.TraceLevel
-	}
-	return zerolog.InfoLevel
-}
-
-type unixTime struct{}
-
-func (unixTime) Run(e *zerolog.Event, _ zerolog.Level, _ string) {
-	e.Int64(zerolog.TimestampFieldName, time.Now().Unix())
-}
-
-var warned sync.Map
+var (
+	warned  sync.Map
+	nWarned atomic.Int64
+)
 
 func First(key any) bool {
-	_, seen := warned.LoadOrStore(key, struct{}{})
-	return !seen
+	if _, seen := warned.Load(key); seen || nWarned.Load() >= warnedMax {
+		return false
+	}
+	if _, seen := warned.LoadOrStore(key, struct{}{}); seen {
+		return false
+	}
+	nWarned.Add(1)
+	return true
 }
 
 func WarnOnce(key any, format string, a ...any) {

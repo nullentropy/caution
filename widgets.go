@@ -50,7 +50,7 @@ func (n *CheckboxNode) SetLabel(s string) *CheckboxNode { return n.put(wire.Prop
 func (n *CheckboxNode) SetChecked(b bool) *CheckboxNode { return n.put(wire.PropChecked, b) }
 
 func (n *CheckboxNode) Checked() bool {
-	b, _ := n.props[wire.PropChecked].(bool)
+	b, _ := n.props.get(wire.PropChecked).(bool)
 	return b
 }
 
@@ -91,8 +91,8 @@ func (n *choice[T]) OnSelect(fn func(index int)) T {
 	return n.on(wire.EvSelect)
 }
 
-func selected(props map[string]any) int {
-	if i, ok := props[wire.PropSelected].(int); ok {
+func selected(p props) int {
+	if i, ok := p.get(wire.PropSelected).(int); ok {
 		return i
 	}
 	return -1
@@ -121,8 +121,8 @@ func Progress(value float64) *ProgressNode { return mk[ProgressNode](kProgress).
 func (n *ProgressNode) SetValue(v float64) *ProgressNode { return n.put(wire.PropValue, v) }
 func (n *ProgressNode) Value() float64                   { return number(n.props) }
 
-func number(props map[string]any) float64 {
-	f, _ := props[wire.PropValue].(float64)
+func number(p props) float64 {
+	f, _ := p.get(wire.PropValue).(float64)
 	return f
 }
 

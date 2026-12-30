@@ -163,19 +163,19 @@ func TestSoundOverrides(t *testing.T) {
 	btn := NewButton("send")
 	mounted(u, btn)
 
-	btn.SoundToken = "whoosh"
+	btn.Extra().SoundToken = "whoosh"
 	btn.Activate()
 	wantPlayed(t, played, "/whoosh.wav")
 
-	btn.SoundToken = "none"
+	btn.Extra().SoundToken = "none"
 	btn.Activate()
 	wantPlayed(t, played)
 
-	btn.SoundToken = "nothing-in-the-table"
+	btn.Extra().SoundToken = "nothing-in-the-table"
 	btn.Activate()
 	wantPlayed(t, played)
 
-	btn.SoundToken = ""
+	btn.Extra().SoundToken = ""
 	u.SetSounds(nil)
 	btn.Activate()
 	wantPlayed(t, played)

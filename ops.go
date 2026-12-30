@@ -3,6 +3,7 @@ package caution
 import (
 	"encoding/json"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 
@@ -15,6 +16,7 @@ type setOp struct {
 	k  string
 	v  any
 	p  map[string]any
+	ps props
 }
 
 func (o *setOp) MarshalJSON() ([]byte, error) {
@@ -221,17 +223,19 @@ func (a floatArrays) appendJSON(buf []byte, names []string) []byte {
 }
 
 func appendFloat32(buf []byte, v float32) []byte {
-	if n := int32(v); float32(n) == v && n > -1<<24 && n < 1<<24 {
+	if n := int32(v); float32(n) == v && n > -1<<24 && n < 1<<24 && (n != 0 || !math.Signbit(float64(v))) {
 		return strconv.AppendInt(buf, int64(n), 10)
 	}
-	abs := v
-	if abs < 0 {
-		abs = -abs
+	abs := float32(math.Abs(float64(v)))
+	if abs == 0 || abs >= 1e-6 && abs < 1e21 {
+		return strconv.AppendFloat(buf, float64(v), 'f', -1, 32)
 	}
-	if abs < 1e-6 || abs >= 1e21 {
-		return strconv.AppendFloat(buf, float64(v), 'e', -1, 32)
+	buf = strconv.AppendFloat(buf, float64(v), 'e', -1, 32)
+	if n := len(buf); n >= 4 && buf[n-4] == 'e' && buf[n-3] == '-' && buf[n-2] == '0' {
+		buf[n-2] = buf[n-1]
+		buf = buf[:n-1]
 	}
-	return strconv.AppendFloat(buf, float64(v), 'f', -1, 32)
+	return buf
 }
 
 type arraysOp struct {
@@ -243,7 +247,7 @@ func (o *arraysOp) MarshalJSON() ([]byte, error) {
 	buf := append(make([]byte, 0, 64), `{"id":`...)
 	buf = strconv.AppendInt(buf, int64(o.node.id), 10)
 	buf = append(buf, `,"op":"set","p":{"arrays":`...)
-	have, _ := o.node.props[wire.PropArrays].(floatArrays)
+	have, _ := o.node.props.get(wire.PropArrays).(floatArrays)
 	slices.Sort(o.names)
 	buf = have.appendJSON(buf, o.names)
 	return append(buf, '}', '}'), nil
@@ -262,14 +266,19 @@ func (s *Session) queueSet(id int, k string, v any) {
 		return
 	}
 	if op := s.lastSet(id); op != nil {
-		if op.p == nil && op.k == k {
-			op.v = v
-			return
-		}
-		if _, has := op.p[k]; has && len(op.p) == 1 {
+		switch {
+		case op.p != nil:
 			op.p[k] = v
-			return
+		case op.ps != nil:
+			op.ps.put(k, v)
+		case op.k == k:
+			op.v = v
+		default:
+			op.ps = append(s.newKeys(), prop{op.k, op.v})
+			op.ps.put(k, v)
+			op.k, op.v = "", nil
 		}
+		return
 	}
 	s.ops = append(s.ops, s.newSet(setOp{id: id, k: k, v: v}))
 }
@@ -287,9 +296,20 @@ func (s *Session) newSet(op setOp) *setOp {
 	return &s.sets[len(s.sets)-1]
 }
 
+func (s *Session) newKeys() props {
+	n := len(s.setKeys)
+	if n+4 > cap(s.setKeys) {
+		s.setKeys, n = make(props, 0, min(max(2*cap(s.setKeys), 64), keptOps)), 0
+	}
+	s.setKeys = s.setKeys[:n+4]
+	return s.setKeys[n : n : n+4]
+}
+
 func (s *Session) dropOps() {
 	clear(s.sets)
 	s.sets = s.sets[:0]
+	clear(s.setKeys)
+	s.setKeys = s.setKeys[:0]
 	clear(s.ops)
 	s.ops = s.ops[:0]
 	if cap(s.ops) > keptOps {
@@ -317,7 +337,7 @@ func (s *Session) queueUniforms(id int, k string, u map[string]float64, owned bo
 	if n := s.nodes[id]; n != nil && n.born > s.seq {
 		return
 	}
-	if op := s.lastSet(id); op != nil && op.p == nil && op.k == k {
+	if op := s.lastSet(id); op != nil && op.p == nil && op.ps == nil && op.k == k {
 		switch have := op.v.(type) {
 		case ownUniforms:
 			maps.Copy(have, u)

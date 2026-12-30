@@ -1,7 +1,6 @@
 package caution
 
 import (
-	"maps"
 	"strconv"
 
 	"github.com/nullentropy/caution/wire"
@@ -138,7 +137,9 @@ func (n *TermGridNode) setMany(p map[string]any) *TermGridNode {
 	if len(p) == 0 {
 		return n
 	}
-	maps.Copy(n.props, p)
+	for k, v := range p {
+		n.props.put(k, v)
+	}
 	if n.sess != nil {
 		n.sess.offLoop()
 		n.sess.ops = append(n.sess.ops, n.sess.newSet(setOp{id: n.id, p: p}))

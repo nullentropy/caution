@@ -199,10 +199,10 @@ static id<MTLBuffer> arenaAlloc(Ctx *c, const void *p, NSUInteger n, NSUInteger 
 	return b;
 }
 
-void *mtl_texture(void *ctx, int w, int h) {
+void *mtl_texture(void *ctx, int w, int h, int bpp) {
 	@autoreleasepool {
 		Ctx *c = (__bridge Ctx *)ctx;
-		MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+		MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:bpp == 1 ? MTLPixelFormatR8Unorm : MTLPixelFormatRGBA8Unorm
 		                                                                             width:w
 		                                                                            height:h
 		                                                                         mipmapped:NO];
@@ -224,20 +224,20 @@ void mtl_end(void *ctx) {
 	}
 }
 
-int mtl_write(void *ctx, void *tex, const void *pix, int w, int y0, int h) {
+int mtl_write(void *ctx, void *tex, const void *pix, int w, int y0, int h, int bpp) {
 	@autoreleasepool {
 		Ctx *c = (__bridge Ctx *)ctx;
 		mtl_end(ctx);
 		ensureCB(c);
-		id<MTLBuffer> staging = [c->dev newBufferWithBytes:pix length:(NSUInteger)w * h * 4 options:MTLResourceStorageModeShared];
+		id<MTLBuffer> staging = [c->dev newBufferWithBytes:pix length:(NSUInteger)w * h * bpp options:MTLResourceStorageModeShared];
 		if (!staging)
 			return 0;
 		[c->keep[c->frame] addObject:staging];
 		id<MTLBlitCommandEncoder> b = [c->cb blitCommandEncoder];
 		[b copyFromBuffer:staging
 		           sourceOffset:0
-		      sourceBytesPerRow:(NSUInteger)w * 4
-		    sourceBytesPerImage:(NSUInteger)w * h * 4
+		      sourceBytesPerRow:(NSUInteger)w * bpp
+		    sourceBytesPerImage:(NSUInteger)w * h * bpp
 		             sourceSize:MTLSizeMake(w, h, 1)
 		              toTexture:(__bridge id<MTLTexture>)tex
 		       destinationSlice:0
@@ -416,12 +416,12 @@ static id<MTLCommandBuffer> submit(Ctx *c, BOOL wait, BOOL *presented) {
 	return cb;
 }
 
-int mtl_read(void *ctx, void *tex, void *out, int w, int h) {
+int mtl_read(void *ctx, void *tex, void *out, int w, int h, int bpp) {
 	@autoreleasepool {
 		Ctx *c = (__bridge Ctx *)ctx;
 		mtl_end(ctx);
 		ensureCB(c);
-		NSUInteger n = (NSUInteger)w * h * 4;
+		NSUInteger n = (NSUInteger)w * h * bpp;
 		id<MTLBuffer> buf = [c->dev newBufferWithLength:n options:MTLResourceStorageModeShared];
 		if (!buf)
 			return 0;
@@ -434,7 +434,7 @@ int mtl_read(void *ctx, void *tex, void *out, int w, int h) {
 		                  sourceSize:MTLSizeMake(w, h, 1)
 		                    toBuffer:buf
 		           destinationOffset:0
-		      destinationBytesPerRow:(NSUInteger)w * 4
+		      destinationBytesPerRow:(NSUInteger)w * bpp
 		    destinationBytesPerImage:n];
 		[b endEncoding];
 		if (submit(c, YES, NULL).status != MTLCommandBufferStatusCompleted)
@@ -480,6 +480,7 @@ type texture struct {
 	handle  unsafe.Pointer
 	w, h    int
 	nearest bool
+	format  gpu.Format
 }
 
 func (t *texture) Size() (int, int) { return t.w, t.h }
@@ -518,15 +519,15 @@ func New(nswindow unsafe.Pointer) (*Device, error) {
 // every Apple silicon GPU family supports 16384
 func (d *Device) MaxTextureSize() int { return 16384 }
 
-func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
+func (d *Device) NewTexture(w, h int, f gpu.Filter, fm gpu.Format) (gpu.Texture, error) {
 	if d.Lost() {
 		return nil, errLost
 	}
-	t := C.mtl_texture(d.ctx, C.int(w), C.int(h))
+	t := C.mtl_texture(d.ctx, C.int(w), C.int(h), C.int(fm.Bytes()))
 	if t == nil {
 		return nil, fmt.Errorf("metal: allocating a %dx%d texture failed", w, h)
 	}
-	return &texture{handle: t, w: w, h: h, nearest: f == gpu.Nearest}, nil
+	return &texture{handle: t, w: w, h: h, nearest: f == gpu.Nearest, format: fm}, nil
 }
 
 func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
@@ -534,7 +535,7 @@ func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 		return errLost
 	}
 	tt := t.(*texture)
-	n := len(rows) / (tt.w * 4)
+	n := len(rows) / (tt.w * tt.format.Bytes())
 	if n == 0 {
 		return nil
 	}
@@ -542,7 +543,7 @@ func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 		panic("metal: WriteTexture rows outside the texture")
 	}
 	d.open = false
-	if C.mtl_write(d.ctx, tt.handle, unsafe.Pointer(&rows[0]), C.int(tt.w), C.int(y0), C.int(n)) == 0 {
+	if C.mtl_write(d.ctx, tt.handle, unsafe.Pointer(&rows[0]), C.int(tt.w), C.int(y0), C.int(n), C.int(tt.format.Bytes())) == 0 {
 		return fmt.Errorf("metal: uploading %d rows failed", n)
 	}
 	return nil
@@ -738,8 +739,8 @@ func (d *Device) ReadPixels(t gpu.Texture) ([]byte, error) {
 	}
 	d.flushPending()
 	tt := t.(*texture)
-	out := make([]byte, tt.w*tt.h*4)
-	if C.mtl_read(d.ctx, tt.handle, unsafe.Pointer(&out[0]), C.int(tt.w), C.int(tt.h)) == 0 {
+	out := make([]byte, tt.w*tt.h*tt.format.Bytes())
+	if C.mtl_read(d.ctx, tt.handle, unsafe.Pointer(&out[0]), C.int(tt.w), C.int(tt.h), C.int(tt.format.Bytes())) == 0 {
 		return nil, errors.New("metal: readback command buffer failed")
 	}
 	return out, nil

@@ -14,7 +14,10 @@ package shaderx
 import "C"
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,8 +61,32 @@ type Module struct {
 // glslang keeps process-global state
 var mu sync.Mutex
 
-// the source is compiled as GLSL 4.50, which requires an explicit binding on each texture
+//go:generate go run ./prebuild
+
 func Compile(stage Stage, body string, targets Target) (*Module, error) {
+	k := Key(stage, body, targets)
+	if m := prebuilt[k]; m != nil {
+		return m, nil
+	}
+	if m := load(k, targets); m != nil {
+		return m, nil
+	}
+	m, err := Translate(stage, body, targets)
+	if err == nil {
+		store(k, targets, m)
+	}
+	return m, err
+}
+
+func Key(stage Stage, body string, targets Target) string {
+	h := sha256.New()
+	h.Write([]byte{byte(stage), byte(targets)})
+	io.WriteString(h, body)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// the source is compiled as GLSL 4.50, which requires an explicit binding on each texture
+func Translate(stage Stage, body string, targets Target) (*Module, error) {
 	for slot := range gpu.MaxTextures {
 		decl := "uniform sampler2D " + gpu.SamplerName(slot) + ";"
 		body = strings.Replace(body, decl, "layout(binding="+strconv.Itoa(TexBinding+slot)+") "+decl, 1)

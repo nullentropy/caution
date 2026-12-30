@@ -1,7 +1,6 @@
 package render
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 )
@@ -22,12 +21,12 @@ uniform float u_flipY;
 
 out vec2 v_pos;
 out vec2 v_uv;
-flat out vec4 v_rect;
-flat out vec4 v_radii;
-flat out vec4 v_color;
-flat out vec4 v_border;
-flat out vec4 v_params;
-flat out vec4 v_clip;
+out vec4 v_rect;
+out vec4 v_radii;
+out vec4 v_color;
+out vec4 v_border;
+out vec4 v_params;
+out vec4 v_clip;
 
 void main() {
   int mode = int(i_params.y + 0.5);
@@ -52,12 +51,12 @@ uniform sampler2D u_tex;
 
 in vec2 v_pos;
 in vec2 v_uv;
-flat in vec4 v_rect;
-flat in vec4 v_radii;
-flat in vec4 v_color;
-flat in vec4 v_border;
-flat in vec4 v_params;
-flat in vec4 v_clip;
+in vec4 v_rect;
+in vec4 v_radii;
+in vec4 v_color;
+in vec4 v_border;
+in vec4 v_params;
+in vec4 v_clip;
 
 out vec4 o_color;
 
@@ -84,6 +83,8 @@ void main() {
   vec4 result;
   if (mode == 3) {
     result = premul(v_color);
+  } else if (mode == 4) {
+    result = premul(v_color) * texture(u_tex, v_uv).r;
   } else if (mode == 2) {
     result = texture(u_tex, v_uv) * premul(v_color);
     if (v_radii.x + v_radii.y + v_radii.z + v_radii.w > 0.0) {
@@ -129,12 +130,24 @@ void main() {
   gl_Position = vec4(ndc.x, u_flipY * ndc.y, 0.0, 1.0);
 }`
 
-var identRe = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+func isIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || i > 0 && c >= '0' && c <= '9' {
+			continue
+		}
+		return false
+	}
+	return true
+}
 
 func wrapUserFrag(frag string, uniformNames, arrays []string, withContent, blur bool) string {
 	var decls strings.Builder
 	for _, n := range uniformNames {
-		if identRe.MatchString(n) {
+		if isIdent(n) {
 			decls.WriteString("uniform float " + n + ";\n")
 		}
 	}
@@ -156,7 +169,7 @@ vec4 blurred(vec2 uv) { return texture(u_tex1, uv); }`
 	case len(arrays) > 0:
 		src = dataFrag
 		for _, n := range arrays {
-			if identRe.MatchString(n) {
+			if isIdent(n) {
 				decls.WriteString("uniform float " + n + "_n;\nuniform float " + n + "_r;\n" +
 					"float " + n + "(int i) { return _data(" + n + "_r, " + n + "_n, i); }\n")
 			}

@@ -35,12 +35,6 @@ type dropAssembly struct {
 
 func (d *dropAssembly) reset() { *d = dropAssembly{} }
 
-type dropFileSpec struct {
-	Name string  `json:"name"`
-	Type string  `json:"type"`
-	Size float64 `json:"size"`
-}
-
 func (d *dropAssembly) apply(v map[string]any, maxBytes int64) ([]File, float64, float64) {
 	phase, _ := v["p"].(string)
 	switch wire.DropPhase(phase) {

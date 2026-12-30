@@ -5,7 +5,7 @@ typedef struct dx_tex dx_tex;
 typedef struct dx_pipe dx_pipe;
 
 dx_ctx *dx_new(void *hwnd, char **err);
-dx_tex *dx_texture(dx_ctx *c, int w, int h);
+dx_tex *dx_texture(dx_ctx *c, int w, int h, int bpp);
 void dx_write(dx_ctx *c, dx_tex *t, const void *pix, int y0, int h);
 void dx_tex_free(dx_ctx *c, dx_tex *t);
 dx_pipe *dx_pipeline(dx_ctx *c, const char *vs, const char *fs, int vubo, int fubo, int instanced, char **err);

@@ -199,6 +199,7 @@ func wsHandler(mount MountFunc, opts Options) http.HandlerFunc {
 			clog.L.Info().Msgf("caution: upgrade failed: %v", err)
 			return
 		}
+		conn.SetCompressionLevel(6)
 		vw := queryFloat(r, "vw")
 		vh := queryFloat(r, "vh")
 		dpr := queryFloat(r, "dpr")

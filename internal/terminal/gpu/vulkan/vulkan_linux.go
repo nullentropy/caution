@@ -20,6 +20,7 @@ import (
 type texture struct {
 	handle *C.vktex
 	w, h   int
+	format gpu.Format
 }
 
 func (t *texture) Size() (int, int) { return t.w, t.h }
@@ -38,19 +39,6 @@ type Device struct {
 	drawTex [gpu.MaxTextures]*C.vktex
 }
 
-// gl_FragCoord starts at the top left in Vulkan
-const blitVert = `
-layout(location=0) in vec2 a_unit;
-void main() { gl_Position = vec4(a_unit * 2.0 - 1.0, 0.0, 1.0); }`
-
-const blitFrag = `
-uniform sampler2D u_tex;
-out vec4 o_color;
-void main() {
-  ivec2 s = textureSize(u_tex, 0);
-  o_color = texelFetch(u_tex, min(ivec2(gl_FragCoord.xy), s - 1), 0);
-}`
-
 func NewXlib(display unsafe.Pointer, window uint64) (*Device, error) {
 	return open(C.VKW_XLIB, display, window)
 }
@@ -62,11 +50,11 @@ func NewWayland(display, surface unsafe.Pointer) (*Device, error) {
 func NewOffscreen() (*Device, error) { return open(C.VKW_NONE, nil, 0) }
 
 func open(platform C.int, a unsafe.Pointer, b uint64) (*Device, error) {
-	vm, err := shaderx.Compile(shaderx.Vertex, blitVert, 0)
+	vm, err := shaderx.Compile(shaderx.Vertex, BlitVert, 0)
 	if err != nil {
 		return nil, fmt.Errorf("vulkan blit vertex: %w", err)
 	}
-	fm, err := shaderx.Compile(shaderx.Fragment, blitFrag, 0)
+	fm, err := shaderx.Compile(shaderx.Fragment, BlitFrag, 0)
 	if err != nil {
 		return nil, fmt.Errorf("vulkan blit fragment: %w", err)
 	}
@@ -87,24 +75,24 @@ func (d *Device) Name() string { return C.GoString(C.vk_device_name(d.ctx)) }
 
 func (d *Device) MaxTextureSize() int { return int(C.vk_max_texture(d.ctx)) }
 
-func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
+func (d *Device) NewTexture(w, h int, f gpu.Filter, fm gpu.Format) (gpu.Texture, error) {
 	nearest := C.int(0)
 	if f == gpu.Nearest {
 		nearest = 1
 	}
-	t := C.vk_texture(d.ctx, C.int(w), C.int(h), nearest)
+	t := C.vk_texture(d.ctx, C.int(w), C.int(h), nearest, C.int(fm.Bytes()))
 	if t == nil {
 		if d.Lost() {
 			return nil, errLost
 		}
 		return nil, fmt.Errorf("vulkan: allocating a %dx%d texture failed", w, h)
 	}
-	return &texture{handle: t, w: w, h: h}, nil
+	return &texture{handle: t, w: w, h: h, format: fm}, nil
 }
 
 func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	tt := t.(*texture)
-	n := len(rows) / (tt.w * 4)
+	n := len(rows) / (tt.w * tt.format.Bytes())
 	if n == 0 {
 		return nil
 	}
@@ -210,7 +198,7 @@ func (d *Device) FlipY(layer bool) float32 { return 1 }
 
 func (d *Device) ReadPixels(t gpu.Texture) ([]byte, error) {
 	tt := t.(*texture)
-	out := make([]byte, tt.w*tt.h*4)
+	out := make([]byte, tt.w*tt.h*tt.format.Bytes())
 	if C.vk_read(d.ctx, tt.handle, unsafe.Pointer(&out[0])) == 0 {
 		if C.vk_is_lost(d.ctx) != 0 {
 			return nil, errLost

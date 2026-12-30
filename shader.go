@@ -71,7 +71,7 @@ func (n *node[T]) Effect(fx FX) T  { n.base.Effect(fx); return n.typed }
 func (n *node[T]) ClearEffect() T  { return n.put(wire.PropEffect, nil) }
 
 func (b *Base) SetEffectUniforms(u map[string]float64) *Base {
-	fx, _ := b.props[wire.PropEffect].(map[string]any)
+	fx, _ := b.props.get(wire.PropEffect).(map[string]any)
 	if fx == nil {
 		clog.WarnOnce("effect uniforms without effect", "caution: SetEffectUniforms does nothing on a node without an Effect")
 		return b
@@ -84,7 +84,7 @@ func (b *Base) SetEffectUniforms(u map[string]float64) *Base {
 	maps.Copy(merged, u)
 	fx = maps.Clone(fx)
 	fx["uniforms"] = merged
-	b.props[wire.PropEffect] = fx
+	b.props.put(wire.PropEffect, fx)
 	switch {
 	case b.sess == nil:
 	case b.sess.caps.has(wire.CapEffect):
@@ -188,10 +188,10 @@ const (
 )
 
 func (n *ShaderNode) SetUniforms(u map[string]float64) *ShaderNode {
-	have, _ := n.props[wire.PropUniforms].(map[string]float64)
+	have, _ := n.props.get(wire.PropUniforms).(map[string]float64)
 	if have == nil {
 		have = make(map[string]float64, len(u))
-		n.props[wire.PropUniforms] = have
+		n.props.put(wire.PropUniforms, have)
 	}
 	finite := true
 	for k, v := range u {
@@ -228,10 +228,10 @@ func finiteUniforms(u map[string]float64) map[string]float64 {
 }
 
 func (n *ShaderNode) SetArray(name string, values []float32) *ShaderNode {
-	have, _ := n.props[wire.PropArrays].(floatArrays)
+	have, _ := n.props.get(wire.PropArrays).(floatArrays)
 	if have == nil {
 		have = floatArrays{}
-		n.props[wire.PropArrays] = have
+		n.props.put(wire.PropArrays, have)
 	}
 	own := append(have[name][:0], values...)
 	for i, v := range own {

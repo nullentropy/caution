@@ -39,7 +39,7 @@ func runMenu() error {
 		return err
 	}
 	devW, devH := int32(800), int32(600)
-	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest)
+	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		return err
 	}

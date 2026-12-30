@@ -84,7 +84,7 @@ static void reflect(const std::vector<uint32_t> &spv, sx_out *o) {
 	auto &ub = res.uniform_buffers[0];
 	auto &type = c.get_type(ub.base_type_id);
 	int n = (int)type.member_types.size();
-	o->ubo_size = (int)c.get_declared_struct_size(type);
+	o->ubo_size = ((int)c.get_declared_struct_size(type) + 15) & ~15;
 	o->n_members = n;
 	o->names = (char **)calloc(n, sizeof(char *));
 	o->offsets = (int *)calloc(n, sizeof(int));

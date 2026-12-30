@@ -22,7 +22,7 @@ func (n *LabelNode) Selectable(on ...bool) *LabelNode { return n.put(wire.PropSe
 func (n *LabelNode) Wrap(on ...bool) *LabelNode       { return n.put(wire.PropWrap, flag(on)) }
 
 func (n *LabelNode) Text() string {
-	s, _ := n.props[wire.PropText].(string)
+	s, _ := n.props.get(wire.PropText).(string)
 	return s
 }
 
@@ -30,7 +30,7 @@ func (n *LabelNode) AppendText(s string) *LabelNode {
 	if s == "" {
 		return n
 	}
-	n.props[wire.PropText] = n.own().tail.Append(n.Text(), s)
+	n.props.put(wire.PropText, n.own().tail.Append(n.Text(), s))
 	if n.sess != nil {
 		n.sess.queueAppend(&n.base, s, nil)
 	}
@@ -70,7 +70,7 @@ func (n *RichTextNode) SingleLine(on ...bool) *RichTextNode {
 }
 
 func (n *RichTextNode) Text() string {
-	spans, _ := n.props[wire.PropSpans].([]Span)
+	spans, _ := n.props.get(wire.PropSpans).([]Span)
 	var b strings.Builder
 	for _, s := range spans {
 		b.WriteString(s.Text)
@@ -94,7 +94,7 @@ func (n *RichTextNode) AppendSpans(spans ...Span) *RichTextNode {
 	if len(spans) == 0 {
 		return n
 	}
-	old, _ := n.props[wire.PropSpans].([]Span)
+	old, _ := n.props.get(wire.PropSpans).([]Span)
 	if !n.spansOwned {
 		old = append(make([]Span, 0, len(old)+len(spans)+8), old...)
 		n.spansOwned = true
@@ -106,7 +106,7 @@ func (n *RichTextNode) AppendSpans(spans ...Span) *RichTextNode {
 			old = append(old, sp)
 		}
 	}
-	n.props[wire.PropSpans] = old
+	n.props.put(wire.PropSpans, old)
 	if n.sess != nil {
 		n.sess.queueAppend(&n.base, "", spans)
 	}
@@ -147,12 +147,12 @@ func (n *textInput[T]) NavKeys(on ...bool) T   { return n.put(wire.PropNavKeys, 
 func (n *textInput[T]) Secret(on ...bool) T { return n.put(wire.PropSecret, flag(on)) }
 
 func (n *textInput[T]) Value() string {
-	s, _ := n.props[wire.PropValue].(string)
+	s, _ := n.props.get(wire.PropValue).(string)
 	return s
 }
 
 func (n *textInput[T]) ClearValue() T {
-	n.props[wire.PropValue] = ""
+	n.props.put(wire.PropValue, "")
 	if n.sess != nil {
 		n.sess.queueCmd(n.id, wire.CmdClear, nil)
 	}
@@ -160,7 +160,7 @@ func (n *textInput[T]) ClearValue() T {
 }
 
 func (n *textInput[T]) SetValueNow(v string) T {
-	n.props[wire.PropValue] = v
+	n.props.put(wire.PropValue, v)
 	if n.sess != nil {
 		n.sess.queueCmd(n.id, wire.CmdValue, v)
 	}

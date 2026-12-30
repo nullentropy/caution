@@ -51,6 +51,7 @@ type rows[T any] struct{ pressable[T] }
 
 func (n *rows[T]) SortBy(key string, dir SortDir) T {
 	mustBeOneOf("sort direction", dir, SortAsc, SortDesc)
+	n.forgetRows()
 	return n.put(wire.PropSortBy, map[string]any{"key": key, "dir": string(dir)})
 }
 
@@ -120,9 +121,47 @@ func (n *TableNode) RefreshRows() *TableNode {
 
 func (b *Base) refreshRows() {
 	if b.sess != nil && b.hasRange {
-		if rows, meta := b.rowsWindow(b.lastStart, b.lastEnd); rows != nil {
-			b.sess.queueRows(b.id, b.lastStart, rows, meta, true)
+		b.sess.sendRows(b, b.lastStart, b.lastEnd, true)
+	}
+}
+
+type rowSpan struct{ start, end, count int }
+
+func (b *Base) forgetRows() {
+	if b.sess != nil {
+		delete(b.sess.rowsSent, b.id)
+	}
+}
+
+func (s *Session) sendRows(n *Base, start, end int, reset bool) {
+	count, counted := n.props.get(wire.PropRowCount).(int)
+	if counted {
+		end = max(min(end, count-1), start-1)
+	}
+	have, ok := s.rowsSent[n.id]
+	delete(s.rowsSent, n.id)
+	segs := [][2]int{{start, end}}
+	if !reset && ok && have.count == count && s.caps.has(wire.CapRowDelta) {
+		segs = [][2]int{{start, min(end, have.start-1)}, {max(start, have.end+1), end}}
+	}
+	full := true
+	for _, g := range segs {
+		if g[1] < g[0] && !reset {
+			continue
 		}
+		rows, meta := n.rowsWindow(g[0], g[1])
+		if rows == nil {
+			full = false
+			continue
+		}
+		s.queueRows(n.id, g[0], rows, meta, reset)
+		full = full && len(rows) == max(0, g[1]-g[0]+1)
+	}
+	if full {
+		if s.rowsSent == nil {
+			s.rowsSent = map[int]rowSpan{}
+		}
+		s.rowsSent[n.id] = rowSpan{start, end, count}
 	}
 }
 
@@ -134,7 +173,7 @@ func rowWindow(start, end int) (int, int) {
 }
 
 func (n *Base) rowsWindow(start, end int) ([][]string, []map[string]any) {
-	if count, ok := n.props[wire.PropRowCount].(int); ok {
+	if count, ok := n.props.get(wire.PropRowCount).(int); ok {
 		end = max(min(end, count-1), start-1)
 	}
 	if n.kind.typ == wire.Tree {

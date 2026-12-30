@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/nullentropy/caution/internal/terminal/gfx"
+	"github.com/nullentropy/caution/internal/terminal/gpu"
 	"github.com/nullentropy/caution/internal/terminal/gpu/gputest"
 )
 
@@ -36,7 +37,7 @@ func faultFrames(t *testing.T, r *Renderer, dev *fakeDev) {
 	fr.Time = 5
 	r.RenderPartial(bg, fr)
 	dev.Present()
-	shot, err := dev.NewTexture(400, 240, 0)
+	shot, err := dev.NewTexture(400, 240, gpu.Linear, gpu.RGBA8)
 	if err != nil {
 		return
 	}

@@ -16,7 +16,34 @@ type DamagePlan struct {
 	Layers map[int]LayerSpan
 	Order  []int
 	Every  float32
+
+	open      []plannedLayer
+	scene     []Rect
+	layerBufs rectBufs
+	diff      diffScratch
 }
+
+type diffScratch struct {
+	rects  []Rect
+	open   []layerDiff
+	layers []LayerDamage
+	bufs   rectBufs
+}
+
+type rectBufs struct {
+	bufs [][]Rect
+	n    int
+}
+
+func (b *rectBufs) take() (int, []Rect) {
+	if b.n == len(b.bufs) {
+		b.bufs = append(b.bufs, nil)
+	}
+	b.n++
+	return b.n - 1, b.bufs[b.n-1][:0]
+}
+
+func (b *rectBufs) keep(i int, rs []Rect) { b.bufs[i] = rs }
 
 const maxDamageRects = 12
 
@@ -49,25 +76,38 @@ func (p *pace) join(q pace) {
 
 type plannedLayer struct {
 	begin int
-	rects []Rect
+	buf   int
+	set   damageSet
 	pace  pace
 }
 
 func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
-	plan := DamagePlan{Layers: make(map[int]LayerSpan)}
-	var open []plannedLayer
-	scene := plannedLayer{begin: -1}
+	var p DamagePlan
+	p.Plan(dl, view)
+	return p
+}
+
+// overwrites the slices of this plan's earlier Plan and Compare results
+func (plan *DamagePlan) Plan(dl *DisplayList, view Rect) {
+	if plan.Layers == nil {
+		plan.Layers = make(map[int]LayerSpan)
+	}
+	clear(plan.Layers)
+	plan.Order, plan.Every = plan.Order[:0], 0
+	plan.layerBufs.n = 0
+	open := plan.open[:0]
+	scene := plannedLayer{begin: -1, set: damageSet{view: view, rects: plan.scene[:0], keep: true}}
 
 	animate := func(r Rect) *plannedLayer {
-		l, bounds := &scene, view
+		l := &scene
 		if n := len(open); n > 0 {
-			l, bounds = &open[n-1], dl.Cmds[open[n-1].begin].Rect
+			l = &open[n-1]
 		}
-		r = Intersect(r, bounds)
+		r = Intersect(r, l.set.view)
 		if r.W <= 0 || r.H <= 0 {
 			return nil
 		}
-		l.rects = append(l.rects, r)
+		l.set.add(r)
 		return l
 	}
 
@@ -75,7 +115,8 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 		c := &dl.Cmds[i]
 		switch c.Kind {
 		case CmdLayerBegin:
-			open = append(open, plannedLayer{begin: i})
+			buf, rects := plan.layerBufs.take()
+			open = append(open, plannedLayer{begin: i, buf: buf, set: damageSet{view: c.Rect, rects: rects, keep: true}})
 		case CmdLayerEnd:
 			if len(open) == 0 {
 				continue
@@ -86,8 +127,9 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 			if n := len(open); n > 0 {
 				span.Parent = open[n-1].begin
 			}
-			if len(l.rects) > 0 {
-				span.Animated = mergeRects(l.rects)
+			plan.layerBufs.keep(l.buf, l.set.rects)
+			if len(l.set.rects) > 0 {
+				span.Animated = mergeRects(l.set.rects)
 			}
 			plan.Layers[l.begin] = span
 			plan.Order = append(plan.Order, l.begin)
@@ -115,11 +157,11 @@ func PlanDamage(dl *DisplayList, view Rect) DamagePlan {
 	}
 
 	slices.Sort(plan.Order)
-	plan.Rects = mergeRects(scene.rects)
+	plan.open, plan.scene = open[:0], scene.set.rects
+	plan.Rects = mergeRects(scene.set.rects)
 	if !scene.pace.uncapped {
 		plan.Every = scene.pace.every
 	}
-	return plan
 }
 
 func mergeRects(rs []Rect) []Rect { return reduceRects(rs, maxDamageRects) }
@@ -151,14 +193,7 @@ func mergeTouching(rs []Rect) []Rect {
 func reduceRects(rs []Rect, limit int) []Rect {
 	rs = mergeTouching(rs)
 	for len(rs) > limit {
-		bi, bj, best := 0, 1, float32(math.MaxFloat32)
-		for i := range rs {
-			for j := i + 1; j < len(rs); j++ {
-				if w := area(Union(rs[i], rs[j])) - area(rs[i]) - area(rs[j]); w < best {
-					bi, bj, best = i, j, w
-				}
-			}
-		}
+		bi, bj, _ := bestPair(rs)
 		rs[bi] = Union(rs[bi], rs[bj])
 		rs = append(rs[:bj], rs[bj+1:]...)
 		rs = mergeTouching(rs)
@@ -184,7 +219,7 @@ func PaintedBounds(dl *DisplayList, c *Cmd) Rect {
 	}
 }
 
-const maxDiffRects = 64
+const maxDiffRects = 16
 
 const diffAreaLimit = 0.6
 
@@ -208,6 +243,7 @@ type LayerDamage struct {
 
 type layerDiff struct {
 	begin int
+	buf   int
 	whole bool
 	set   damageSet
 }
@@ -217,7 +253,10 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 		return Diff{}
 	}
 	pc, nc := prev.Cmds, next.Cmds
-	d := &damageSet{view: view}
+	sc := &plan.diff
+	sc.bufs.n = 0
+	d := &damageSet{view: view, rects: sc.rects[:0]}
+	defer func() { sc.rects = d.rects }()
 	for _, r := range plan.Rects {
 		d.add(r)
 	}
@@ -229,8 +268,9 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 		return Diff{Rects: rects, Partial: partial}
 	}
 
-	var out Diff
-	var open []layerDiff
+	out := Diff{Layers: sc.layers[:0]}
+	open := sc.open[:0]
+	defer func() { sc.open, sc.layers = open[:0], out.Layers }()
 	spans := next.copiedFrom(prev)
 	si := 0
 	for i := 0; i < len(pc) && !d.over; i++ {
@@ -248,7 +288,8 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 		}
 		switch nc[i].Kind {
 		case CmdLayerBegin:
-			l := layerDiff{begin: i, whole: !same, set: damageSet{view: nc[i].Rect}}
+			buf, rects := sc.bufs.take()
+			l := layerDiff{begin: i, buf: buf, whole: !same, set: damageSet{view: nc[i].Rect, rects: rects}}
 			for _, r := range plan.Layers[i].Animated {
 				l.set.add(r)
 			}
@@ -259,6 +300,7 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 			}
 			l := open[len(open)-1]
 			open = open[:len(open)-1]
+			sc.bufs.keep(l.buf, l.set.rects)
 			rects, partial := l.set.result()
 			whole := l.whole || !partial
 			if whole || len(rects) > 0 {
@@ -307,9 +349,13 @@ func totalArea(rs []Rect) float32 {
 }
 
 type damageSet struct {
-	rects []Rect
-	view  Rect
-	over  bool
+	rects  []Rect
+	view   Rect
+	over   bool
+	keep   bool
+	paired bool
+	pi, pj int
+	pw     float32
 }
 
 func (d *damageSet) add(r Rect) {
@@ -319,15 +365,84 @@ func (d *damageSet) add(r Rect) {
 	}
 	for i, o := range d.rects {
 		if Overlaps(r, o) || joinable(r, o) {
-			d.rects[i] = Union(o, r)
+			if u := Union(o, r); u != o {
+				d.grow(i, u)
+			}
 			return
 		}
 	}
-	d.rects = append(d.rects, r)
-	if len(d.rects) > maxDiffRects {
-		d.rects = reduceRects(d.rects, maxDiffRects/2)
-		d.over = totalArea(d.rects) > diffAreaLimit*area(d.view)
+	if len(d.rects) < maxDiffRects {
+		d.rects = append(d.rects, r)
+		d.repair(len(d.rects) - 1)
+		return
 	}
+	bi, best := 0, float32(math.MaxFloat32)
+	for i, o := range d.rects {
+		if w := waste(o, r); w < best {
+			bi, best = i, w
+		}
+	}
+	if !d.paired {
+		d.pi, d.pj, d.pw = bestPair(d.rects)
+		d.paired = true
+	}
+	if d.pw < best {
+		u := Union(d.rects[d.pi], d.rects[d.pj])
+		d.rects[d.pj] = r
+		d.paired = false
+		d.grow(d.pi, u)
+	} else {
+		d.grow(bi, Union(d.rects[bi], r))
+	}
+	d.over = !d.keep && totalArea(d.rects) > diffAreaLimit*area(d.view)
+}
+
+func (d *damageSet) grow(i int, u Rect) {
+	d.rects[i] = u
+	n := len(d.rects)
+	for j := 0; j < len(d.rects); j++ {
+		if j != i && (Overlaps(d.rects[i], d.rects[j]) || joinable(d.rects[i], d.rects[j])) {
+			d.rects[i] = Union(d.rects[i], d.rects[j])
+			last := len(d.rects) - 1
+			d.rects[j] = d.rects[last]
+			d.rects = d.rects[:last]
+			if i == last {
+				i = j
+			}
+			j = -1
+		}
+	}
+	if len(d.rects) != n || i == d.pi || i == d.pj {
+		d.paired = false
+	}
+	d.repair(i)
+}
+
+func (d *damageSet) repair(i int) {
+	if !d.paired {
+		return
+	}
+	for j, o := range d.rects {
+		if j != i {
+			if w := waste(d.rects[i], o); w < d.pw {
+				d.pi, d.pj, d.pw = min(i, j), max(i, j), w
+			}
+		}
+	}
+}
+
+func waste(a, b Rect) float32 { return area(Union(a, b)) - area(a) - area(b) }
+
+func bestPair(rs []Rect) (int, int, float32) {
+	bi, bj, best := 0, 1, float32(math.MaxFloat32)
+	for i := range rs {
+		for j := i + 1; j < len(rs); j++ {
+			if w := waste(rs[i], rs[j]); w < best {
+				bi, bj, best = i, j, w
+			}
+		}
+	}
+	return bi, bj, best
 }
 
 func (d *damageSet) addCmd(dl *DisplayList, open []int, i int) {

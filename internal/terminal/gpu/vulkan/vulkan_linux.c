@@ -19,7 +19,7 @@ struct vktex {
 	VkImage img;
 	VkDeviceMemory mem;
 	VkImageView view;
-	int w, h, nearest;
+	int w, h, nearest, bpp;
 	VkImageLayout layout;
 };
 
@@ -757,7 +757,7 @@ static VkPipeline blit_for(vkctx *c, VkFormat f) {
 }
 
 
-static vktex *texture_alloc(vkctx *c, int w, int h, int nearest) {
+static vktex *texture_alloc(vkctx *c, int w, int h, int nearest, int bpp) {
 	if (c->lost)
 		return NULL;
 	if (w < 1)
@@ -765,12 +765,13 @@ static vktex *texture_alloc(vkctx *c, int w, int h, int nearest) {
 	if (h < 1)
 		h = 1;
 	vktex *t = calloc(1, sizeof *t);
-	t->w = w, t->h = h, t->nearest = nearest;
+	t->w = w, t->h = h, t->nearest = nearest, t->bpp = bpp;
+	VkFormat fmt = bpp == 1 ? VK_FORMAT_R8_UNORM : VK_FORMAT_R8G8B8A8_UNORM;
 	t->layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	VkImageCreateInfo ii = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
 		.imageType = VK_IMAGE_TYPE_2D,
-		.format = VK_FORMAT_R8G8B8A8_UNORM,
+		.format = fmt,
 		.extent = {(uint32_t)w, (uint32_t)h, 1},
 		.mipLevels = 1,
 		.arrayLayers = 1,
@@ -812,7 +813,7 @@ static vktex *texture_alloc(vkctx *c, int w, int h, int nearest) {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
 		.image = t->img,
 		.viewType = VK_IMAGE_VIEW_TYPE_2D,
-		.format = VK_FORMAT_R8G8B8A8_UNORM,
+		.format = fmt,
 		.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
 	};
 	if ((r = vkCreateImageView(c->dev, &vi, NULL, &t->view)) != VK_SUCCESS) {
@@ -825,7 +826,7 @@ static vktex *texture_alloc(vkctx *c, int w, int h, int nearest) {
 	return t;
 }
 
-vktex *vk_texture(vkctx *c, int w, int h, int nearest) { return texture_alloc(c, w, h, nearest); }
+vktex *vk_texture(vkctx *c, int w, int h, int nearest, int bpp) { return texture_alloc(c, w, h, nearest, bpp); }
 
 void vk_delete_texture(vkctx *c, vktex *t) {
 	if (!c->lost)
@@ -836,7 +837,7 @@ int vk_write(vkctx *c, vktex *t, const void *pix, int y0, int h) {
 	if (!ensure_cb(c))
 		return 0;
 	end_pass(c);
-	VkDeviceSize n = (VkDeviceSize)t->w * h * 4;
+	VkDeviceSize n = (VkDeviceSize)t->w * h * t->bpp;
 	VkBuffer buf;
 	VkDeviceSize off = 0;
 	if (n > BIG_UPLOAD) {
@@ -1009,7 +1010,7 @@ int vk_read(vkctx *c, vktex *t, void *out) {
 	flush_pending(c);
 	if (!ensure_cb(c))
 		return 0;
-	VkDeviceSize n = (VkDeviceSize)t->w * t->h * 4;
+	VkDeviceSize n = (VkDeviceSize)t->w * t->h * t->bpp;
 	if (c->readback.size < n) {
 		freebuf(c, &c->readback);
 		if (!mkbuf(c, n, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, &c->readback))
@@ -1350,7 +1351,7 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
 		*err = errf("blit shaders", VK_ERROR_INITIALIZATION_FAILED);
 		return NULL;
 	}
-	c->dummy = vk_texture(c, 1, 1, 1);
+	c->dummy = vk_texture(c, 1, 1, 1, 4);
 	if (!c->dummy) {
 		*err = errf("dummy texture", VK_ERROR_OUT_OF_DEVICE_MEMORY);
 		return NULL;

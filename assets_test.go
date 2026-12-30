@@ -3,6 +3,8 @@ package caution
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/nullentropy/caution/cmd/bundle/srchash"
+	"github.com/nullentropy/caution/internal/terminal/text"
 )
 
 func TestWasmEncoding(t *testing.T) {
@@ -139,6 +142,21 @@ func TestHandlerFonts(t *testing.T) {
 	}
 	if w := get(t, d, src); w.Body.String() != string(data) {
 		t.Fatalf("stored font on default mux = %d", w.Code)
+	}
+}
+
+func TestEmojiFont(t *testing.T) {
+	srv := httptest.NewServer(Handler(func(*Session) Node { return Panel() }, Options{}))
+	t.Cleanup(srv.Close)
+	resp, err := http.Get(srv.URL + text.EmojiSrc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	sum := sha256.Sum256(body)
+	if hex.EncodeToString(sum[:]) != text.EmojiSum || !resp.Uncompressed {
+		t.Fatalf("GET %s = %d, %d bytes, gzip %v", text.EmojiSrc, resp.StatusCode, len(body), resp.Uncompressed)
 	}
 }
 

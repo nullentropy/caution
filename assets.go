@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/nullentropy/caution/internal/terminal/text"
 )
 
 //go:embed embedded/app.js
@@ -144,6 +146,10 @@ func appHandler(w http.ResponseWriter, r *http.Request) {
 
 var fontStore sync.Map
 
+func init() { fontStore.Store(text.EmojiSum, text.EmojiTTF) }
+
+var fontGz sync.Map
+
 func fontKey(data []byte) string {
 	sum := sha256.Sum256(data)
 	key := hex.EncodeToString(sum[:])
@@ -167,8 +173,22 @@ func fontHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := v.([]byte)
-	w.Header().Set("Content-Type", fontType(data))
+	typ := fontType(data)
+	w.Header().Set("Content-Type", typ)
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("Vary", "Accept-Encoding")
+	if (typ == "font/ttf" || typ == "font/otf" || typ == "font/collection") && accepts(r.Header.Get("Accept-Encoding"), "gzip") {
+		gz, _ := fontGz.LoadOrStore(r.URL.Path, sync.OnceValue(func() []byte {
+			var b bytes.Buffer
+			zw, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
+			_, _ = zw.Write(data)
+			_ = zw.Close()
+			return b.Bytes()
+		}))
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write(gz.(func() []byte)())
+		return
+	}
 	_, _ = w.Write(data)
 }
 

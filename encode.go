@@ -23,6 +23,7 @@ var (
 	patchEnd   = `,"t":"` + string(wire.MsgPatch) + `"}`
 	setHead    = `,"op":"` + string(wire.OpSet) + `","p":{`
 	appendHead = `,"op":"` + string(wire.OpAppend) + `"`
+	insertTail = `,"op":"` + string(wire.OpInsert) + `","parent":`
 )
 
 func (w *patchWriter) patch(seq int, ops []any) ([]byte, error) {
@@ -51,6 +52,17 @@ func (w *patchWriter) op(b []byte, op any) ([]byte, error) {
 	switch op := op.(type) {
 	case *setOp:
 		return w.set(b, op)
+	case insertOp:
+		b = append(b, `{"index":`...)
+		b = strconv.AppendInt(b, int64(op.Index), 10)
+		b = append(b, `,"node":`...)
+		b, err := op.Node.appendTo(b, w)
+		if err != nil {
+			return nil, err
+		}
+		b = append(b, insertTail...)
+		b = strconv.AppendInt(b, int64(op.Parent), 10)
+		return append(b, '}'), nil
 	case *appendOp:
 		if len(op.Spans) == 0 {
 			b = append(b, `{"id":`...)
@@ -71,6 +83,19 @@ func (w *patchWriter) set(b []byte, op *setOp) ([]byte, error) {
 	b = strconv.AppendInt(b, int64(op.id), 10)
 	b = append(b, setHead...)
 	var err error
+	if op.ps != nil {
+		for i, e := range op.ps {
+			if i > 0 {
+				b = append(b, ',')
+			}
+			b = appendString(b, e.k)
+			b = append(b, ':')
+			if b, err = w.value(b, e.v); err != nil {
+				break
+			}
+		}
+		return append(b, '}', '}'), err
+	}
 	if op.p == nil {
 		b = appendString(b, op.k)
 		b = append(b, ':')

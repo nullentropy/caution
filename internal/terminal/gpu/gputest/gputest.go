@@ -13,8 +13,9 @@ var (
 )
 
 type Texture struct {
-	W, H int
-	Pix  []byte
+	W, H   int
+	Format gpu.Format
+	Pix    []byte
 }
 
 func (t *Texture) Size() (int, int) { return t.W, t.H }
@@ -52,7 +53,7 @@ func (d *Device) call() bool {
 
 func (d *Device) MaxTextureSize() int { return d.MaxTexture }
 
-func (d *Device) NewTexture(w, h int, _ gpu.Filter) (gpu.Texture, error) {
+func (d *Device) NewTexture(w, h int, _ gpu.Filter, fm gpu.Format) (gpu.Texture, error) {
 	if w <= 0 || h <= 0 || w > d.MaxTexture || h > d.MaxTexture {
 		panic(fmt.Sprintf("gputest: %dx%d texture is outside 1..%d", w, h, d.MaxTexture))
 	}
@@ -63,13 +64,14 @@ func (d *Device) NewTexture(w, h int, _ gpu.Filter) (gpu.Texture, error) {
 		return nil, ErrAlloc
 	}
 	d.textures++
-	return &Texture{W: w, H: h, Pix: make([]byte, w*h*4)}, nil
+	return &Texture{W: w, H: h, Format: fm, Pix: make([]byte, w*h*fm.Bytes())}, nil
 }
 
 func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	tt := t.(*Texture)
-	n := len(rows) / (tt.W * 4)
-	if len(rows)%(tt.W*4) != 0 || y0 < 0 || y0+n > tt.H {
+	stride := tt.W * tt.Format.Bytes()
+	n := len(rows) / stride
+	if len(rows)%stride != 0 || y0 < 0 || y0+n > tt.H {
 		panic(fmt.Sprintf("gputest: %d bytes at row %d don't fit a %dx%d texture", len(rows), y0, tt.W, tt.H))
 	}
 	if !d.call() {
@@ -78,7 +80,7 @@ func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	if d.FailWrite != nil && d.FailWrite(tt.W, tt.H) {
 		return ErrAlloc
 	}
-	copy(tt.Pix[y0*tt.W*4:], rows)
+	copy(tt.Pix[y0*stride:], rows)
 	if d.OnWrite != nil {
 		d.OnWrite(tt, y0, n)
 	}

@@ -23,6 +23,7 @@ const (
 	modeShadow   = 1
 	modeTextured = 2
 	modeSolid    = 3
+	modeGlyph    = 4
 )
 
 var (
@@ -37,7 +38,8 @@ type target struct {
 	devW, devH       int32
 	flipY            float32
 	pooled           *pooledLayer
-	scissor          *[4]int32
+	scissor          [4]int32
+	scissored        bool
 }
 
 type layerState struct {
@@ -147,6 +149,8 @@ type Renderer struct {
 	scene         *sceneFBO
 	retained      *gfx.DisplayList
 	plan          gfx.DamagePlan
+	nextPlan      gfx.DamagePlan
+	scissor       [4]int32
 	layers        map[int]*layerState
 	heldBytes     int
 	viewRect      [1]gfx.Rect
@@ -197,7 +201,7 @@ func New(dev gpu.Device) (*Renderer, error) {
 	}
 	r.prog = prog
 	r.texRows = r.Atlas.Rows()
-	if r.tex, err = dev.NewTexture(text.AtlasSize, r.texRows, gpu.Linear); err != nil {
+	if r.tex, err = dev.NewTexture(text.AtlasSize, r.texRows, gpu.Linear, gpu.R8); err != nil {
 		dev.DeletePipeline(prog)
 		return nil, err
 	}
@@ -221,7 +225,7 @@ func (r *Renderer) Restore() bool {
 		r.fail(err)
 		return true
 	}
-	tex, err := r.dev.NewTexture(text.AtlasSize, r.Atlas.Rows(), gpu.Linear)
+	tex, err := r.dev.NewTexture(text.AtlasSize, r.Atlas.Rows(), gpu.Linear, gpu.R8)
 	if err != nil {
 		r.fail(err)
 		return true
@@ -290,10 +294,10 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 		r.lastViewW, r.lastViewH = fr.ViewW, fr.ViewH
 	}
 	view := gfx.R(0, 0, fr.ViewW, fr.ViewH)
-	plan := gfx.PlanDamage(dl, view)
+	r.nextPlan.Plan(dl, view)
 	var diff gfx.Diff
 	if !dprChanged && !imagesChanged {
-		diff = gfx.Compare(r.retained, dl, view, &plan)
+		diff = gfx.Compare(r.retained, dl, view, &r.nextPlan)
 	}
 	partial := diff.Partial && r.sceneMatches(fr) && r.lastBgSet && background == r.lastBg && r.canRepaint(background)
 
@@ -303,7 +307,7 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 		return FrameResult{Stopped: true}
 	}
 	r.retained = dl
-	r.plan = plan
+	r.plan, r.nextPlan = r.nextPlan, r.plan
 	r.lastBg, r.lastBgSet = background, true
 	r.count = 0
 	r.bound = false
@@ -327,9 +331,11 @@ func (r *Renderer) render(dl *gfx.DisplayList, background gfx.Color, fr Frame) F
 	r.prepare(-1, r.viewRect[:], dpr)
 	scene := r.sceneTarget()
 	r.bindTarget(scene)
-	a := background.A
-	r.dev.Clear(background.R*a, background.G*a, background.B*a, a)
-	r.paint(0, len(dl.Cmds), scene, nil, dpr)
+	from, clear := coverOf(dl, r.plan.Layers, nil, pxBox{0, 0, scene.devW, scene.devH},
+		float32(scene.devW)/scene.viewW, float32(scene.devH)/scene.viewH, background)
+	a := clear.A
+	r.dev.Clear(clear.R*a, clear.G*a, clear.B*a, a)
+	r.paint(0, len(dl.Cmds), from, scene, nil, dpr)
 	r.flushBatch(scene, nil)
 	r.settleLayers()
 	r.blit(fr)
@@ -355,7 +361,7 @@ func (r *Renderer) sceneMatches(fr Frame) bool {
 		s.viewW == fr.ViewW && s.viewH == fr.ViewH
 }
 
-func (r *Renderer) paint(lo, hi int, t target, region *gfx.Rect, dpr float32) {
+func (r *Renderer) paint(lo, hi, from int, t target, region *gfx.Rect, dpr float32) {
 	cmds := r.retained.Cmds
 	for i := lo; i < hi; i++ {
 		cmd := &cmds[i]
@@ -366,13 +372,22 @@ func (r *Renderer) paint(lo, hi int, t target, region *gfx.Rect, dpr float32) {
 				continue
 			}
 			if st := r.layers[i]; st != nil && st.frame == r.frameNo && (region == nil || gfx.Overlaps(cmd.Rect, *region)) {
-				r.flushBatch(t, nil)
-				r.drawComposite(&cmds[span.End], st, t)
+				if i < from {
+					r.hidden(&cmds[span.End])
+				} else {
+					r.flushBatch(t, nil)
+					r.drawComposite(&cmds[span.End], st, t)
+				}
 			}
 			i = span.End
 		case gfx.CmdLayerEnd:
 		default:
-			if region == nil || gfx.Overlaps(gfx.PaintedBounds(r.retained, cmd), *region) {
+			if region != nil && !gfx.Overlaps(gfx.PaintedBounds(r.retained, cmd), *region) {
+				continue
+			}
+			if i < from {
+				r.hidden(cmd)
+			} else {
 				r.emitCmd(cmd, t, dpr)
 			}
 		}
@@ -422,7 +437,7 @@ func (r *Renderer) update(begin int, dpr float32) {
 	r.prepare(begin, whole[:], dpr)
 	r.bindTarget(st.t)
 	r.dev.Clear(0, 0, 0, 0)
-	r.paint(begin+1, end, st.t, nil, dpr)
+	r.paint(begin+1, end, begin+1, st.t, nil, dpr)
 	r.flushBatch(st.t, nil)
 	st.blurStale = true
 	r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur, dpr)
@@ -523,7 +538,7 @@ func (r *Renderer) scratchLayer(w, h int32) (*pooledLayer, bool) {
 		r.poolBytes -= p.bytes
 		return p, true
 	}
-	tex, err := r.dev.NewTexture(int(w), int(h), gpu.Linear)
+	tex, err := r.dev.NewTexture(int(w), int(h), gpu.Linear, gpu.RGBA8)
 	if err != nil {
 		r.fail(err)
 		return nil, false
@@ -544,30 +559,38 @@ func (r *Renderer) repaintLayer(t target, begin, end int, dirty []gfx.Rect, dpr 
 		if !ok {
 			continue
 		}
-		t.scissor = &sc
+		t.scissor, t.scissored = sc, true
 		r.bindTarget(t)
 		if !r.eraser.Erase() {
 			return false
 		}
-		r.paint(begin+1, end, t, &dirty[i], dpr)
+		r.paint(begin+1, end, begin+1, t, &dirty[i], dpr)
 		r.flushBatch(t, nil)
 	}
 	return true
 }
 
 func (r *Renderer) scissorOf(t target, d gfx.Rect) ([4]int32, bool) {
-	sx, sy := float32(t.devW)/t.viewW, float32(t.devH)/t.viewH
-	x0 := max(0, int32(math.Floor(float64((d.X-t.originX)*sx))))
-	y0 := max(0, int32(math.Floor(float64((d.Y-t.originY)*sy))))
-	x1 := min(t.devW, int32(math.Ceil(float64((d.X+d.W-t.originX)*sx))))
-	y1 := min(t.devH, int32(math.Ceil(float64((d.Y+d.H-t.originY)*sy))))
-	if x1 <= x0 || y1 <= y0 {
+	b, ok := pixelsOf(t, d)
+	if !ok {
 		return [4]int32{}, false
 	}
+	x0, y0, x1, y1 := b.x0, b.y0, b.x1, b.y1
 	if t.flipY != r.dev.FlipY(false) {
 		y0, y1 = t.devH-y1, t.devH-y0
 	}
 	return [4]int32{x0, y0, x1 - x0, y1 - y0}, true
+}
+
+func pixelsOf(t target, d gfx.Rect) (pxBox, bool) {
+	sx, sy := float32(t.devW)/t.viewW, float32(t.devH)/t.viewH
+	b := pxBox{
+		max(0, int32(math.Floor(float64((d.X-t.originX)*sx)))),
+		max(0, int32(math.Floor(float64((d.Y-t.originY)*sy)))),
+		min(t.devW, int32(math.Ceil(float64((d.X+d.W-t.originX)*sx)))),
+		min(t.devH, int32(math.Ceil(float64((d.Y+d.H-t.originY)*sy)))),
+	}
+	return b, !b.empty()
 }
 
 func (r *Renderer) noteLayers(d *gfx.Diff) {
@@ -688,22 +711,25 @@ func (r *Renderer) repaint(rects []gfx.Rect, background gfx.Color, dpr float32) 
 	r.prepare(-1, rects, dpr)
 	scene := r.sceneTarget()
 	fill := gfx.R(-1, -1, scene.viewW+2, scene.viewH+2)
+	sx, sy := float32(scene.devW)/scene.viewW, float32(scene.devH)/scene.viewH
 	for i := range rects {
 		sc, ok := r.scissorOf(scene, rects[i])
 		if !ok {
 			continue
 		}
+		box, _ := pixelsOf(scene, rects[i])
+		from, clear := coverOf(r.retained, r.plan.Layers, &rects[i], box, sx, sy, background)
 		t := scene
-		t.scissor = &sc
+		t.scissor, t.scissored = sc, true
 		r.bindTarget(t)
-		if background.A < 1 {
+		if clear.A < 1 {
 			r.eraser.Erase()
 		}
 		// this is a draw because clears in explicit APIs ignore the scissor
-		if background.A > 0 {
-			r.inst(instance{rect: fill, color: background, mode: modeSolid, clip: fill})
+		if clear.A > 0 {
+			r.inst(instance{rect: fill, color: clear, mode: modeSolid, clip: fill})
 		}
-		r.paint(0, len(r.retained.Cmds), t, &rects[i], dpr)
+		r.paint(0, len(r.retained.Cmds), from, t, &rects[i], dpr)
 		r.flushBatch(t, nil)
 	}
 }
@@ -729,7 +755,7 @@ func (r *Renderer) ensureScene(fr Frame) bool {
 		r.dev.DeleteTexture(s.tex)
 		r.scene = nil
 	}
-	tex, err := r.dev.NewTexture(int(fr.DevW), int(fr.DevH), gpu.Nearest)
+	tex, err := r.dev.NewTexture(int(fr.DevW), int(fr.DevH), gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		r.fail(err)
 		return false
@@ -826,7 +852,7 @@ func (r *Renderer) flushBatch(t target, tex gpu.Texture) {
 		return
 	}
 	if rows := r.Atlas.Rows(); rows != r.texRows {
-		grown, err := r.dev.NewTexture(text.AtlasSize, rows, gpu.Linear)
+		grown, err := r.dev.NewTexture(text.AtlasSize, rows, gpu.Linear, gpu.R8)
 		if err != nil {
 			r.fail(err)
 			r.count = 0
@@ -837,7 +863,7 @@ func (r *Renderer) flushBatch(t target, tex gpu.Texture) {
 		r.Atlas.DirtyUsed()
 	}
 	if y0, y1 := r.Atlas.TakeDirty(); y1 > y0 {
-		const stride = text.AtlasSize * 4
+		const stride = text.AtlasSize
 		if err := r.dev.WriteTexture(r.tex, y0, r.Atlas.Pix[y0*stride:y1*stride]); err != nil {
 			r.fail(err)
 		}
@@ -856,11 +882,21 @@ func (r *Renderer) bindTarget(t target) {
 	switch {
 	case !r.bound || r.cur.tex != t.tex:
 		r.dev.SetTarget(t.tex, int(t.devW), int(t.devH))
-		r.dev.SetScissor(t.scissor)
-	case r.cur.scissor != t.scissor:
-		r.dev.SetScissor(t.scissor)
+		r.setScissor(t)
+	case r.cur.scissored != t.scissored || r.cur.scissor != t.scissor:
+		r.setScissor(t)
 	}
 	r.cur, r.bound = t, true
+}
+
+// devices may keep the pointer, so it points at storage that changes only here
+func (r *Renderer) setScissor(t target) {
+	if !t.scissored {
+		r.dev.SetScissor(nil)
+		return
+	}
+	r.scissor = t.scissor
+	r.dev.SetScissor(&r.scissor)
 }
 
 func (r *Renderer) acquireLayer(rect gfx.Rect, dpr float32) (target, bool) {
@@ -1180,7 +1216,7 @@ func (r *Renderer) uploadArrays(st *shaderState, d *gfx.ShaderData) {
 			r.dev.DeleteTexture(st.tex)
 			st.tex = nil
 		}
-		tex, err := r.dev.NewTexture(DataWidth, rows, gpu.Nearest)
+		tex, err := r.dev.NewTexture(DataWidth, rows, gpu.Nearest, gpu.RGBA8)
 		if err != nil {
 			log.Printf("caution: no texture for a shader's arrays: %v", err)
 			return
@@ -1249,13 +1285,9 @@ func (r *Renderer) emitText(cmd *gfx.Cmd, dpr float32) {
 	rows := float32(r.Atlas.Rows())
 	for i := range q.Items {
 		g := &q.Items[i]
-		color := cmd.Color
-		if g.Colored {
-			color = gfx.White
-		}
 		r.inst(instance{
 			rect:  gfx.Rect{X: g.X, Y: (penY + float32(g.BY)) / dpr, W: float32(g.W) / dpr, H: float32(g.H) / dpr},
-			color: color, mode: modeTextured, clip: cmd.Clip, clipR: cmd.ClipR,
+			color: cmd.Color, mode: modeGlyph, clip: cmd.Clip, clipR: cmd.ClipR,
 			uv: [4]float32{
 				float32(g.X0) / text.AtlasSize, float32(g.Y0) / rows,
 				float32(g.X0+g.W) / text.AtlasSize, float32(g.Y0+g.H) / rows,
@@ -1295,7 +1327,6 @@ func (r *Renderer) placeQuads(run *text.Run, tr *gfx.TextRun, dpr float32) *text
 				X:  (penX + float32(glyph.BX)) / dpr,
 				BY: int16(glyph.BY),
 				X0: uint16(glyph.X0), Y0: uint16(glyph.Y0), W: uint16(glyph.W), H: uint16(glyph.H),
-				Colored: glyph.Colored,
 			})
 		}
 		if !reset {
@@ -1344,6 +1375,18 @@ func (r *Renderer) Held() int { return r.heldBytes + r.poolBytes }
 func (r *Renderer) Trim() {
 	r.dropLayers()
 	r.clearLayerPool()
+}
+
+func (r *Renderer) Release() {
+	r.Trim()
+	if r.scene != nil {
+		r.dev.DeleteTexture(r.scene.tex)
+		r.scene = nil
+	}
+	r.retained = nil
+	r.plan = gfx.DamagePlan{}
+	r.lastBgSet = false
+	r.lastTargetSet = false
 }
 
 func (r *Renderer) PoolSizes() (pooledLayers, pooledBytes, userPrograms int) {

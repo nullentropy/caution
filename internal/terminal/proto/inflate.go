@@ -273,20 +273,28 @@ func applyCommon(w ui.Widget, p props) {
 	set(p, wire.PropClips, &b.Clips)
 	set(p, wire.PropNoFade, &b.NoFade)
 	if f, ok := num(p[wire.PropFadeIn]); ok {
-		b.FadeIn = time.Duration(f) * time.Millisecond
+		b.Extra().FadeIn = time.Duration(f) * time.Millisecond
 	}
 	if f, ok := num(p[wire.PropFadeOut]); ok {
 		b.StartFadeOut(time.Duration(f) * time.Millisecond)
 	}
 	if f, ok := num(p[wire.PropSlideIn]); ok {
-		b.SlideIn = time.Duration(f) * time.Millisecond
+		b.Extra().SlideIn = time.Duration(f) * time.Millisecond
 	}
 	if f, ok := num(p[wire.PropSlideOut]); ok {
 		b.StartSlideOut(time.Duration(f) * time.Millisecond)
 	}
-	set(p, wire.PropTip, &b.Tip)
-	set(p, wire.PropMouseCursor, &b.MouseCursor)
-	set(p, wire.PropSound, &b.SoundToken)
+	if has(p, wire.PropTip) || has(p, wire.PropMouseCursor) || has(p, wire.PropSound) {
+		x := b.Extra()
+		set(p, wire.PropTip, &x.Tip)
+		set(p, wire.PropMouseCursor, &x.MouseCursor)
+		set(p, wire.PropSound, &x.SoundToken)
+	}
+}
+
+func has(p props, key string) bool {
+	_, ok := p[key]
+	return ok
 }
 
 func contextItems(v any) []ui.ContextItem {
@@ -437,10 +445,10 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 	}
 	applyCommon(w, p)
 	if v, ok := p[wire.PropContext]; ok {
-		w.Base().ContextItems = contextItems(v)
+		w.Base().Extra().ContextItems = contextItems(v)
 	}
 	if subscribed(p, wire.EvContext) {
-		w.Base().OnContextPick = func(cid int) {
+		w.Base().Extra().OnContextPick = func(cid int) {
 			if row, key := w.Base().UI.MenuRow(); row >= 0 {
 				ns.sink.Event(id, wire.EvContext, rowPick{ID: cid, Row: row, Key: key})
 				return
@@ -449,16 +457,16 @@ func (ns *NodeStore) Apply(w ui.Widget, id int, p props) {
 		}
 	}
 	if v, ok := p[wire.PropPopMenu]; ok {
-		w.Base().PopMenuItems = contextItems(v)
+		w.Base().Extra().PopMenuItems = contextItems(v)
 	}
 	if subscribed(p, wire.EvPopMenu) {
-		w.Base().OnPopMenuPick = func(cid int) { ns.sink.Event(id, wire.EvPopMenu, cid) }
+		w.Base().Extra().OnPopMenuPick = func(cid int) { ns.sink.Event(id, wire.EvPopMenu, cid) }
 	}
 	if v, ok := p[wire.PropSelectionContext]; ok {
-		w.Base().SelectionItems = contextItems(v)
+		w.Base().Extra().SelectionItems = contextItems(v)
 	}
 	if subscribed(p, wire.EvSelContext) {
-		w.Base().OnSelectionPick = func(cid, start, end int) {
+		w.Base().Extra().OnSelectionPick = func(cid, start, end int) {
 			ns.sink.Event(id, wire.EvSelContext, map[string]any{"id": cid, "start": start, "end": end})
 		}
 	}

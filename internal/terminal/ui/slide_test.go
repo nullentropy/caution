@@ -10,7 +10,7 @@ import (
 func slidePanel(u *UI) (*Panel, *Panel) {
 	sheet := NewPanel()
 	sheet.Frame = &gfx.Rect{X: 0, Y: 100, W: 200, H: 100}
-	sheet.SlideIn = 160 * time.Millisecond
+	sheet.Extra().SlideIn = 160 * time.Millisecond
 	kid := NewPanel()
 	kid.Frame = &gfx.Rect{X: 0, Y: 10, W: 50, H: 20}
 	sheet.Add(kid)

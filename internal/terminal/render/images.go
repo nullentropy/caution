@@ -200,7 +200,7 @@ func (s *ImageStore) upload() bool {
 			e.state = imgError
 			continue
 		}
-		tex, err := s.dev.NewTexture(d.w, d.h, gpu.Linear)
+		tex, err := s.dev.NewTexture(d.w, d.h, gpu.Linear, gpu.RGBA8)
 		if err == nil {
 			if d.frame != nil {
 				err = s.dev.(frameWriter).WriteFrame(tex, d.frame)

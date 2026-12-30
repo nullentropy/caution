@@ -34,19 +34,19 @@ func (u *UI) contextClick(x, y float32) {
 	u.dismissOverlay()
 	hit := u.hitAt(x, y)
 	for w := hit; w != nil; w = w.Base().Parent {
-		if s, e, ok := u.selectionWithin(w); ok && len(w.Base().SelectionItems) > 0 {
-			pick := w.Base().OnSelectionPick
+		if s, e, ok := u.selectionWithin(w); ok && len(w.Base().rare().SelectionItems) > 0 {
+			pick := w.Base().rare().OnSelectionPick
 			if pick == nil {
 				pick = func(int, int, int) {}
 			}
-			u.openContextMenu(w, w.Base().SelectionItems, func(id int) { pick(id, s, e) }, x, y)
+			u.openContextMenu(w, w.Base().rare().SelectionItems, func(id int) { pick(id, s, e) }, x, y)
 			return
 		}
-		items := w.Base().ContextItems
+		items := w.Base().rare().ContextItems
 		if len(items) == 0 {
 			continue
 		}
-		pick := w.Base().OnContextPick
+		pick := w.Base().rare().OnContextPick
 		if pick == nil {
 			pick = func(int) {}
 		}
@@ -128,12 +128,12 @@ func (u *UI) openContextMenu(owner Widget, items []ContextItem, onPick func(id i
 
 func (u *UI) openPopMenu(owner Widget) {
 	b := owner.Base()
-	pick := b.OnPopMenuPick
+	pick := b.rare().OnPopMenuPick
 	if pick == nil {
 		pick = func(int) {}
 	}
 	a := ScreenBounds(owner)
-	m, w, h := u.newContextMenu(b.PopMenuItems, pick, a.W)
+	m, w, h := u.newContextMenu(b.rare().PopMenuItems, pick, a.W)
 	px := max(8, min(a.X, u.lastW-w-8))
 	py := a.Y + a.H + 4
 	if py+h > u.lastH-8 {

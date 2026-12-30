@@ -49,7 +49,6 @@ type Quad struct {
 	X            float32
 	BY           int16
 	X0, Y0, W, H uint16
-	Colored      bool
 }
 
 type Shaper struct {
@@ -236,7 +235,7 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 		return run
 	}
 
-	inputs := s.seg.Split(shaping.Input{
+	in := shaping.Input{
 		Text:      runes,
 		RunStart:  0,
 		RunEnd:    len(runes),
@@ -245,7 +244,14 @@ func (s *Shaper) Shape(f gfx.Font, dpr float32, textStr string) *Run {
 		Size:      sizeDev,
 		Script:    language.Latin,
 		Language:  language.NewLanguage("en"),
-	}, fallbackFontmap{chain: chain, force: emojiForced(runes)})
+	}
+	var one [1]shaping.Input
+	inputs := one[:]
+	if plainInput(&in) {
+		one[0] = in
+	} else {
+		inputs = s.seg.Split(in, fallbackFontmap{chain: chain, force: emojiForced(runes)})
+	}
 
 	outs := make([]shaping.Output, len(inputs))
 	total := 0
@@ -320,8 +326,30 @@ func (s *Shaper) put(key runKey, run *Run) {
 	s.bytes += size
 }
 
+func plainInput(in *shaping.Input) bool {
+	script := language.Common
+	for _, r := range in.Text {
+		if r < ' ' || r > '~' {
+			return false
+		}
+		if _, ok := in.Face.NominalGlyph(r); !ok {
+			return false
+		}
+		if l := r | 0x20; l >= 'a' && l <= 'z' {
+			script = language.Latin
+		}
+	}
+	in.Script = script
+	return true
+}
+
+var firstOnly = []int{0}
+
 func visualOrder(inputs []shaping.Input, base di.Direction) []int {
 	n := len(inputs)
+	if n == 1 {
+		return firstOnly
+	}
 	vi := make([]int, n)
 	for i := range vi {
 		if base.Progression() == di.TowardTopLeft {

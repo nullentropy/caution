@@ -389,6 +389,7 @@ func (a *app) closeWindow(w *window) {
 	w.sess.Close()
 	w.win.SetShouldClose(false)
 	w.win.Hide()
+	w.r.Release()
 	a.spare = append(a.spare, &window{win: w.win, dev: w.dev, r: w.r})
 }
 

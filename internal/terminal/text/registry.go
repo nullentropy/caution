@@ -190,6 +190,8 @@ func (r *Registry) SetDefaults(ui, mono string, fallback []string) {
 
 func (r *Registry) Gen() int { return r.gen }
 
+func (r *Registry) Touch() { r.gen++ }
+
 func (r *Registry) appFace(f gfx.Font) *font.Face {
 	family := f.Family
 	if family == "" {

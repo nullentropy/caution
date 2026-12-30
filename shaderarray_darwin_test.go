@@ -43,7 +43,7 @@ func TestShaderArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := dev.NewTexture(64, 16, gpu.Nearest)
+	target, err := dev.NewTexture(64, 16, gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		t.Fatal(err)
 	}

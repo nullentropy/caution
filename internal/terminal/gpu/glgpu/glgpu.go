@@ -15,9 +15,17 @@ import (
 type texture struct {
 	id, fbo uint32
 	w, h    int
+	format  gpu.Format
 }
 
 func (t *texture) Size() (int, int) { return t.w, t.h }
+
+func (t *texture) formats() (int32, uint32) {
+	if t.format == gpu.R8 {
+		return glx.R8, glx.RED
+	}
+	return glx.RGBA, glx.RGBA
+}
 
 type pipeline struct {
 	prog      uint32
@@ -109,12 +117,13 @@ func (d *Device) init() {
 	glx.Disable(glx.DEPTH_TEST)
 	glx.Enable(glx.BLEND)
 	glx.BlendFunc(glx.ONE, glx.ONE_MINUS_SRC_ALPHA)
+	glx.PixelStorei(glx.UNPACK_ALIGNMENT, 1)
 }
 
 func (d *Device) MaxTextureSize() int { return d.maxTex }
 
-func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
-	t := &texture{w: w, h: h}
+func (d *Device) NewTexture(w, h int, f gpu.Filter, fm gpu.Format) (gpu.Texture, error) {
+	t := &texture{w: w, h: h, format: fm}
 	filter := int32(glx.LINEAR)
 	if f == gpu.Nearest {
 		filter = glx.NEAREST
@@ -126,7 +135,8 @@ func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
 	glx.TexParameteri(glx.TEXTURE_2D, glx.TEXTURE_MAG_FILTER, filter)
 	glx.TexParameteri(glx.TEXTURE_2D, glx.TEXTURE_WRAP_S, glx.CLAMP_TO_EDGE)
 	glx.TexParameteri(glx.TEXTURE_2D, glx.TEXTURE_WRAP_T, glx.CLAMP_TO_EDGE)
-	glx.TexImage2D(glx.TEXTURE_2D, 0, glx.RGBA, int32(w), int32(h), 0, glx.RGBA, glx.UNSIGNED_BYTE, nil)
+	internal, format := t.formats()
+	glx.TexImage2D(glx.TEXTURE_2D, 0, internal, int32(w), int32(h), 0, format, glx.UNSIGNED_BYTE, nil)
 	return t, nil
 }
 
@@ -134,7 +144,7 @@ func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
 // top row
 func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	tt := t.(*texture)
-	n := len(rows) / (tt.w * 4)
+	n := len(rows) / (tt.w * tt.format.Bytes())
 	if n == 0 {
 		return nil
 	}
@@ -143,8 +153,9 @@ func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	}
 	glx.ActiveTexture(glx.TEXTURE0)
 	glx.BindTexture(glx.TEXTURE_2D, tt.id)
+	_, format := tt.formats()
 	glx.TexSubImage2D(glx.TEXTURE_2D, 0, 0, int32(y0), int32(tt.w), int32(n),
-		glx.RGBA, glx.UNSIGNED_BYTE, glx.Ptr(rows))
+		format, glx.UNSIGNED_BYTE, glx.Ptr(rows))
 	return nil
 }
 

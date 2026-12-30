@@ -29,7 +29,7 @@ func runLeaks() error {
 		return err
 	}
 	devW, devH := int32(640*2), int32(480*2)
-	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest)
+	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		return err
 	}

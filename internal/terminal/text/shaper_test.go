@@ -2,13 +2,17 @@ package text
 
 import (
 	"fmt"
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/language"
 	"github.com/go-text/typesetting/shaping"
+	"golang.org/x/image/font/gofont/gosmallcaps"
 )
 
 func clustersOf(r *Run) []int {
@@ -219,5 +223,87 @@ func TestTextScale(t *testing.T) {
 	}
 	if r := c1 / c0; r < 2.9 || r > 3.1 {
 		t.Errorf("ui 1.5 times mono 2 grew mono text %.3fx", r)
+	}
+}
+
+func TestPlainInput(t *testing.T) {
+	var faces []*font.Face
+	for _, ttf := range faceTTFs {
+		faces = append(faces, mustParse(ttf))
+	}
+	faces = append(faces, mustParse(gosmallcaps.TTF), emojiFace(), variableTestFont(t).at(700))
+	var system []*font.Face
+	for _, path := range []string{
+		"/System/Library/Fonts/Menlo.ttc",
+		"/System/Library/Fonts/Helvetica.ttc",
+		"/System/Library/Fonts/Supplemental/Arial.ttf",
+		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+		"/usr/share/fonts/TTF/DejaVuSans.ttf",
+		"/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+		`C:\Windows\Fonts\arial.ttf`,
+	} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		system = append(system, parseTestFont(t, data).at(400))
+	}
+	if len(system) == 0 {
+		t.Log("no system font found")
+	}
+	faces = append(faces, system...)
+
+	var all []rune
+	for r := rune(' '); r <= '~'; r++ {
+		all = append(all, r)
+	}
+	strs := []string{
+		"Hello, world", " ", "   ", "2026-12-29 21:26", "!?#", "(a)", "a)b(", "[1] {x}",
+		"drwxr-xr-x  12 user  staff   384 internal/terminal", "x\ty", "héllo", "a\u05e9b", string(all),
+	}
+	var seg shaping.Segmenter
+	fast := 0
+	for _, face := range faces {
+		chains := [][]*font.Face{{face, goFace(gfx.Font{})}}
+		for _, sys := range system {
+			chains = append(chains, []*font.Face{face, sys})
+		}
+		for _, chain := range chains {
+			for _, str := range strs {
+				runes := []rune(str)
+				in := shaping.Input{
+					Text: runes, RunEnd: len(runes), Direction: di.DirectionLTR, Face: face,
+					Size: 28 * 64, Script: language.Latin, Language: language.NewLanguage("en"),
+				}
+				got := in
+				ok := plainInput(&got)
+				want := seg.Split(in, fallbackFontmap{chain: chain, force: emojiForced(runes)})
+				if !ok {
+					continue
+				}
+				fast++
+				if len(want) != 1 || !reflect.DeepEqual(want[0], got) {
+					t.Fatalf("%q: plain input %+v, segmenter %+v", str, got, want)
+				}
+			}
+		}
+	}
+	if fast == 0 {
+		t.Fatal("no string took the plain path")
+	}
+
+	if len(system) > 0 {
+		runes := []rune("Hello 123")
+		in := shaping.Input{Text: runes, RunEnd: len(runes), Face: emojiFace(), Size: 28 * 64}
+		if plainInput(&in) {
+			t.Fatal("plain path taken for letters the emoji font lacks")
+		}
+		var used bool
+		for _, run := range seg.Split(in, fallbackFontmap{chain: []*font.Face{emojiFace(), system[0]}}) {
+			used = used || run.Face == system[0]
+		}
+		if !used {
+			t.Fatal("letters missing from the emoji font did not fall back to the system font")
+		}
 	}
 }

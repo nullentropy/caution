@@ -145,7 +145,7 @@ func (p *jsPlayer) frame(dev gpu.Device) (gpu.Texture, int, int) {
 			p.dev.DeleteTexture(p.tex)
 			p.tex = nil
 		}
-		t, err := dev.NewTexture(w, h, gpu.Linear)
+		t, err := dev.NewTexture(w, h, gpu.Linear, gpu.RGBA8)
 		if err != nil {
 			return nil, 0, 0
 		}

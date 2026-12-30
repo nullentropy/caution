@@ -53,7 +53,7 @@ func renderFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tex, err := d.NewTexture(64, 64, gpu.Nearest)
+	tex, err := d.NewTexture(64, 64, gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestWriteBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tex, err := d.NewTexture(4, 4, gpu.Linear)
+	tex, err := d.NewTexture(4, 4, gpu.Linear, gpu.RGBA8)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ func (d *fakeDev) countGlyphs(tex *gputest.Texture, inst []float32, count int) {
 		if mode == modeSolid {
 			d.solidAlphas = append(d.solidAlphas, in[11])
 		}
-		if mode != modeTextured || tex == nil {
+		if mode != modeGlyph || tex == nil {
 			continue
 		}
 		x0, y0 := int(in[20]*float32(tex.W)), int(in[21]*float32(tex.H))
@@ -35,7 +35,7 @@ func (d *fakeDev) countGlyphs(tex *gputest.Texture, inst []float32, count int) {
 		cov := 0
 		for y := y0; y < y1; y++ {
 			for x := x0; x < x1; x++ {
-				cov += int(tex.Pix[(y*tex.W+x)*4+3])
+				cov += int(tex.Pix[y*tex.W+x])
 			}
 		}
 		d.glyphs++

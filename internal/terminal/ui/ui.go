@@ -412,15 +412,15 @@ func (u *UI) animWalk(w Widget, dt float32) {
 	}
 	if isNew {
 		b.hadFrame = true
-		m := b.still()
-		if b.SlideIn > 0 && !m.slideOut {
+		m, x := b.still(), b.rare()
+		if x.SlideIn > 0 && !m.slideOut {
 			m = b.move()
-			m.slideR, m.slideFor = 1, b.SlideIn
+			m.slideR, m.slideFor = 1, x.SlideIn
 		}
-		if b.FadeIn > 0 && !m.fadeOut {
+		if x.FadeIn > 0 && !m.fadeOut {
 			m = b.move()
-			m.fadeR, m.fadeFor = 1, b.FadeIn
-		} else if b.SlideIn == 0 && u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
+			m.fadeR, m.fadeFor = 1, x.FadeIn
+		} else if x.SlideIn == 0 && u.structural && !u.inNew && !u.inNoFade && !b.NoFade {
 			b.move().fadeR = 1
 		}
 	} else if moved := bb.X != b.prevX || bb.Y != b.prevY; moved && placed {
@@ -976,7 +976,7 @@ func (u *UI) pointerDown(x, y float32) {
 		u.setFocus(nil, false)
 		return
 	}
-	if hit != nil && len(hit.Base().PopMenuItems) > 0 {
+	if hit != nil && len(hit.Base().rare().PopMenuItems) > 0 {
 		u.active = nil
 		u.openPopMenu(hit)
 		return
@@ -1057,7 +1057,7 @@ func (u *UI) hoverAt(x, y float32) {
 }
 
 func cursorOf(w Widget) string {
-	switch c := w.Base().MouseCursor; c {
+	switch c := w.Base().rare().MouseCursor; c {
 	case "":
 		return w.Cursor()
 	case "arrow":
@@ -1123,7 +1123,7 @@ func tipFor(hit Widget, x, y float32) string {
 			return tip
 		}
 	}
-	return hit.Base().Tip
+	return hit.Base().rare().Tip
 }
 
 func (u *UI) tipCandidate(hit Widget, x, y, lx, ly float32) {

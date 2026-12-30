@@ -164,14 +164,14 @@ func glyphInk(tex *gputest.Texture, inst []float32, count int) [][]byte {
 	var out [][]byte
 	for i := 0; i < count && (i+1)*floatsPerInstance <= len(inst); i++ {
 		in := inst[i*floatsPerInstance:]
-		if int(in[17]+0.5) != modeTextured || tex == nil {
+		if int(in[17]+0.5) != modeGlyph || tex == nil {
 			continue
 		}
 		x0, y0 := int(in[20]*float32(tex.W)+0.5), int(in[21]*float32(tex.H)+0.5)
 		x1, y1 := int(in[22]*float32(tex.W)+0.5), int(in[23]*float32(tex.H)+0.5)
 		var ink []byte
 		for y := y0; y < y1; y++ {
-			ink = append(ink, tex.Pix[(y*tex.W+x0)*4:(y*tex.W+x1)*4]...)
+			ink = append(ink, tex.Pix[y*tex.W+x0:y*tex.W+x1]...)
 		}
 		out = append(out, ink)
 	}

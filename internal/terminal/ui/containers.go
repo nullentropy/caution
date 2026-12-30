@@ -189,9 +189,15 @@ func (s *Stack) IntrinsicSize() Size {
 
 func (s *Stack) HeightForWidth(w float32) (float32, bool) {
 	inner := max(0, w-s.Padding*2)
-	if l := s.laid; l != nil && l.summed && s.Axis == AxisV && l.in.W == inner && s.unchanged(inner) {
-		s.UI.estimates += boolInt(l.est)
-		return l.height, true
+	if l := s.laid; l != nil && l.summed && s.Axis == AxisV && l.in.W == inner {
+		if s.unchanged(inner) {
+			s.UI.estimates += boolInt(l.est)
+			return l.height, true
+		}
+		if d, _, ok := s.shifted(inner); ok {
+			s.UI.estimates += boolInt(l.est)
+			return l.height + d, true
+		}
 	}
 	s.adopt()
 	var h float32
@@ -255,6 +261,40 @@ func (s *Stack) unchanged(crossAvail float32) bool {
 		}
 	}
 	return true
+}
+
+func (s *Stack) shifted(crossAvail float32) (d float32, from int, ok bool) {
+	t, l, u := s.track, s.laid, s.UI
+	if t == nil || l == nil || u == nil || !l.summed || u.layoutAll || !t.laid || !t.walked ||
+		l.spacing != s.Spacing || l.align != s.Align || l.axis != s.Axis || l.epoch != u.measureEpoch ||
+		len(s.mains) != len(s.Kids) || len(l.weights) != len(s.Kids) {
+		return 0, 0, false
+	}
+	from = len(s.Kids)
+	for _, c := range t.touched {
+		cb := c.Base()
+		i := int(cb.kidIdx)
+		if i >= len(s.Kids) || s.Kids[i] != c || cb.modal || s.weight(c) != notFill {
+			return 0, 0, false
+		}
+		if m := s.mainOf(c, crossAvail); m != s.mains[i] {
+			// a zero main may be a kid that was modal, which also changes the gaps
+			if s.mains[i] == 0 {
+				return 0, 0, false
+			}
+			d += m - s.mains[i]
+			from = min(from, i)
+		}
+	}
+	if l.est {
+		lo, hi := s.windowed()
+		for i, c := range s.Kids[lo:hi] {
+			if i += lo; c.Base().due(u) && s.mainOf(c, crossAvail) != s.mains[i] {
+				return 0, 0, false
+			}
+		}
+	}
+	return d, from, true
 }
 
 func (s *Stack) windowed() (lo, hi int) {
@@ -334,6 +374,12 @@ func (s *Stack) LayoutChildren() {
 		u.estimates += boolInt(l.est)
 		return
 	}
+	if l := s.laid; l != nil && s.sameStart(l.in, r) {
+		if d, from, ok := s.shifted(crossAvail); ok {
+			s.reflow(l, r, crossAvail, d, from)
+			return
+		}
+	}
 	s.adopt()
 	var est int
 	if u != nil {
@@ -374,6 +420,55 @@ func (s *Stack) LayoutChildren() {
 	l.height = sum + s.gaps() + s.Padding*2
 	l.est = u.estimates != est
 	t.laid = true
+}
+
+func (s *Stack) sameStart(a, b gfx.Rect) bool {
+	if s.Axis == AxisV {
+		return a.X == b.X && a.Y == b.Y && a.W == b.W
+	}
+	return a.X == b.X && a.Y == b.Y && a.H == b.H
+}
+
+func (s *Stack) reflow(l *stackLaid, r gfx.Rect, crossAvail, d float32, from int) {
+	u, t := s.UI, s.track
+	est := u.estimates
+	for _, c := range t.touched {
+		cb := c.Base()
+		if i := int(cb.kidIdx); i < from {
+			s.replace(c, r, crossAvail)
+		} else {
+			s.mains[i] = s.mainOf(c, crossAvail)
+		}
+	}
+	if from < len(s.Kids) {
+		b := s.Kids[from].Base().Bounds
+		pos := b.X
+		if s.Axis == AxisV {
+			pos = b.Y
+		}
+		for i, c := range s.Kids[from:] {
+			i += from
+			s.place(c, r, pos, s.mains[i], crossAvail)
+			if !c.Base().modal {
+				pos += s.mains[i] + s.Spacing
+			}
+		}
+	}
+	if l.est {
+		lo, hi := s.windowed()
+		l.est = hi-lo < len(s.Kids)
+		for i, c := range s.Kids[lo:hi] {
+			cb := c.Base()
+			if i+lo < from && cb.due(u) {
+				s.replace(c, r, crossAvail)
+			}
+			l.est = l.est || cb.approx
+		}
+	}
+	l.est = l.est || u.estimates != est
+	u.estimates += boolInt(l.est)
+	l.in = r
+	l.height += d
 }
 
 func (s *Stack) replace(c Widget, r gfx.Rect, crossAvail float32) {

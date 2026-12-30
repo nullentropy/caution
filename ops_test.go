@@ -239,7 +239,7 @@ func TestFocusCmd(t *testing.T) {
 	if got := opsJSON(t, s); got != want {
 		t.Fatalf("ops = %s; want %s", got, want)
 	}
-	if _, ok := b.props["focusSeq"]; ok {
+	if _, ok := b.props.lookup("focusSeq"); ok {
 		t.Fatal("focus leaked into the props")
 	}
 }
@@ -267,8 +267,8 @@ func TestAppendText(t *testing.T) {
 	if got := opsJSON(t, s); got != want {
 		t.Fatalf("ops = %s; want %s", got, want)
 	}
-	if lbl.props["text"] != "abc" || len(rt.props["spans"].([]Span)) != 2 {
-		t.Fatalf("props after append: %v %v", lbl.props["text"], rt.props["spans"])
+	if lbl.props.get("text") != "abc" || len(rt.props.get("spans").([]Span)) != 2 {
+		t.Fatalf("props after append: %v %v", lbl.props.get("text"), rt.props.get("spans"))
 	}
 }
 
@@ -288,7 +288,7 @@ func TestGrowFixed(t *testing.T) {
 	lbl := Label("a").Grow(2)
 	s := liveSession(Panel().Kids(lbl))
 	lbl.Fixed(30)
-	want := `[{"id":2,"op":"set","p":{"grow":null}},{"id":2,"op":"set","p":{"fixed":30}}]`
+	want := `[{"id":2,"op":"set","p":{"fixed":30,"grow":null}}]`
 	if got, _ := s.patch.patch(0, s.ops); !strings.Contains(string(got), want[1:len(want)-1]) {
 		t.Fatalf("patch = %s; want it to hold %s", got, want)
 	}

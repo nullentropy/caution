@@ -17,7 +17,7 @@ struct dx_tex {
 	ID3D11Texture2D *tex;
 	ID3D11ShaderResourceView *srv;
 	ID3D11RenderTargetView *rtv;
-	int w, h;
+	int w, h, bpp;
 };
 
 struct dx_pipe {
@@ -190,16 +190,16 @@ dx_ctx *dx_new(void *hwnd, char **err) {
 	return c;
 }
 
-dx_tex *dx_texture(dx_ctx *c, int w, int h) {
+dx_tex *dx_texture(dx_ctx *c, int w, int h, int bpp) {
 	if (c->lost)
 		return NULL;
 	dx_tex *t = calloc(1, sizeof *t);
-	t->w = w, t->h = h;
+	t->w = w, t->h = h, t->bpp = bpp;
 	D3D11_TEXTURE2D_DESC d = {0};
 	d.Width = w > 0 ? w : 1;
 	d.Height = h > 0 ? h : 1;
 	d.MipLevels = d.ArraySize = 1;
-	d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d.Format = bpp == 1 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
 	d.SampleDesc.Count = 1;
 	d.Usage = D3D11_USAGE_DEFAULT;
 	d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
@@ -223,7 +223,7 @@ void dx_write(dx_ctx *c, dx_tex *t, const void *pix, int y0, int h) {
 		return;
 	D3D11_BOX box = {0, (UINT)y0, 0, (UINT)t->w, (UINT)(y0 + h), 1};
 	if (t->tex)
-		ID3D11DeviceContext_UpdateSubresource(c->ctx, (ID3D11Resource *)t->tex, 0, &box, pix, (UINT)t->w * 4, 0);
+		ID3D11DeviceContext_UpdateSubresource(c->ctx, (ID3D11Resource *)t->tex, 0, &box, pix, (UINT)(t->w * t->bpp), 0);
 }
 
 void dx_tex_free(dx_ctx *c, dx_tex *t) {
@@ -244,7 +244,7 @@ dx_tex *dx_wrap(dx_ctx *c, void *tex, int w, int h) {
 	if (c->lost)
 		return NULL;
 	dx_tex *t = calloc(1, sizeof *t);
-	t->w = w, t->h = h;
+	t->w = w, t->h = h, t->bpp = 4;
 	t->tex = (ID3D11Texture2D *)tex;
 	if (FAILED(ID3D11Device_CreateShaderResourceView(c->dev, (ID3D11Resource *)t->tex, NULL, &t->srv))) {
 		checkRemoved(c);
@@ -608,7 +608,7 @@ int dx_read(dx_ctx *c, dx_tex *t, void *out) {
 	d.Width = t->w;
 	d.Height = t->h;
 	d.MipLevels = d.ArraySize = 1;
-	d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d.Format = t->bpp == 1 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
 	d.SampleDesc.Count = 1;
 	d.Usage = D3D11_USAGE_STAGING;
 	d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
@@ -619,7 +619,7 @@ int dx_read(dx_ctx *c, dx_tex *t, void *out) {
 	D3D11_MAPPED_SUBRESOURCE m;
 	int ok = 0;
 	if (SUCCEEDED(ID3D11DeviceContext_Map(c->ctx, (ID3D11Resource *)st, 0, D3D11_MAP_READ, 0, &m))) {
-		size_t row = (size_t)t->w * 4;
+		size_t row = (size_t)t->w * t->bpp;
 		for (int y = 0; y < t->h; y++)
 			memcpy((char *)out + y * row, (const char *)m.pData + (size_t)y * m.RowPitch, row);
 		ID3D11DeviceContext_Unmap(c->ctx, (ID3D11Resource *)st, 0);

@@ -735,7 +735,7 @@ func TestTabKeep(t *testing.T) {
 	}
 
 	done := make(chan any)
-	sess.Update(func() { done <- field.props["value"] })
+	sess.Update(func() { done <- field.props.get("value") })
 	if v := <-done; v != "ab" {
 		t.Fatalf("server value = %v; want the echoed text", v)
 	}

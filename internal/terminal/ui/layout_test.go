@@ -339,6 +339,22 @@ func TestRowCacheEvict(t *testing.T) {
 	}
 }
 
+func TestEvictSent(t *testing.T) {
+	tv := NewTableView()
+	tv.RowCount = 10000
+	tv.UI = fakeUi()
+	tv.Bounds = gfx.R(0, 0, 400, 300)
+	tv.OnVisibleRange = func(int, int) {}
+	tv.sendRange([2]int{100, 140})
+	tv.ScrollY = 5000 * tv.RowHeight
+	for start := 0; start < 6000; start += 100 {
+		tv.ApplyRows(start, make([][]string, 100), nil, false)
+	}
+	if _, ok := tv.cache[120]; !ok {
+		t.Fatal("eviction dropped a row the server counts as sent")
+	}
+}
+
 func TestRequestFocus(t *testing.T) {
 	u := fakeUi()
 	root := NewPanel()
@@ -552,5 +568,27 @@ func TestCellWidgets(t *testing.T) {
 	tv.OnPointerDown(80, 46, 1)
 	if selected != 0 {
 		t.Fatalf("text-cell click selected %d; want 0", selected)
+	}
+}
+
+func TestColWidthsFollowChanges(t *testing.T) {
+	tv := NewTableView()
+	tv.UI = fakeUi()
+	tv.Bounds = gfx.R(0, 0, 600, 300)
+	tv.Columns = []TableColumn{{Key: "a", Title: "A", Weight: 1}, {Key: "b", Title: "B", Width: 100}}
+	if w := tv.colWidths(); w[0] != 500 || w[1] != 100 {
+		t.Fatalf("widths = %v; want [500 100]", w)
+	}
+	tv.Bounds.W = 800
+	if w := tv.colWidths(); w[0] != 700 {
+		t.Fatalf("after resize widths = %v; want [700 100]", w)
+	}
+	tv.Columns[1].Width = 300
+	if w := tv.colWidths(); w[0] != 500 || w[1] != 300 {
+		t.Fatalf("after width edit widths = %v; want [500 300]", w)
+	}
+	tv.Columns = append(tv.Columns, TableColumn{Key: "c", Title: "C", Weight: 1})
+	if w := tv.colWidths(); len(w) != 3 || w[0] != 250 || w[2] != 250 {
+		t.Fatalf("after adding a column widths = %v; want [250 300 250]", w)
 	}
 }

@@ -283,7 +283,7 @@ func frameOpt(fbo gpu.Texture, t float32, skipUnpainted bool) render.Frame {
 }
 
 func target() (gpu.Texture, func() []byte) {
-	tex, err := dev.NewTexture(W*dpr, H*dpr, gpu.Nearest)
+	tex, err := dev.NewTexture(W*dpr, H*dpr, gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		panic(err)
 	}

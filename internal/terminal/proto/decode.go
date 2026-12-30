@@ -22,6 +22,7 @@ const (
 	internLen  = 24
 	boxedCount = 1024
 	colorsMax  = 4096
+	colorLen   = 32
 )
 
 var boxed = func() (t [boxedCount]any) {
@@ -71,6 +72,9 @@ func newDecoder() *decoder {
 
 func (d *decoder) decode(data []byte, m *serverMsg) error {
 	d.b, d.i, d.depth = data, 0, 0
+	clear(d.nodes)
+	clear(d.ops)
+	d.nodes, d.ops = d.nodes[:0], d.ops[:0]
 	if err := d.msg(m); err != nil {
 		return err
 	}
@@ -163,7 +167,20 @@ func (d *decoder) span() ([]byte, bool, error) {
 			return raw, !escaped && (ascii || utf8.Valid(raw)), nil
 		case c == '\\':
 			escaped = true
-			d.i += 2
+			if d.i+1 >= len(d.b) {
+				return nil, false, d.bad("unterminated string")
+			}
+			switch d.b[d.i+1] {
+			case '"', '\\', '/', 'b', 'f', 'n', 'r', 't':
+				d.i += 2
+			case 'u':
+				if _, ok := hex4(d.b[d.i+2:]); !ok {
+					return nil, false, d.bad("bad \\u escape in string")
+				}
+				d.i += 6
+			default:
+				return nil, false, d.bad("bad escape in string")
+			}
 		case c < 0x20:
 			return nil, false, d.bad("control character in string")
 		default:
@@ -187,6 +204,14 @@ func (d *decoder) str() (string, error) {
 		return d.intern(raw), nil
 	}
 	return string(raw), nil
+}
+
+func (d *decoder) name() ([]byte, error) {
+	raw, plain, err := d.span()
+	if err != nil || plain {
+		return raw, err
+	}
+	return unquote(nil, raw)
 }
 
 func (d *decoder) key() (string, error) {
@@ -376,9 +401,9 @@ func (d *decoder) num() (any, error) {
 	return f, nil
 }
 
-func (d *decoder) integer() (int, error) {
+func (d *decoder) integer(cur int) (int, error) {
 	if d.null() {
-		return 0, nil
+		return cur, nil
 	}
 	raw, whole, isWhole, err := d.numSpan()
 	if err != nil {
@@ -394,19 +419,21 @@ func (d *decoder) integer() (int, error) {
 	return int(n), nil
 }
 
-func (d *decoder) boolean() (bool, error) {
+func (d *decoder) boolean(cur bool) (bool, error) {
 	switch {
 	case d.word("true"):
 		return true, nil
-	case d.word("false"), d.null():
+	case d.word("false"):
 		return false, nil
+	case d.null():
+		return cur, nil
 	}
 	return false, d.bad("expected true or false")
 }
 
-func (d *decoder) strOrNull() (string, error) {
+func (d *decoder) strOr(cur string) (string, error) {
 	if d.null() {
-		return "", nil
+		return cur, nil
 	}
 	return d.str()
 }
@@ -416,11 +443,11 @@ func (d *decoder) value() (any, error) {
 	case c == '"':
 		return d.str()
 	case c == '{':
-		return d.object(false)
+		return d.object(nil, false)
 	case c == '[':
 		return d.list()
 	case c == 't' || c == 'f':
-		return d.boolean()
+		return d.boolean(false)
 	case c == 'n':
 		if d.null() {
 			return nil, nil
@@ -448,11 +475,14 @@ func (d *decoder) list() ([]any, error) {
 	}
 }
 
-func (d *decoder) object(node bool) (props, error) {
+func (d *decoder) object(into props, node bool) (props, error) {
 	if err := d.open('{'); err != nil {
 		return nil, err
 	}
-	out := props{}
+	out := into
+	if out == nil {
+		out = props{}
+	}
 	for first := true; ; first = false {
 		if ok, err := d.more('}', first); err != nil || !ok {
 			return out, err
@@ -502,9 +532,9 @@ func (d *decoder) float() (float32, error) {
 	if isWhole {
 		return float32(whole), nil
 	}
-	f, err := strconv.ParseFloat(string(raw), 32)
-	if err != nil && !errors.Is(err, strconv.ErrRange) {
-		return 0, d.bad("expected a number")
+	f, err := strconv.ParseFloat(string(raw), 64)
+	if err != nil {
+		return 0, d.bad("number out of range")
 	}
 	return float32(f), nil
 }
@@ -518,8 +548,19 @@ func (d *decoder) floatSet() (floatSet, error) {
 		n := bytes.Count(d.b[d.i:d.i+end], []byte{','}) + 1
 		out.names, out.values = make([]string, 0, n), make([]float32, 0, n)
 	}
+	var drop map[string]int
 	for first := true; ; first = false {
 		if ok, err := d.more('}', first); err != nil || !ok {
+			if drop != nil {
+				j := 0
+				for i, name := range out.names {
+					if at, ok := drop[name]; !ok || i >= at {
+						out.names[j], out.values[j] = name, out.values[i]
+						j++
+					}
+				}
+				out.names, out.values = out.names[:j], out.values[:j]
+			}
 			return out, err
 		}
 		k, err := d.key()
@@ -530,9 +571,13 @@ func (d *decoder) floatSet() (floatSet, error) {
 			return out, err
 		}
 		if c := d.peek(); c != '-' && (c < '0' || c > '9') {
-			if err := d.skip(); err != nil {
+			if _, err := d.value(); err != nil {
 				return out, err
 			}
+			if drop == nil {
+				drop = map[string]int{}
+			}
+			drop[k] = len(out.names)
 			continue
 		}
 		f, err := d.float()
@@ -548,8 +593,19 @@ func (d *decoder) floatArrays() ([]floatArray, error) {
 	if err := d.open('{'); err != nil {
 		return nil, err
 	}
+	var drop map[string]int
 	for first := true; ; first = false {
 		if ok, err := d.more('}', first); err != nil || !ok {
+			if drop != nil {
+				j := 0
+				for i, a := range out {
+					if at, ok := drop[a.name]; !ok || i >= at {
+						out[j] = a
+						j++
+					}
+				}
+				out = out[:j]
+			}
 			return out, err
 		}
 		k, err := d.key()
@@ -560,9 +616,13 @@ func (d *decoder) floatArrays() ([]floatArray, error) {
 			return nil, err
 		}
 		if d.peek() != '[' {
-			if err := d.skip(); err != nil {
+			if _, err := d.value(); err != nil {
 				return nil, err
 			}
+			if drop == nil {
+				drop = map[string]int{}
+			}
+			drop[k] = len(out)
 			continue
 		}
 		if err := d.open('['); err != nil {
@@ -578,6 +638,13 @@ func (d *decoder) floatArrays() ([]floatArray, error) {
 			if !ok {
 				break
 			}
+			if c := d.peek(); c != '-' && (c < '0' || c > '9') {
+				if _, err := d.value(); err != nil {
+					return nil, err
+				}
+				values = append(values, 0)
+				continue
+			}
 			f, err := d.float()
 			if err != nil {
 				return nil, err
@@ -588,11 +655,11 @@ func (d *decoder) floatArrays() ([]floatArray, error) {
 	}
 }
 
-func (d *decoder) props() (props, error) {
+func (d *decoder) props(into props) (props, error) {
 	if d.null() {
 		return nil, nil
 	}
-	return d.object(true)
+	return d.object(into, true)
 }
 
 func (d *decoder) termLine() (termLine, error) {
@@ -611,6 +678,11 @@ func (d *decoder) termLine() (termLine, error) {
 		}
 		var r ui.TermRun
 		at := len(d.text)
+		if d.null() {
+			d.runs = append(d.runs, r)
+			d.cuts = append(d.cuts, at, at)
+			continue
+		}
 		if err := d.open('{'); err != nil {
 			return line, err
 		}
@@ -622,7 +694,7 @@ func (d *decoder) termLine() (termLine, error) {
 			if !ok {
 				break
 			}
-			raw, _, err := d.span()
+			raw, err := d.name()
 			if err != nil {
 				return line, err
 			}
@@ -631,12 +703,14 @@ func (d *decoder) termLine() (termLine, error) {
 			}
 			switch string(raw) {
 			case "x":
-				r.X, err = d.integer()
+				r.X, err = d.integer(r.X)
 			case "w":
-				r.Cells, err = d.integer()
+				r.Cells, err = d.integer(r.Cells)
 			case "t":
-				d.text = d.text[:at]
-				err = d.appendText()
+				if !d.null() {
+					d.text = d.text[:at]
+					err = d.appendText()
+				}
 			case "f":
 				r.Fg, err = d.termColor(&line, termFg)
 			case "b":
@@ -644,17 +718,17 @@ func (d *decoder) termLine() (termLine, error) {
 			case "uc":
 				r.UnderColor, err = d.termColor(&line, termUnder)
 			case "us":
-				r.UnderStyle, err = d.strOrNull()
+				r.UnderStyle, err = d.strOr(r.UnderStyle)
 			case "bo":
-				r.Bold, err = d.boolean()
+				r.Bold, err = d.boolean(r.Bold)
 			case "it":
-				r.Italic, err = d.boolean()
+				r.Italic, err = d.boolean(r.Italic)
 			case "u":
-				r.Under, err = d.boolean()
+				r.Under, err = d.boolean(r.Under)
 			case "s":
-				r.Strike, err = d.boolean()
+				r.Strike, err = d.boolean(r.Strike)
 			case "fa":
-				r.Faint, err = d.boolean()
+				r.Faint, err = d.boolean(r.Faint)
 			default:
 				err = d.skip()
 			}
@@ -675,9 +749,6 @@ func (d *decoder) termLine() (termLine, error) {
 }
 
 func (d *decoder) appendText() error {
-	if d.null() {
-		return nil
-	}
 	raw, plain, err := d.span()
 	if err != nil {
 		return err
@@ -691,20 +762,31 @@ func (d *decoder) appendText() error {
 }
 
 func (d *decoder) termColor(line *termLine, field termField) (*gfx.Color, error) {
-	if d.null() {
+	var raw []byte
+	if !d.null() {
+		var err error
+		if raw, err = d.name(); err != nil {
+			return nil, err
+		}
+	}
+	run := len(d.runs)
+	for i := len(line.tokens) - 1; i >= 0 && line.tokens[i].run == run; i-- {
+		if line.tokens[i].field == field {
+			line.tokens = slices.Delete(line.tokens, i, i+1)
+		}
+	}
+	if len(raw) == 0 {
 		return nil, nil
 	}
-	raw, plain, err := d.span()
-	if err != nil || len(raw) == 0 {
-		return nil, err
-	}
-	if !plain || raw[0] == '$' {
-		name, err := unquote(nil, raw)
-		line.tokens = append(line.tokens, termToken{run: len(d.runs), field: field, name: string(name)})
-		return nil, err
+	if raw[0] == '$' {
+		line.tokens = append(line.tokens, termToken{run: run, field: field, name: string(raw)})
+		return nil, nil
 	}
 	if c, ok := d.colors[string(raw)]; ok {
 		return c, nil
+	}
+	if len(raw) > colorLen {
+		return color(string(raw)), nil
 	}
 	if len(d.colors) >= colorsMax {
 		clear(d.colors)
@@ -740,6 +822,9 @@ func (d *decoder) skip() error {
 				return err
 			}
 		}
+	case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		_, _, _, err := d.numSpan()
+		return err
 	}
 	_, err := d.value()
 	return err
@@ -756,9 +841,12 @@ func (d *decoder) keep(rest []byte, key []byte) ([]byte, error) {
 	} else {
 		rest = append(rest, ',')
 	}
-	rest = append(rest, '"')
-	rest = append(rest, key...)
-	rest = append(rest, '"', ':')
+	k, err := json.Marshal(string(key))
+	if err != nil {
+		return rest, err
+	}
+	rest = append(rest, k...)
+	rest = append(rest, ':')
 	return append(rest, d.b[start:d.i]...), nil
 }
 
@@ -770,6 +858,9 @@ func fill(rest []byte, into any) error {
 }
 
 func (d *decoder) msg(m *serverMsg) error {
+	if d.null() {
+		return nil
+	}
 	if err := d.open('{'); err != nil {
 		return err
 	}
@@ -782,31 +873,28 @@ func (d *decoder) msg(m *serverMsg) error {
 		if !ok {
 			return fill(rest, m)
 		}
-		raw, _, err := d.span()
+		raw, err := d.name()
 		if err != nil {
 			return err
 		}
 		if err := d.colon(); err != nil {
 			return err
 		}
+		var s string
 		switch string(raw) {
 		case "t":
-			var s string
-			s, err = d.strOrNull()
+			s, err = d.strOr(string(m.T))
 			m.T = wire.Msg(s)
 		case "seq":
-			m.Seq, err = d.integer()
+			m.Seq, err = d.integer(m.Seq)
 		case "focus":
-			m.Focus, err = d.integer()
+			m.Focus, err = d.integer(m.Focus)
 		case "sid":
-			m.SID, err = d.strOrNull()
+			m.SID, err = d.strOr(m.SID)
 		case "root":
-			if !d.null() {
-				m.Root = &nodeJSON{}
-				err = d.node(m.Root)
-			}
+			m.Root, err = d.nodePtr(m.Root)
 		case "ops":
-			m.Ops, err = d.opList()
+			m.Ops, err = d.opList(m.Ops)
 		default:
 			rest, err = d.keep(rest, raw)
 		}
@@ -816,7 +904,20 @@ func (d *decoder) msg(m *serverMsg) error {
 	}
 }
 
+func (d *decoder) nodePtr(n *nodeJSON) (*nodeJSON, error) {
+	if d.null() {
+		return nil, nil
+	}
+	if n == nil {
+		n = &nodeJSON{}
+	}
+	return n, d.node(n)
+}
+
 func (d *decoder) node(n *nodeJSON) error {
+	if d.null() {
+		return nil
+	}
 	if err := d.open('{'); err != nil {
 		return err
 	}
@@ -824,7 +925,7 @@ func (d *decoder) node(n *nodeJSON) error {
 		if ok, err := d.more('}', first); err != nil || !ok {
 			return err
 		}
-		raw, _, err := d.span()
+		raw, err := d.name()
 		if err != nil {
 			return err
 		}
@@ -833,15 +934,15 @@ func (d *decoder) node(n *nodeJSON) error {
 		}
 		switch string(raw) {
 		case "id":
-			n.ID, err = d.integer()
+			n.ID, err = d.integer(n.ID)
 		case "type":
 			var s string
-			s, err = d.strOrNull()
+			s, err = d.strOr(string(n.Type))
 			n.Type = wire.Type(s)
 		case "p":
-			n.P, err = d.props()
+			n.P, err = d.props(n.P)
 		case "kids":
-			n.Kids, err = d.kids()
+			n.Kids, err = d.kids(n.Kids)
 		default:
 			err = d.skip()
 		}
@@ -851,7 +952,10 @@ func (d *decoder) node(n *nodeJSON) error {
 	}
 }
 
-func (d *decoder) kids() ([]nodeJSON, error) {
+func (d *decoder) kids(cur []nodeJSON) ([]nodeJSON, error) {
+	if cap(cur) > 0 {
+		return list(d, cur, d.node)
+	}
 	if d.null() {
 		return nil, nil
 	}
@@ -873,13 +977,19 @@ func (d *decoder) kids() ([]nodeJSON, error) {
 		}
 		d.nodes = append(d.nodes, n)
 	}
+	if len(d.nodes) == mark {
+		return []nodeJSON{}, nil
+	}
 	out := slices.Clone(d.nodes[mark:])
 	clear(d.nodes[mark:])
 	d.nodes = d.nodes[:mark]
 	return out, nil
 }
 
-func (d *decoder) opList() ([]patchOp, error) {
+func (d *decoder) opList(cur []patchOp) ([]patchOp, error) {
+	if cap(cur) > 0 {
+		return list(d, cur, d.op)
+	}
 	if d.null() {
 		return nil, nil
 	}
@@ -901,6 +1011,9 @@ func (d *decoder) opList() ([]patchOp, error) {
 		}
 		d.ops = append(d.ops, op)
 	}
+	if len(d.ops) == mark {
+		return []patchOp{}, nil
+	}
 	out := slices.Clone(d.ops[mark:])
 	clear(d.ops[mark:])
 	d.ops = d.ops[:mark]
@@ -908,10 +1021,15 @@ func (d *decoder) opList() ([]patchOp, error) {
 }
 
 func (d *decoder) op(op *patchOp) error {
+	if op.rareOp == nil {
+		op.rareOp = &noRare
+	}
+	if d.null() {
+		return nil
+	}
 	if err := d.open('{'); err != nil {
 		return err
 	}
-	op.rareOp = &noRare
 	rare := func() *rareOp {
 		if op.rareOp == &noRare {
 			op.rareOp = &rareOp{}
@@ -930,7 +1048,7 @@ func (d *decoder) op(op *patchOp) error {
 			}
 			return fill(rest, rare())
 		}
-		raw, _, err := d.span()
+		raw, err := d.name()
 		if err != nil {
 			return err
 		}
@@ -940,40 +1058,44 @@ func (d *decoder) op(op *patchOp) error {
 		var s string
 		switch string(raw) {
 		case "op":
-			s, err = d.strOrNull()
+			s, err = d.strOr(string(op.Op))
 			op.Op = wire.Op(s)
 		case "id":
-			op.ID, err = d.integer()
+			op.ID, err = d.integer(op.ID)
 		case "parent":
-			op.Parent, err = d.integer()
+			op.Parent, err = d.integer(op.Parent)
 		case "index":
-			op.Index, err = d.integer()
+			op.Index, err = d.integer(op.Index)
 		case "start":
-			op.Start, err = d.integer()
+			op.Start, err = d.integer(op.Start)
 		case "reset":
-			op.Reset, err = d.boolean()
+			op.Reset, err = d.boolean(op.Reset)
 		case "p":
-			op.P, err = d.props()
+			op.P, err = d.props(op.P)
 		case "node":
-			if !d.null() {
-				op.Node = &nodeJSON{}
-				err = d.node(op.Node)
-			}
+			op.Node, err = d.nodePtr(op.Node)
 		case "text":
-			rare().Text, err = d.strOrNull()
+			r := rare()
+			r.Text, err = d.strOr(r.Text)
 		case "value":
-			rare().Value, err = d.strOrNull()
+			r := rare()
+			r.Value, err = d.strOr(r.Value)
 		case "data":
-			rare().Data, err = d.strOrNull()
+			r := rare()
+			r.Data, err = d.strOr(r.Data)
 		case "cmd":
-			s, err = d.strOrNull()
-			rare().Cmd = wire.Cmd(s)
+			r := rare()
+			s, err = d.strOr(string(r.Cmd))
+			r.Cmd = wire.Cmd(s)
 		case "rows":
-			rare().Rows, err = d.rows()
+			r := rare()
+			r.Rows, err = d.rows(r.Rows)
 		case "spans":
-			if !d.null() {
-				rare().Spans, err = d.list()
-			}
+			r := rare()
+			r.Spans, err = list(d, r.Spans, func(v *any) (err error) {
+				*v, err = d.value()
+				return err
+			})
 		default:
 			rest, err = d.keep(rest, raw)
 		}
@@ -983,40 +1105,53 @@ func (d *decoder) op(op *patchOp) error {
 	}
 }
 
-func (d *decoder) rows() ([][]string, error) {
+func (d *decoder) rows(cur [][]string) ([][]string, error) {
+	return list(d, cur, func(row *[]string) (err error) {
+		*row, err = d.strList(*row)
+		return err
+	})
+}
+
+func (d *decoder) array(f func() error) error {
+	if err := d.open('['); err != nil {
+		return err
+	}
+	for first := true; ; first = false {
+		if ok, err := d.more(']', first); err != nil || !ok {
+			return err
+		}
+		if err := f(); err != nil {
+			return err
+		}
+	}
+}
+
+func list[T any](d *decoder, cur []T, elem func(*T) error) ([]T, error) {
 	if d.null() {
 		return nil, nil
 	}
-	if err := d.open('['); err != nil {
+	out := cur[:0]
+	err := d.array(func() error {
+		if len(out) < cap(out) {
+			out = out[:len(out)+1]
+		} else {
+			var zero T
+			out = append(out, zero)
+		}
+		return elem(&out[len(out)-1])
+	})
+	if err != nil {
 		return nil, err
 	}
-	out := [][]string{}
-	for first := true; ; first = false {
-		if ok, err := d.more(']', first); err != nil || !ok {
-			return out, err
-		}
-		if d.null() {
-			out = append(out, nil)
-			continue
-		}
-		if err := d.open('['); err != nil {
-			return nil, err
-		}
-		row := []string{}
-		for first := true; ; first = false {
-			ok, err := d.more(']', first)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				break
-			}
-			cell, err := d.strOrNull()
-			if err != nil {
-				return nil, err
-			}
-			row = append(row, cell)
-		}
-		out = append(out, row)
+	if len(out) == 0 {
+		return []T{}, nil
 	}
+	return out, nil
 }
+
+func (d *decoder) strElem(p *string) (err error) {
+	*p, err = d.strOr(*p)
+	return err
+}
+
+func (d *decoder) strList(cur []string) ([]string, error) { return list(d, cur, d.strElem) }

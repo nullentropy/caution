@@ -22,11 +22,11 @@ func TestSelectionMenu(t *testing.T) {
 	r := mountRich(u, 200, Span{Text: "foo "}, Span{Text: "bar", Bold: true})
 	r.Selectable = true
 	row := u.Root.Base()
-	row.ContextItems = []ContextItem{{ID: 1, Title: "Copy message"}}
+	row.Extra().ContextItems = []ContextItem{{ID: 1, Title: "Copy message"}}
 	type pick struct{ id, start, end int }
 	var got []pick
-	row.SelectionItems = []ContextItem{{ID: 1, Title: "Copy"}, {ID: 2, Title: "Copy as Markdown"}}
-	row.OnSelectionPick = func(id, start, end int) { got = append(got, pick{id, start, end}) }
+	row.Extra().SelectionItems = []ContextItem{{ID: 1, Title: "Copy"}, {ID: 2, Title: "Copy as Markdown"}}
+	row.Extra().OnSelectionPick = func(id, start, end int) { got = append(got, pick{id, start, end}) }
 
 	u.ContextClick(10, 5)
 	if titles := menuTitles(u); !slices.Equal(titles, []string{"Copy message"}) {

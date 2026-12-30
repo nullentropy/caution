@@ -35,7 +35,7 @@ func runNative() error {
 	}
 
 	devW, devH := int32(W*dpr), int32(H*dpr)
-	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest)
+	target, err := dev.NewTexture(int(devW), int(devH), gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		return err
 	}

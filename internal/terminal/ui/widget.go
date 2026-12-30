@@ -124,20 +124,9 @@ type Core struct {
 	Width     *float32
 	Height    *float32
 
-	FadeIn  time.Duration
-	SlideIn time.Duration
 	Effect  *Effect
-
-	Tip             string
-	MouseCursor     string
-	SoundToken      string
-	ContextItems    []ContextItem
-	OnContextPick   func(id int)
-	PopMenuItems    []ContextItem
-	OnPopMenuPick   func(id int)
-	SelectionItems  []ContextItem
-	OnSelectionPick func(id, start, end int)
-	OnClick         func()
+	OnClick func()
+	extras  *Extras
 
 	Bounds gfx.Rect
 
@@ -193,6 +182,37 @@ type Core struct {
 	hfw      [2]hfwEntry
 
 	semID int
+}
+
+type Extras struct {
+	FadeIn  time.Duration
+	SlideIn time.Duration
+
+	Tip             string
+	MouseCursor     string
+	SoundToken      string
+	ContextItems    []ContextItem
+	OnContextPick   func(id int)
+	PopMenuItems    []ContextItem
+	OnPopMenuPick   func(id int)
+	SelectionItems  []ContextItem
+	OnSelectionPick func(id, start, end int)
+}
+
+var noExtras Extras
+
+func (b *Core) rare() *Extras {
+	if b.extras == nil {
+		return &noExtras
+	}
+	return b.extras
+}
+
+func (b *Core) Extra() *Extras {
+	if b.extras == nil {
+		b.extras = &Extras{}
+	}
+	return b.extras
 }
 
 type motion struct {
@@ -301,12 +321,12 @@ func (b *Core) sound(token string) {
 	if b.UI == nil {
 		return
 	}
-	switch b.SoundToken {
+	switch b.rare().SoundToken {
 	case "none":
 		return
 	case "":
 	default:
-		token = b.SoundToken
+		token = b.rare().SoundToken
 	}
 	b.UI.Sound(token)
 }
@@ -818,7 +838,7 @@ func (b *Core) Semantics() *Semantic {
 	if b.OnClick == nil {
 		return nil
 	}
-	return &Semantic{Role: RoleButton, Label: b.Tip}
+	return &Semantic{Role: RoleButton, Label: b.rare().Tip}
 }
 
 func (b *Core) Cursor() string { return "" }
@@ -851,7 +871,7 @@ func (b *Core) HitTest(x, y float32) Widget {
 	if hit := hitKids(b, x, y); hit != nil {
 		return hit
 	}
-	if inside && (b.self.Interactive() || b.OnClick != nil || b.Tip != "" || len(b.ContextItems) > 0 || len(b.PopMenuItems) > 0 || len(b.SelectionItems) > 0) {
+	if inside && (b.self.Interactive() || b.OnClick != nil || b.extras != nil && (b.extras.Tip != "" || len(b.extras.ContextItems) > 0 || len(b.extras.PopMenuItems) > 0 || len(b.extras.SelectionItems) > 0)) {
 		return b.self
 	}
 	return nil

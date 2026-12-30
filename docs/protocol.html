@@ -73,6 +73,7 @@
 <p>When the client asks for rows, they come back in a <code>rows</code> op:</p>
 <pre><code>{"op": "rows", "id": 60, "start": 180, "reset": false,
  "rows": [["E00181", "Laura Mercer", "laura.mercer@example.com", "Engineer"]]}</code></pre>
+<p>A client that sends the <code>rowdelta</code> capability gets only the rows of a <code>visible-range</code> that fall outside the last range it reported. That can be zero, one or two <code>rows</code> ops. The client must keep every row inside its last reported range, because the server will not send those rows again. The server sends the whole range again after it sends rows with <code>reset</code>, and after a sort, a row-count change, a remount or a resume. A client without <code>rowdelta</code> gets the whole range every time.</p>
 
 <h2 id="media"><a class="anchor" href="#media">Resources and sound</a></h2>
 <p>Window-wide settings, such as the theme, have their own ops and are also part of the mount. A preload op names each kind of resource in its own field. Playing and stopping a sound are ops too:</p>
@@ -117,7 +118,7 @@
 
 <h2 id="caps"><a class="anchor" href="#caps">Capabilities</a></h2>
 <p>When it connects, a client puts a comma-separated <code>caps</code> parameter in the URL to say which newer features it understands. The server holds back a feature's ops from any client that leaves it out. The current terminal sends the list below. It adds <code>video</code> if it includes the video widget, and <code>videoheaders</code> if that widget can attach request headers:</p>
-<pre><code>clear,arrays,menurow,append,hidden,clock,effect,zoom,textscale,fontfaces,capture,fullscreen,windows</code></pre>
+<pre><code>clear,arrays,menurow,append,hidden,clock,effect,zoom,textscale,fontfaces,capture,fullscreen,windows,rowdelta</code></pre>
 
 <h2 id="events"><a class="anchor" href="#events">Events</a></h2>
 <p>Every event includes <code>seq</code>, the number of the last mount or patch the client had applied when the event happened.</p>

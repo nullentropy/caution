@@ -96,7 +96,7 @@ func (g *Glass) Semantics() *Semantic {
 	if !g.Focusable() {
 		return nil
 	}
-	return &Semantic{Role: RoleButton, Label: g.Tip}
+	return &Semantic{Role: RoleButton, Label: g.rare().Tip}
 }
 
 func (g *Glass) OnPointerDown(x, y float32, _ int) {

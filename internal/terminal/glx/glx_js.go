@@ -94,7 +94,9 @@ const (
 	NEAREST             = 0x2600
 	ONE                 = 1
 	ONE_MINUS_SRC_ALPHA = 0x0303
+	R8                  = 0x8229
 	READ_FRAMEBUFFER    = 0x8CA8
+	RED                 = 0x1903
 	RGBA                = 0x1908
 	SCISSOR_TEST        = 0x0C11
 	STATIC_DRAW         = 0x88E4
@@ -105,6 +107,7 @@ const (
 	TEXTURE_WRAP_S      = 0x2802
 	TEXTURE_WRAP_T      = 0x2803
 	TRIANGLE_STRIP      = 0x0005
+	UNPACK_ALIGNMENT    = 0x0CF5
 	UNSIGNED_BYTE       = 0x1401
 	VERTEX_SHADER       = 0x8B31
 )
@@ -248,6 +251,7 @@ func GenVertexArrays(n int32, arrays *uint32)     { gen(n, arrays, "createVertex
 func LinkProgram(program uint32)                  { call("linkProgram", obj(program)) }
 func Scissor(x, y, width, height int32)           { call("scissor", x, y, width, height) }
 func TexParameteri(target, pname uint32, p int32) { call("texParameteri", target, pname, p) }
+func PixelStorei(pname uint32, param int32)       { call("pixelStorei", pname, param) }
 func Uniform1i(location int32, v0 int32)          { call("uniform1i", obj(uint32(location)), v0) }
 func VertexAttribDivisor(index, divisor uint32)   { call("vertexAttribDivisor", index, divisor) }
 func Viewport(x, y, width, height int32)          { call("viewport", x, y, width, height) }
@@ -355,14 +359,21 @@ func TexImage2D(target uint32, level, internalformat, width, height, border int3
 		return
 	}
 	call("texImage2D", target, level, internalformat, width, height, border, format, xtype,
-		upload(bytesAt(pixels, int(width)*int(height)*4)), 0)
+		upload(bytesAt(pixels, int(width)*int(height)*texelBytes(format))), 0)
 }
 
 func GetInteger(pname uint32) int { return call("getParameter", pname).Int() }
 
 func TexSubImage2D(target uint32, level, xoffset, yoffset, width, height int32, format, xtype uint32, pixels unsafe.Pointer) {
 	call("texSubImage2D", target, level, xoffset, yoffset, width, height, format, xtype,
-		upload(bytesAt(pixels, int(width)*int(height)*4)), 0)
+		upload(bytesAt(pixels, int(width)*int(height)*texelBytes(format))), 0)
+}
+
+func texelBytes(format uint32) int {
+	if format == RED {
+		return 1
+	}
+	return 4
 }
 
 func TexSubImageSource(target uint32, level, xoffset, yoffset int32, format, xtype uint32, source js.Value) {

@@ -2,10 +2,9 @@ package caution
 
 import (
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
-	"sort"
+	"strconv"
 
 	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/wire"
@@ -26,7 +25,7 @@ type Node interface {
 type Base struct {
 	id     int
 	kind   *nodeKind
-	props  map[string]any
+	props  props
 	kids   []*Base
 	parent *Base
 	sess   *Session
@@ -114,7 +113,7 @@ type node[T any] struct {
 }
 
 func (n *node[T]) init(k *nodeKind, self T) T {
-	n.kind, n.props, n.hooks = k, map[string]any{}, &noHooks
+	n.kind, n.hooks = k, &noHooks
 	n.self, n.typed = any(self).(Node), self
 	return self
 }
@@ -154,14 +153,14 @@ func baseOf(n Node) *Base {
 }
 
 func (b *Base) set(k string, v any) *Base {
-	old, ok := b.props[k]
+	old, ok := b.props.lookup(k)
 	if ok && !clientOwned[k] && !b.kind.owned[k] && same(old, v) {
 		return b
 	}
 	if !ok {
 		b.check(k)
 	}
-	b.props[k] = v
+	b.props.put(k, v)
 	if b.sess != nil {
 		b.sess.queueSet(b.id, k, v)
 	}
@@ -169,16 +168,15 @@ func (b *Base) set(k string, v any) *Base {
 }
 
 func (b *Base) unset(k string) {
-	if _, ok := b.props[k]; !ok {
+	if !b.props.del(k) {
 		return
 	}
-	delete(b.props, k)
 	if b.sess != nil {
 		b.sess.queueSet(b.id, k, nil)
 	}
 }
 
-func (b *Base) echo(k string, v any) { b.props[k] = v }
+func (b *Base) echo(k string, v any) { b.props.put(k, v) }
 
 // the client changes these itself, so props may not match what it shows
 var clientOwned = map[string]bool{
@@ -226,18 +224,18 @@ func (b *Base) Parent() Node {
 }
 
 func (b *Base) Prop(k string) any {
-	if a, ok := b.props[k].(floatArrays); ok {
+	v := b.props.get(k)
+	if a, ok := v.(floatArrays); ok {
 		return map[string][]float32(a)
 	}
-	return b.props[k]
+	return v
 }
 
 func (b *Base) PropKeys() []string {
-	keys := make([]string, 0, len(b.props))
-	for k := range b.props {
-		keys = append(keys, k)
+	keys := make([]string, len(b.props))
+	for i, e := range b.props {
+		keys[i] = e.k
 	}
-	sort.Strings(keys)
 	return keys
 }
 
@@ -247,7 +245,7 @@ func (n *node[T]) Focus() T                   { n.base.Focus(); return n.typed }
 func (n *node[T]) Reveal() T                  { n.base.Reveal(); return n.typed }
 
 func (b *Base) subscribe(ev wire.Event) *Base {
-	on, _ := b.props[wire.PropOn].([]wire.Event)
+	on, _ := b.props.get(wire.PropOn).([]wire.Event)
 	if slices.Contains(on, ev) {
 		return b
 	}
@@ -280,31 +278,148 @@ func (b *Base) Reveal() *Base {
 }
 
 type nodeJSON struct {
-	ID   int            `json:"id"`
-	Type wire.Type      `json:"type"`
-	P    map[string]any `json:"p,omitempty"`
-	Kids []nodeJSON     `json:"kids,omitempty"`
+	id   int
+	typ  wire.Type
+	b    *Base
+	kids []nodeJSON
 }
 
 func (b *Base) toJSON() nodeJSON {
-	j := nodeJSON{ID: b.id, Type: b.kind.typ, P: b.wireProps()}
-	for _, k := range b.kids {
-		j.Kids = append(j.Kids, k.toJSON())
+	j := nodeJSON{id: b.id, typ: b.kind.typ, b: b}
+	if len(b.kids) > 0 {
+		j.kids = make([]nodeJSON, len(b.kids))
+		for i, k := range b.kids {
+			j.kids[i] = k.toJSON()
+		}
 	}
 	return j
 }
 
-func (b *Base) wireProps() map[string]any {
+func (j nodeJSON) MarshalJSON() ([]byte, error) {
+	var w patchWriter
+	return j.appendTo(nil, &w)
+}
+
+func (j *nodeJSON) appendTo(b []byte, w *patchWriter) ([]byte, error) {
+	b, err := w.node(b, j.id, j.typ, j.b)
+	if err != nil {
+		return nil, err
+	}
+	if len(j.kids) > 0 {
+		b = append(b, `,"kids":[`...)
+		for i := range j.kids {
+			if i > 0 {
+				b = append(b, ',')
+			}
+			if b, err = j.kids[i].appendTo(b, w); err != nil {
+				return nil, err
+			}
+		}
+		b = append(b, ']')
+	}
+	return append(b, '}'), nil
+}
+
+func (w *patchWriter) tree(b []byte, n *Base) ([]byte, error) {
+	b, err := w.node(b, n.id, n.kind.typ, n)
+	if err != nil {
+		return nil, err
+	}
+	if len(n.kids) > 0 {
+		b = append(b, `,"kids":[`...)
+		for i, k := range n.kids {
+			if i > 0 {
+				b = append(b, ',')
+			}
+			if b, err = w.tree(b, k); err != nil {
+				return nil, err
+			}
+		}
+		b = append(b, ']')
+	}
+	return append(b, '}'), nil
+}
+
+func (w *patchWriter) node(b []byte, id int, typ wire.Type, n *Base) ([]byte, error) {
+	b = append(b, `{"id":`...)
+	b = strconv.AppendInt(b, int64(id), 10)
+	b = append(b, `,"type":`...)
+	b = appendString(b, string(typ))
+	p := n.wireProps()
+	if len(p) == 0 {
+		return b, nil
+	}
+	b = append(b, `,"p":{`...)
+	var err error
+	for i, e := range p {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = appendString(b, e.k)
+		b = append(b, ':')
+		if b, err = w.value(b, e.v); err != nil {
+			return nil, err
+		}
+	}
+	return append(b, '}'), nil
+}
+
+func (b *Base) wireProps() props {
 	p, cloned := b.props, false
 	for k, need := range b.kind.gated {
-		if _, ok := p[k]; ok && (b.sess == nil || !b.sess.caps.has(need)) {
+		if _, ok := p.lookup(k); ok && (b.sess == nil || !b.sess.caps.has(need)) {
 			if !cloned {
-				p, cloned = maps.Clone(b.props), true
+				p, cloned = slices.Clone(b.props), true
 			}
-			delete(p, k)
+			p.del(k)
 		}
 	}
 	return p
+}
+
+type prop struct {
+	k string
+	v any
+}
+
+type props []prop
+
+func (p props) find(k string) (int, bool) {
+	for i := range p {
+		if p[i].k >= k {
+			return i, p[i].k == k
+		}
+	}
+	return len(p), false
+}
+
+func (p props) lookup(k string) (any, bool) {
+	if i, ok := p.find(k); ok {
+		return p[i].v, true
+	}
+	return nil, false
+}
+
+func (p props) get(k string) any {
+	v, _ := p.lookup(k)
+	return v
+}
+
+func (p *props) put(k string, v any) {
+	i, ok := p.find(k)
+	if ok {
+		(*p)[i].v = v
+		return
+	}
+	*p = slices.Insert(*p, i, prop{k, v})
+}
+
+func (p *props) del(k string) bool {
+	i, ok := p.find(k)
+	if ok {
+		*p = slices.Delete(*p, i, i+1)
+	}
+	return ok
 }
 
 func mustBeOneOf[T ~string](what string, v T, allowed ...T) {

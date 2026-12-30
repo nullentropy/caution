@@ -11,7 +11,7 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
               int blitFWords, char **err);
 const char *vk_device_name(vkctx *c);
 
-vktex *vk_texture(vkctx *c, int w, int h, int nearest);
+vktex *vk_texture(vkctx *c, int w, int h, int nearest, int bpp);
 int vk_write(vkctx *c, vktex *t, const void *pix, int y0, int h);
 void vk_delete_texture(vkctx *c, vktex *t);
 

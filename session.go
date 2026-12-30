@@ -27,6 +27,7 @@ type Session struct {
 	seq     int
 	ops     []any
 	sets    []setOp
+	setKeys props
 	patch   patchWriter
 	upMu    sync.Mutex
 	updates []func()
@@ -103,6 +104,8 @@ type Session struct {
 	identity any
 	req      *http.Request
 	caps     clientCaps
+	rowsSent map[int]rowSpan
+	mountLen int
 
 	warnedArrays bool
 	warnedCaps   map[wire.Type]bool
@@ -426,6 +429,7 @@ func (s *Session) adopt(c *websocket.Conn, resumeSeq int) {
 		s.dropPending()
 	}
 	s.drop.reset()
+	clear(s.rowsSent)
 	if resumeSeq >= 0 && resumeSeq == s.seq {
 		if err := writeJSON(c, map[string]any{"t": wire.MsgResume, "seq": s.seq}); err != nil {
 			clog.L.Info().Msgf("caution: session %d resume ack failed: %v", s.sid, err)
@@ -496,11 +500,26 @@ func (s *Session) sendMount() {
 	once := oneShots(s.ops)
 	s.dropOps()
 	s.ops = append(s.ops, once...)
+	clear(s.rowsSent)
 	s.seq++
 	if s.conn == nil {
 		return
 	}
-	msg := map[string]any{"t": wire.MsgMount, "seq": s.seq, "sid": s.token, "root": s.root.toJSON(), "fileCap": s.maxDropBytes, "bundle": bundleHash}
+	data, err := s.mountJSON()
+	if err == nil {
+		err = send(s.conn, data)
+	} else {
+		_ = s.conn.Close()
+	}
+	if err != nil {
+		clog.L.Warn().Msgf("caution: session %d mount write failed: %v", s.sid, err)
+		return
+	}
+	s.cookies = nil
+}
+
+func (s *Session) mountJSON() ([]byte, error) {
+	msg := map[string]any{"t": wire.MsgMount, "seq": s.seq, "sid": s.token, "root": s.root, "fileCap": s.maxDropBytes, "bundle": bundleHash}
 	if s.focus != nil && s.focus.sess == s {
 		msg["focus"] = s.focus.id
 	}
@@ -579,11 +598,31 @@ func (s *Session) sendMount() {
 		}
 		msg["resources"] = res
 	}
-	if err := writeJSON(s.conn, msg); err != nil {
-		clog.L.Warn().Msgf("caution: session %d mount write failed: %v", s.sid, err)
-		return
+	b, err := appendMsg(make([]byte, 0, s.mountLen), msg)
+	s.mountLen = len(b)
+	return b, err
+}
+
+func appendMsg(b []byte, msg map[string]any) ([]byte, error) {
+	var w patchWriter
+	b = append(b, '{')
+	var err error
+	for i, k := range slices.Sorted(maps.Keys(msg)) {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = appendString(b, k)
+		b = append(b, ':')
+		if n, ok := msg[k].(*Base); ok {
+			b, err = w.tree(b, n)
+		} else {
+			b, err = w.value(b, msg[k])
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
-	s.cookies = nil
+	return append(b, '}'), nil
 }
 
 func (s *Session) SetRoot(root Node) {
@@ -640,13 +679,13 @@ func (s *Session) attach(n *Base) {
 	n.born = s.seq + 1
 	n.sess = s
 	s.nodes[n.id] = n
-	if n.kind.typ == wire.Shader && !s.caps.arrays && n.props[wire.PropArrays] != nil {
+	if n.kind.typ == wire.Shader && !s.caps.arrays && n.props.get(wire.PropArrays) != nil {
 		s.warnNoArrays()
 	}
 	if n.kind.cap != "" && !s.caps.has(n.kind.cap) {
 		s.warnNoCap(n.kind)
 	}
-	s.warnEffectCap(n.props[wire.PropEffect])
+	s.warnEffectCap(n.props.get(wire.PropEffect))
 	if n.wantsFocus {
 		n.wantsFocus = false
 		s.focus = n
@@ -662,6 +701,7 @@ func (s *Session) attach(n *Base) {
 
 func (s *Session) detach(n *Base) {
 	delete(s.nodes, n.id)
+	delete(s.rowsSent, n.id)
 	n.sess = nil
 	if len(n.clockAsks) > 0 {
 		n.clockAsks = nil

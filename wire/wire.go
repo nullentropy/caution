@@ -192,11 +192,13 @@ const (
 	CapCapture    = "capture"
 	CapFullscreen = "fullscreen"
 	CapWindows    = "windows"
+	CapRowDelta   = "rowdelta"
 )
 
 var Caps = []string{
 	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapEffect,
 	CapZoom, CapTextScale, CapFontFaces, CapCapture, CapFullscreen, CapWindows,
+	CapRowDelta,
 }
 
 const DeflateFrom = 1024

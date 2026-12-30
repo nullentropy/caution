@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -190,11 +189,6 @@ type Conn interface {
 	Close() error
 }
 
-type Server struct {
-	Base   string
-	Client *http.Client
-}
-
 type Config struct {
 	URL          string
 	Title        string
@@ -360,6 +354,9 @@ func NewSession(u *ui.UI, cfg Config) *Session {
 		retry:        500 * time.Millisecond,
 	}
 	s.store = NewNodeStore(s)
+	if s.fetch != nil && s.fonts != nil {
+		text.WantEmoji(func() { go s.loadEmoji() })
+	}
 	if !cfg.Local && !cfg.Child {
 		ui.ForwardWarnings(func(msg string) { s.Event(0, wire.EvWarn, msg) })
 	}
@@ -1207,6 +1204,21 @@ func (s *Session) loadFont(family, src string, faces []int) {
 			}
 		})
 	}()
+}
+
+func (s *Session) loadEmoji() {
+	data, err := s.fetch(text.EmojiSrc)
+	if err == nil {
+		err = text.SetEmoji(data)
+	}
+	s.post(func() {
+		if err != nil {
+			log.Printf("caution: emoji font failed: %v", err)
+			return
+		}
+		s.fonts.Touch()
+		s.ui.Remeasure()
+	})
 }
 
 func (s *Session) fontBytes(src string) ([]byte, error) {

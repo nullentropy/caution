@@ -272,6 +272,10 @@ func Run(o Options) error {
 	if o.SettleMs == 0 {
 		o.SettleMs = 1500
 	}
+	appID := o.AppID
+	if appID == "" {
+		appID = appicon.Slug(o.Title)
+	}
 
 	if o.Shot != "" {
 		planned := time.Duration(o.SettleMs+float64(max(o.Frames, 1)-1)*o.FrameMs) * time.Millisecond
@@ -297,10 +301,6 @@ func Run(o Options) error {
 		glfw.Terminate()
 	}()
 
-	appID := o.AppID
-	if appID == "" {
-		appID = appicon.Slug(o.Title)
-	}
 	windowHints(appID, o.Fullscreen)
 	if o.Shaped {
 		glfw.WindowHint(glfw.Decorated, glfw.False)
@@ -458,7 +458,7 @@ func shotTarget(dev gpu.Device, w, h int) (gpu.Texture, func(path string) error,
 	if max := dev.MaxTextureSize(); w <= 0 || h <= 0 || w*2 > max || h*2 > max {
 		return nil, nil, fmt.Errorf("shot: %dx%d at 2x is outside the GPU's %d px texture limit", w, h, max)
 	}
-	t, err := dev.NewTexture(w*2, h*2, gpu.Nearest)
+	t, err := dev.NewTexture(w*2, h*2, gpu.Nearest, gpu.RGBA8)
 	if err != nil {
 		return nil, nil, err
 	}

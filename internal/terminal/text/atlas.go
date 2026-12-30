@@ -21,7 +21,6 @@ type Glyph struct {
 	X0, Y0, X1, Y1 int
 	W, H           int
 	BX, BY         int
-	Colored        bool
 }
 
 type glyphKey struct {
@@ -49,7 +48,7 @@ type Atlas struct {
 
 func NewAtlas(reg *Registry) *Atlas {
 	return &Atlas{
-		Pix:    make([]byte, AtlasSize*atlasStartRows*4),
+		Pix:    make([]byte, AtlasSize*atlasStartRows),
 		rows:   atlasStartRows,
 		reg:    reg,
 		gen:    reg.gen,
@@ -71,7 +70,7 @@ func (a *Atlas) grow(need int) {
 	if a.OnGrow != nil {
 		a.OnGrow()
 	}
-	pix := make([]byte, AtlasSize*rows*4)
+	pix := make([]byte, AtlasSize*rows)
 	copy(pix, a.Pix)
 	a.Pix, a.rows = pix, rows
 }
@@ -199,17 +198,8 @@ func (a *Atlas) Get(face *font.Face, size, dpr float32, gid font.GID, phase int)
 	}
 	mask := image.NewAlpha(image.Rect(0, 0, w, h))
 	ras.Draw(mask, mask.Bounds(), image.Opaque, image.Point{})
-
 	for py := range h {
-		row := (gy+py)*AtlasSize + gx
-		for px := range w {
-			cov := mask.Pix[py*mask.Stride+px]
-			o := (row + px) * 4
-			a.Pix[o] = cov
-			a.Pix[o+1] = cov
-			a.Pix[o+2] = cov
-			a.Pix[o+3] = cov
-		}
+		copy(a.Pix[(gy+py)*AtlasSize+gx:], mask.Pix[py*mask.Stride:py*mask.Stride+w])
 	}
 
 	g := &Glyph{

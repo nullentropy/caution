@@ -21,6 +21,7 @@ type texture struct {
 	handle  *C.dx_tex
 	w, h    int
 	nearest bool
+	format  gpu.Format
 }
 
 func (t *texture) Size() (int, int) { return t.w, t.h }
@@ -57,20 +58,20 @@ func New(hwnd unsafe.Pointer) (*Device, error) {
 // device is feature level 11_0 or higher
 func (d *Device) MaxTextureSize() int { return 16384 }
 
-func (d *Device) NewTexture(w, h int, f gpu.Filter) (gpu.Texture, error) {
-	t := C.dx_texture(d.ctx, C.int(w), C.int(h))
+func (d *Device) NewTexture(w, h int, f gpu.Filter, fm gpu.Format) (gpu.Texture, error) {
+	t := C.dx_texture(d.ctx, C.int(w), C.int(h), C.int(fm.Bytes()))
 	if t == nil {
 		if d.Lost() {
 			return nil, errLost
 		}
 		return nil, fmt.Errorf("d3d11: allocating a %dx%d texture failed", w, h)
 	}
-	return &texture{handle: t, w: w, h: h, nearest: f == gpu.Nearest}, nil
+	return &texture{handle: t, w: w, h: h, nearest: f == gpu.Nearest, format: fm}, nil
 }
 
 func (d *Device) WriteTexture(t gpu.Texture, y0 int, rows []byte) error {
 	tt := t.(*texture)
-	n := len(rows) / (tt.w * 4)
+	n := len(rows) / (tt.w * tt.format.Bytes())
 	if n == 0 {
 		return nil
 	}
@@ -217,7 +218,7 @@ func (d *Device) FlipY(layer bool) float32 { return -1 }
 
 func (d *Device) ReadPixels(t gpu.Texture) ([]byte, error) {
 	tt := t.(*texture)
-	out := make([]byte, tt.w*tt.h*4)
+	out := make([]byte, tt.w*tt.h*tt.format.Bytes())
 	if len(out) > 0 && C.dx_read(d.ctx, tt.handle, unsafe.Pointer(&out[0])) == 0 {
 		if C.dx_is_lost(d.ctx) != 0 {
 			return nil, errLost
