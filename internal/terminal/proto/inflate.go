@@ -167,11 +167,16 @@ func frame(v any) *gfx.Rect {
 
 func floatMap(v any) map[string]float32 {
 	out := map[string]float32{}
-	if o, ok := v.(props); ok {
+	switch o := v.(type) {
+	case props:
 		for k, val := range o {
 			if f, ok := num(val); ok {
 				out[k] = f
 			}
+		}
+	case floatSet:
+		for i, k := range o.names {
+			out[k] = o.values[i]
 		}
 	}
 	return out
@@ -187,11 +192,20 @@ func effectSpec(have *ui.Effect, v any) *ui.Effect {
 		return nil
 	}
 	animate, _ := boolean(o["animate"])
+	bleed, _ := num(o["bleed"])
+	blur, _ := num(o["blur"])
 	if have == nil {
 		have = &ui.Effect{}
 	}
-	have.Update(frag, floatMap(o["uniforms"]), animate)
+	have.Update(frag, floatMap(o["uniforms"]), animate, max(bleed, 0), max(blur, 0))
 	return have
+}
+
+func effectUniforms(fx *ui.Effect, v any) {
+	if fx == nil {
+		return
+	}
+	fx.SetUniforms(floatMap(v))
 }
 
 func stackSize(b *ui.Core, p props) {
@@ -247,6 +261,9 @@ func applyCommon(w ui.Widget, p props) {
 	stackSize(b, p)
 	if v, ok := p[wire.PropEffect]; ok {
 		b.Effect = effectSpec(b.Effect, v)
+	}
+	if v, ok := p[wire.PropEffectUniforms]; ok {
+		effectUniforms(b.Effect, v)
 	}
 	set(p, wire.PropWindowDrag, &b.WindowDrag)
 	set(p, wire.PropHidden, &b.Hidden)

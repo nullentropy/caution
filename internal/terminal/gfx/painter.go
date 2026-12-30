@@ -62,6 +62,8 @@ type ShaderRef struct {
 	FPS      float32
 	Data     *ShaderData
 	Rev      uint32
+	Bleed    float32
+	Blur     float32
 }
 
 type Stroke struct {

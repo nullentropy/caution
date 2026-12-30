@@ -405,7 +405,7 @@ func CmdEqual(pa *DisplayList, a *Cmd, pb *DisplayList, b *Cmd) bool {
 }
 
 func shaderEqual(a, b *ShaderRef) bool {
-	if a.Frag != b.Frag || a.UV != b.UV || a.Clock != b.Clock || a.FPS != b.FPS || a.Data != b.Data || a.Rev != b.Rev {
+	if a.Frag != b.Frag || a.UV != b.UV || a.Clock != b.Clock || a.FPS != b.FPS || a.Data != b.Data || a.Rev != b.Rev || a.Bleed != b.Bleed || a.Blur != b.Blur {
 		return false
 	}
 	if a.Data != nil {

@@ -40,6 +40,7 @@ type Session struct {
 	metrics map[string]float64
 	title   string
 	motion  Motion
+	effect  map[string]any
 
 	menu         []any
 	menuHandlers map[int]func()
@@ -521,6 +522,9 @@ func (s *Session) sendMount() {
 	if s.motion != "" {
 		msg["motion"] = s.motion
 	}
+	if s.effect != nil && s.clientHas(wire.CapEffect, "SetEffect") {
+		msg["effect"] = s.effect
+	}
 	if s.zoom != 0 && s.zoom != 1 {
 		msg["zoom"] = s.zoom
 	}
@@ -642,6 +646,7 @@ func (s *Session) attach(n *Base) {
 	if n.kind.cap != "" && !s.caps.has(n.kind.cap) {
 		s.warnNoCap(n.kind)
 	}
+	s.warnEffectCap(n.props[wire.PropEffect])
 	if n.wantsFocus {
 		n.wantsFocus = false
 		s.focus = n

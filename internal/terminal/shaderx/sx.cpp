@@ -21,7 +21,7 @@ static char *dup(const std::string &s) {
 
 static bool initialized = false;
 
-static int toMSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, unsigned ubo, sx_out *o) {
+static int toMSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, unsigned ubo, int textures, sx_out *o) {
 	spirv_cross::CompilerMSL msl(spv);
 	auto opts = msl.get_msl_options();
 	opts.platform = spirv_cross::CompilerMSL::Options::macOS;
@@ -33,19 +33,21 @@ static int toMSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, un
 	b.binding = ubo;
 	b.msl_buffer = 0;
 	msl.add_msl_resource_binding(b);
-	spirv_cross::MSLResourceBinding t;
-	t.stage = model;
-	t.desc_set = 0;
-	t.binding = 2;
-	t.msl_texture = 0;
-	t.msl_sampler = 0;
-	msl.add_msl_resource_binding(t);
+	for (int i = 0; i < textures; i++) {
+		spirv_cross::MSLResourceBinding t;
+		t.stage = model;
+		t.desc_set = 0;
+		t.binding = 2 + i;
+		t.msl_texture = i;
+		t.msl_sampler = i;
+		msl.add_msl_resource_binding(t);
+	}
 	o->msl = dup(msl.compile());
 	o->msl_entry = dup(msl.get_cleansed_entry_point_name("main", model));
 	return 0;
 }
 
-static int toHLSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, unsigned ubo, sx_out *o) {
+static int toHLSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, unsigned ubo, int textures, sx_out *o) {
 	spirv_cross::CompilerHLSL hlsl(spv);
 	auto opts = hlsl.get_hlsl_options();
 	opts.shader_model = 50;
@@ -56,13 +58,15 @@ static int toHLSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, u
 	b.binding = ubo;
 	b.cbv.register_binding = 0;
 	hlsl.add_hlsl_resource_binding(b);
-	spirv_cross::HLSLResourceBinding t;
-	t.stage = model;
-	t.desc_set = 0;
-	t.binding = 2;
-	t.srv.register_binding = 0;
-	t.sampler.register_binding = 0;
-	hlsl.add_hlsl_resource_binding(t);
+	for (int i = 0; i < textures; i++) {
+		spirv_cross::HLSLResourceBinding t;
+		t.stage = model;
+		t.desc_set = 0;
+		t.binding = 2 + i;
+		t.srv.register_binding = i;
+		t.sampler.register_binding = i;
+		hlsl.add_hlsl_resource_binding(t);
+	}
 	o->hlsl = dup(hlsl.compile());
 	return 0;
 }
@@ -70,7 +74,11 @@ static int toHLSL(const std::vector<uint32_t> &spv, spv::ExecutionModel model, u
 static void reflect(const std::vector<uint32_t> &spv, sx_out *o) {
 	spirv_cross::Compiler c(spv);
 	auto res = c.get_shader_resources();
-	o->has_tex = !res.sampled_images.empty();
+	for (auto &img : res.sampled_images) {
+		unsigned b = c.get_decoration(img.id, spv::DecorationBinding);
+		if (b >= 2 && b < 34)
+			o->tex_mask |= 1u << (b - 2);
+	}
 	if (res.uniform_buffers.empty())
 		return;
 	auto &ub = res.uniform_buffers[0];
@@ -91,7 +99,7 @@ static void reflect(const std::vector<uint32_t> &spv, sx_out *o) {
 	}
 }
 
-extern "C" int sx_compile(int frag, const char *src, unsigned ubo_binding, int want, sx_out *o) {
+extern "C" int sx_compile(int frag, const char *src, unsigned ubo_binding, int want, int textures, sx_out *o) {
 	memset(o, 0, sizeof(*o));
 	if (!initialized) {
 		glslang::InitializeProcess();
@@ -131,9 +139,9 @@ extern "C" int sx_compile(int frag, const char *src, unsigned ubo_binding, int w
 	try {
 		reflect(spv, o);
 		if (want & SX_MSL)
-			toMSL(spv, model, ubo_binding, o);
+			toMSL(spv, model, ubo_binding, textures, o);
 		if (want & SX_HLSL)
-			toHLSL(spv, model, ubo_binding, o);
+			toHLSL(spv, model, ubo_binding, textures, o);
 	} catch (const std::exception &e) {
 		o->err = dup(std::string("spirv-cross: ") + e.what());
 		return 1;

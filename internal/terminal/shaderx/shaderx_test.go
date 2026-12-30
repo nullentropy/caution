@@ -30,8 +30,8 @@ func TestUniformBlock(t *testing.T) {
 			t.Errorf("%s = %+v, want %+v", k, m.Fields[k], f)
 		}
 	}
-	if m.UBOSize != 16 || !m.HasTexture || len(m.SPIRV) == 0 {
-		t.Errorf("size %d tex %v spirv %d", m.UBOSize, m.HasTexture, len(m.SPIRV))
+	if m.UBOSize != 16 || m.Textures != 1 || len(m.SPIRV) == 0 {
+		t.Errorf("size %d tex %b spirv %d", m.UBOSize, m.Textures, len(m.SPIRV))
 	}
 	if !strings.Contains(m.MSL, "texture(0)") || !strings.Contains(m.MSL, "buffer(0)") {
 		t.Errorf("msl bindings not at slot 0:\n%s", m.MSL)

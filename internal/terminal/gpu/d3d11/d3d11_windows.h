@@ -13,8 +13,9 @@ void dx_pipe_free(dx_pipe *p);
 int dx_target(dx_ctx *c, dx_tex *t, int w, int h);
 void dx_clear(dx_ctx *c, float r, float g, float b, float a);
 void dx_scissor(dx_ctx *c, int on, int x, int y, int w, int h);
-void dx_draw(dx_ctx *c, dx_pipe *p, dx_tex *t, int nearest, const void *vub, int vlen, const void *fub, int flen,
-             const void *inst, int instBytes, int count);
+enum { DX_MAX_TEX = 2 };
+void dx_draw(dx_ctx *c, dx_pipe *p, dx_tex **ts, const int *nearest, int ntex, const void *vub, int vlen,
+             const void *fub, int flen, const void *inst, int instBytes, int count);
 void dx_copy(dx_ctx *c, dx_tex *src);
 int dx_erase(dx_ctx *c);
 int dx_read(dx_ctx *c, dx_tex *t, void *out);

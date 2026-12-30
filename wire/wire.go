@@ -168,8 +168,10 @@ const (
 	OpTextScale Op = "text-scale"
 	OpCapture   Op = "capture"
 
-	OpOpenWindow Op = "open-window"
-	OpFrame      Op = "frame"
+	OpOpenWindow     Op = "open-window"
+	OpFrame          Op = "frame"
+	OpEffect         Op = "effect"
+	OpEffectUniforms Op = "effectUniforms"
 )
 
 const (
@@ -179,6 +181,7 @@ const (
 	CapAppend  = "append"
 	CapHidden  = "hidden"
 	CapClock   = "clock"
+	CapEffect  = "effect"
 
 	CapVideo        = "video"
 	CapVideoHeaders = "videoheaders"
@@ -192,7 +195,7 @@ const (
 )
 
 var Caps = []string{
-	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock,
+	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapEffect,
 	CapZoom, CapTextScale, CapFontFaces, CapCapture, CapFullscreen, CapWindows,
 }
 

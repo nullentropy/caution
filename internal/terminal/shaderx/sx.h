@@ -14,10 +14,10 @@ typedef struct sx_out {
 	int ubo_size, n_members;
 	char **names;
 	int *offsets, *sizes, *strides;
-	int has_tex;
+	unsigned tex_mask;
 } sx_out;
 
-int sx_compile(int frag, const char *src, unsigned ubo_binding, int want, sx_out *o);
+int sx_compile(int frag, const char *src, unsigned ubo_binding, int want, int textures, sx_out *o);
 void sx_free(sx_out *o);
 
 #ifdef __cplusplus

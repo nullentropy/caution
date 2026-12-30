@@ -24,6 +24,7 @@ const (
 	PropDisabled         = "disabled"
 	PropDock             = "dock"
 	PropEffect           = "effect"
+	PropEffectUniforms   = "effectUniforms"
 	PropEnterSends       = "enterSends"
 	PropFadeIn           = "fadeIn"
 	PropFadeOut          = "fadeOut"

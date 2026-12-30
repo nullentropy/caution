@@ -12,6 +12,17 @@ type Pipeline interface {
 
 const InstanceFloats = 28
 
+const MaxTextures = 2
+
+type Textures [MaxTextures]Texture
+
+func SamplerName(slot int) string {
+	if slot == 0 {
+		return "u_tex"
+	}
+	return "u_tex" + string(rune('0'+slot))
+}
+
 type Filter int
 
 const (
@@ -31,7 +42,7 @@ type Device interface {
 	SetTarget(t Texture, devW, devH int)
 	Clear(r, g, b, a float32)
 	SetScissor(r *[4]int32)
-	Draw(p Pipeline, tex Texture, inst []float32, count int)
+	Draw(p Pipeline, tex Textures, inst []float32, count int)
 	Copy(src Texture)
 
 	FlipY(layer bool) float32

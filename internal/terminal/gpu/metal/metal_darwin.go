@@ -345,8 +345,8 @@ void mtl_scissor(void *ctx, int on, int x, int y, int w, int h) {
 	}
 }
 
-void mtl_draw(void *ctx, void *pipe, void *tex, int nearest, const void *vub, int vlen, const void *fub, int flen,
-              const void *inst, int instBytes, int count, int instanced) {
+void mtl_draw(void *ctx, void *pipe, void **tex, const int *nearest, int ntex, const void *vub, int vlen,
+              const void *fub, int flen, const void *inst, int instBytes, int count, int instanced) {
 	@autoreleasepool {
 		Ctx *c = (__bridge Ctx *)ctx;
 		id<MTLRenderCommandEncoder> e = c->enc;
@@ -355,9 +355,11 @@ void mtl_draw(void *ctx, void *pipe, void *tex, int nearest, const void *vub, in
 			[e setVertexBytes:vub length:vlen atIndex:0];
 		if (flen > 0)
 			[e setFragmentBytes:fub length:flen atIndex:0];
-		if (tex) {
-			[e setFragmentTexture:(__bridge id<MTLTexture>)tex atIndex:0];
-			[e setFragmentSamplerState:nearest ? c->nearest : c->linear atIndex:0];
+		for (int i = 0; i < ntex; i++) {
+			if (!tex[i])
+				continue;
+			[e setFragmentTexture:(__bridge id<MTLTexture>)tex[i] atIndex:i];
+			[e setFragmentSamplerState:nearest[i] ? c->nearest : c->linear atIndex:i];
 		}
 		if (instanced) {
 			if (instBytes <= 4096) {
@@ -498,6 +500,9 @@ type Device struct {
 	pendingClear *[4]float32
 	overwrite    bool
 	scissor      *[4]int32
+	// on the device so Draw's cgo call does not allocate
+	drawTex     [gpu.MaxTextures]unsafe.Pointer
+	drawNearest [gpu.MaxTextures]C.int
 }
 
 func New(nswindow unsafe.Pointer) (*Device, error) {
@@ -663,7 +668,7 @@ func (d *Device) SetScissor(r *[4]int32) {
 	}
 }
 
-func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int) {
+func (d *Device) Draw(p gpu.Pipeline, tex gpu.Textures, inst []float32, count int) {
 	if d.Lost() {
 		return
 	}
@@ -671,13 +676,16 @@ func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int
 		return
 	}
 	pp := p.(*pipeline)
-	var ptr unsafe.Pointer
-	nearest := C.int(0)
-	if tex != nil {
-		tt := tex.(*texture)
-		ptr = tt.handle
+	ptrs, nearest := &d.drawTex, &d.drawNearest
+	for i, t := range tex {
+		ptrs[i], nearest[i] = nil, 0
+		if t == nil {
+			continue
+		}
+		tt := t.(*texture)
+		ptrs[i] = tt.handle
 		if tt.nearest {
-			nearest = 1
+			nearest[i] = 1
 		}
 	}
 	var vub, fub, ip unsafe.Pointer
@@ -692,7 +700,7 @@ func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int
 		instanced = 1
 		ip = unsafe.Pointer(&inst[0])
 	}
-	C.mtl_draw(d.ctx, pp.handle, ptr, nearest, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)),
+	C.mtl_draw(d.ctx, pp.handle, &ptrs[0], &nearest[0], gpu.MaxTextures, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)),
 		ip, C.int(len(inst)*4), C.int(count), instanced)
 	runtime.KeepAlive(inst)
 }

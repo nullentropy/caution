@@ -50,6 +50,7 @@ type serverMsg struct {
 	Capture   int                `json:"capture"`
 	Window    wire.Window        `json:"window"`
 	Frame     []int              `json:"frame"`
+	Effect    props              `json:"effect"`
 	Ops       []patchOp          `json:"-"`
 }
 
@@ -663,6 +664,7 @@ func (s *Session) handle(msg *serverMsg) {
 			s.applyShortcuts(msg.Shortcuts)
 		}
 		s.ui.SetMotion(motion(msg.Motion))
+		s.ui.SetEffect(effectSpec(nil, msg.Effect))
 		s.applyRequest(&wire.ClientRequest{Kind: wire.ReqBadge, Text: msg.Badge})
 		s.setIdle(time.Duration(msg.Idle) * time.Millisecond)
 		if s.setCookie != nil {
@@ -739,7 +741,7 @@ var paintProps = map[string]bool{
 	wire.PropShadow: true, wire.PropDisabled: true, wire.PropContext: true, wire.PropPopMenu: true,
 	wire.PropSelectionContext: true, wire.PropWindowDrag: true, wire.PropNoFade: true,
 	wire.PropEnterSends: true, wire.PropNavKeys: true, wire.PropAlt: true, wire.PropAnimate: true,
-	wire.PropChecked: true, wire.PropSecret: true,
+	wire.PropChecked: true, wire.PropSecret: true, wire.PropEffectUniforms: true,
 }
 
 func paintOnly(w ui.Widget, p props) bool {
@@ -945,6 +947,12 @@ func (s *Session) applyOp(op *patchOp) bool {
 		}
 	case wire.OpSounds:
 		s.applySounds(op.Tokens)
+	case wire.OpEffect:
+		s.ui.SetEffect(effectSpec(s.ui.Effect, op.P))
+	case wire.OpEffectUniforms:
+		if fx := s.ui.Effect; fx != nil && fx.SetUniforms(floatMap(op.P)) {
+			s.ui.SetEffect(fx)
+		}
 	case wire.OpMove:
 		w, okW := s.store.ByID[op.ID]
 		parent, okP := s.store.ByID[op.Parent]

@@ -15,9 +15,12 @@ import "C"
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"unsafe"
+
+	"github.com/nullentropy/caution/internal/terminal/gpu"
 )
 
 type Stage int
@@ -43,22 +46,25 @@ const (
 type Field struct{ Offset, Size, Stride int }
 
 type Module struct {
-	SPIRV      []uint32
-	MSL        string
-	MSLEntry   string
-	HLSL       string
-	UBOSize    int
-	Fields     map[string]Field
-	HasTexture bool
+	SPIRV    []uint32
+	MSL      string
+	MSLEntry string
+	HLSL     string
+	UBOSize  int
+	Fields   map[string]Field
+	Textures uint32
 }
 
 // glslang keeps process-global state
 var mu sync.Mutex
 
-// the source is compiled as GLSL 4.50, which requires an explicit binding on the texture
+// the source is compiled as GLSL 4.50, which requires an explicit binding on each texture
 func Compile(stage Stage, body string, targets Target) (*Module, error) {
-	src := "#version 450\n" + strings.Replace(body,
-		"uniform sampler2D u_tex;", "layout(binding=2) uniform sampler2D u_tex;", 1)
+	for slot := range gpu.MaxTextures {
+		decl := "uniform sampler2D " + gpu.SamplerName(slot) + ";"
+		body = strings.Replace(body, decl, "layout(binding="+strconv.Itoa(TexBinding+slot)+") "+decl, 1)
+	}
+	src := "#version 450\n" + body
 	ubo := VertexUBO
 	if stage == Fragment {
 		ubo = FragmentUBO
@@ -67,17 +73,17 @@ func Compile(stage Stage, body string, targets Target) (*Module, error) {
 	defer C.free(unsafe.Pointer(cs))
 	var o C.sx_out
 	mu.Lock()
-	rc := C.sx_compile(C.int(stage), cs, C.uint(ubo), C.int(targets), &o)
+	rc := C.sx_compile(C.int(stage), cs, C.uint(ubo), C.int(targets), C.int(gpu.MaxTextures), &o)
 	mu.Unlock()
 	defer C.sx_free(&o)
 	if rc != 0 {
 		return nil, errors.New(strings.TrimSpace(C.GoString(o.err)))
 	}
 	m := &Module{
-		SPIRV:      append([]uint32(nil), unsafe.Slice((*uint32)(unsafe.Pointer(o.spirv)), int(o.spirv_words))...),
-		UBOSize:    int(o.ubo_size),
-		Fields:     make(map[string]Field, int(o.n_members)),
-		HasTexture: o.has_tex != 0,
+		SPIRV:    append([]uint32(nil), unsafe.Slice((*uint32)(unsafe.Pointer(o.spirv)), int(o.spirv_words))...),
+		UBOSize:  int(o.ubo_size),
+		Fields:   make(map[string]Field, int(o.n_members)),
+		Textures: uint32(o.tex_mask),
 	}
 	if o.msl != nil {
 		m.MSL = C.GoString(o.msl)

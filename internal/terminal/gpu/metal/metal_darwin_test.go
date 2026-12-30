@@ -66,7 +66,7 @@ func renderFrames(t *testing.T) {
 		d.SetTarget(tex, 64, 64)
 		d.Clear(0, 0, 0, 1)
 		d.SetScissor(&[4]int32{0, 0, 32, 32})
-		d.Draw(p, nil, nil, 1)
+		d.Draw(p, gpu.Textures{}, nil, 1)
 		if err := d.WriteTexture(tex, 8, rows); err != nil {
 			t.Fatal(err)
 		}

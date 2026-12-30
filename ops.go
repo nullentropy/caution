@@ -312,12 +312,12 @@ func (s *Session) lastSet(id int) *setOp {
 
 type ownUniforms map[string]float64
 
-func (s *Session) queueUniforms(id int, u map[string]float64, owned bool) {
+func (s *Session) queueUniforms(id int, k string, u map[string]float64, owned bool) {
 	s.offLoop()
 	if n := s.nodes[id]; n != nil && n.born > s.seq {
 		return
 	}
-	if op := s.lastSet(id); op != nil && op.p == nil && op.k == wire.PropUniforms {
+	if op := s.lastSet(id); op != nil && op.p == nil && op.k == k {
 		switch have := op.v.(type) {
 		case ownUniforms:
 			maps.Copy(have, u)
@@ -334,7 +334,7 @@ func (s *Session) queueUniforms(id int, u map[string]float64, owned bool) {
 	if owned {
 		v = ownUniforms(u)
 	}
-	s.ops = append(s.ops, s.newSet(setOp{id: id, k: wire.PropUniforms, v: v}))
+	s.ops = append(s.ops, s.newSet(setOp{id: id, k: k, v: v}))
 }
 
 func (s *Session) warnNoArrays() {

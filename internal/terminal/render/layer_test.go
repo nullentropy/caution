@@ -112,3 +112,40 @@ func TestTrim(t *testing.T) {
 		t.Fatalf("after Trim %d bytes are pooled and %d textures are left", r.Held(), dev.Textures())
 	}
 }
+
+func TestLayerOverBudget(t *testing.T) {
+	dev := gputest.New()
+	dev.MaxTexture = 8192
+	rects := 0
+	dev.OnDraw = func(_ *gputest.Texture, inst []float32, count int) {
+		for i := 0; i < count && (i+1)*floatsPerInstance <= len(inst); i++ {
+			if int(inst[i*floatsPerInstance+17]+0.5) == modeRect {
+				rects++
+			}
+		}
+	}
+	r, err := New(dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr := Frame{ViewW: 2100, ViewH: 2100, DevW: 4200, DevH: 4200}
+	scene := func() *gfx.DisplayList {
+		dl := &gfx.DisplayList{}
+		dl.BeginLayer(gfx.R(0, 0, 2100, 2100))
+		for i := range 20 {
+			dl.Fill(gfx.R(float32(i%5)*400+4, float32(i/5)*400+4, 300, 300), gfx.White, gfx.Corners{})
+		}
+		dl.EndLayer(passFrag, nil, true)
+		return dl
+	}
+	bg := gfx.Hex("#16181d")
+	r.Render(scene(), bg, fr)
+	if r.Held() <= maxPoolBytes {
+		t.Fatalf("held %d bytes, want a window layer larger than the %d byte budget", r.Held(), maxPoolBytes)
+	}
+	rects = 0
+	r.Render(scene(), bg, fr)
+	if rects != 0 {
+		t.Fatalf("an animated window layer over the budget redrew %d rects on the next frame, want it kept and only composited", rects)
+	}
+}

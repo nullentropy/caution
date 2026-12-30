@@ -131,7 +131,7 @@ void main() {
 
 var identRe = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
-func wrapUserFrag(frag string, uniformNames, arrays []string, withContent bool) string {
+func wrapUserFrag(frag string, uniformNames, arrays []string, withContent, blur bool) string {
 	var decls strings.Builder
 	for _, n := range uniformNames {
 		if identRe.MatchString(n) {
@@ -142,10 +142,17 @@ func wrapUserFrag(frag string, uniformNames, arrays []string, withContent bool) 
 	switch {
 	case withContent:
 		src = `uniform sampler2D u_tex;
+uniform float u_fxBleed;
 vec4 src(vec2 uv) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
   return texture(u_tex, uv);
 }`
+		if blur {
+			src += `
+uniform sampler2D u_tex1;
+// the sampler clamps to the edge, so a window's blur does not fade at its border
+vec4 blurred(vec2 uv) { return texture(u_tex1, uv); }`
+		}
 	case len(arrays) > 0:
 		src = dataFrag
 		for _, n := range arrays {
@@ -177,3 +184,25 @@ float _data(float row, float n, int i) {
 }`
 
 const passthroughFrag = `vec4 effect(vec2 uv) { return src(uv); }`
+
+// past this many device px a blur halves the layer first: full-resolution
+// taps over a whole window cost several ms a frame
+const blurLevelSigma = 2
+
+const maxBlurTaps = 3 * blurLevelSigma
+
+var blurFrag = `uniform vec2 u_step;
+uniform float u_sigma;
+vec4 effect(vec2 uv) {
+  float reach = ceil(u_sigma * 3.0);
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -` + strconv.Itoa(maxBlurTaps) + `; i <= ` + strconv.Itoa(maxBlurTaps) + `; i++) {
+    float t = float(i);
+    if (abs(t) > reach) continue;
+    float w = exp(-0.5 * t * t / (u_sigma * u_sigma));
+    sum += texture(u_tex, uv + u_step * t) * w;
+    total += w;
+  }
+  return sum / total;
+}`

@@ -1,7 +1,10 @@
 package caution
 
 import (
+	"maps"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/websocket"
 	"github.com/nullentropy/caution/internal/clog"
@@ -13,6 +16,8 @@ type FX struct {
 	Animate  bool
 	Uniforms map[string]float64
 	Arrays   map[string][]float32
+	Bleed    float64
+	Blur     float64
 }
 
 func fxProps(fx FX) map[string]any {
@@ -21,7 +26,13 @@ func fxProps(fx FX) map[string]any {
 		m["animate"] = true
 	}
 	if len(fx.Uniforms) > 0 {
-		m["uniforms"] = fx.Uniforms
+		m["uniforms"] = finiteUniforms(fx.Uniforms)
+	}
+	if fx.Bleed > 0 {
+		m["bleed"] = fx.Bleed
+	}
+	if fx.Blur > 0 {
+		m["blur"] = fx.Blur
 	}
 	return m
 }
@@ -30,16 +41,133 @@ func (b *Base) Effect(fx FX) *Base {
 	if len(fx.Arrays) > 0 {
 		clog.WarnOnce("effect arrays", "caution: Effect ignores FX.Arrays, only a Shader node reads arrays")
 	}
-	return b.set(wire.PropEffect, fxProps(fx))
+	p := fxProps(fx)
+	if b.sess != nil {
+		b.sess.warnEffectCap(p)
+	}
+	return b.set(wire.PropEffect, p)
+}
+
+var blurredCall = regexp.MustCompile(`\bblurred\s*\(`)
+
+func (s *Session) warnEffectCap(v any) {
+	p, _ := v.(map[string]any)
+	if p == nil || s.caps.has(wire.CapEffect) || s.warnedNamed["effect filter"] {
+		return
+	}
+	frag, _ := p["frag"].(string)
+	if p["bleed"] == nil && p["blur"] == nil && !blurredCall.MatchString(frag) && !strings.Contains(frag, "u_fxBleed") {
+		return
+	}
+	if s.warnedNamed == nil {
+		s.warnedNamed = map[string]bool{}
+	}
+	s.warnedNamed["effect filter"] = true
+	clog.L.Warn().Msgf("caution: session %d: this client lacks the %s capability, so an Effect with Bleed, Blur, blurred() or u_fxBleed draws unfiltered there", s.sid, wire.CapEffect)
 }
 
 func (b *Base) ClearEffect() *Base { return b.set(wire.PropEffect, nil) }
 func (n *node[T]) Effect(fx FX) T  { n.base.Effect(fx); return n.typed }
 func (n *node[T]) ClearEffect() T  { return n.put(wire.PropEffect, nil) }
 
+func (b *Base) SetEffectUniforms(u map[string]float64) *Base {
+	fx, _ := b.props[wire.PropEffect].(map[string]any)
+	if fx == nil {
+		clog.WarnOnce("effect uniforms without effect", "caution: SetEffectUniforms does nothing on a node without an Effect")
+		return b
+	}
+	u = finiteUniforms(u)
+	merged := map[string]float64{}
+	if have, ok := fx["uniforms"].(map[string]float64); ok {
+		maps.Copy(merged, have)
+	}
+	maps.Copy(merged, u)
+	fx = maps.Clone(fx)
+	fx["uniforms"] = merged
+	b.props[wire.PropEffect] = fx
+	switch {
+	case b.sess == nil:
+	case b.sess.caps.has(wire.CapEffect):
+		b.sess.queueUniforms(b.id, wire.PropEffectUniforms, u, true)
+	default:
+		b.sess.queueSet(b.id, wire.PropEffect, fx)
+	}
+	return b
+}
+
+func (b *Base) SetEffectUniform(k string, v float64) *Base {
+	return b.SetEffectUniforms(map[string]float64{k: v})
+}
+
+func (n *node[T]) SetEffectUniforms(u map[string]float64) T {
+	n.base.SetEffectUniforms(u)
+	return n.typed
+}
+
+func (n *node[T]) SetEffectUniform(k string, v float64) T {
+	n.base.SetEffectUniform(k, v)
+	return n.typed
+}
+
+func (s *Session) SetEffect(fx FX) {
+	if len(fx.Arrays) > 0 {
+		clog.WarnOnce("effect arrays", "caution: Effect ignores FX.Arrays, only a Shader node reads arrays")
+	}
+	s.effect = nil
+	if fx.Frag != "" {
+		s.effect = fxProps(fx)
+	}
+	if s.mounted && s.clientHas(wire.CapEffect, "SetEffect") {
+		s.ops = append(s.ops, effectOp{Op: wire.OpEffect, P: s.effect})
+	}
+}
+
+func (s *Session) SetEffectUniforms(u map[string]float64) {
+	if s.effect == nil {
+		clog.WarnOnce("window effect uniforms without effect", "caution: SetEffectUniforms does nothing without a window effect from SetEffect")
+		return
+	}
+	u = finiteUniforms(u)
+	merged := map[string]float64{}
+	if have, ok := s.effect["uniforms"].(map[string]float64); ok {
+		maps.Copy(merged, have)
+	}
+	maps.Copy(merged, u)
+	s.effect = maps.Clone(s.effect)
+	s.effect["uniforms"] = merged
+	if !s.mounted || !s.clientHas(wire.CapEffect, "SetEffect") {
+		return
+	}
+	if n := len(s.ops); n > 0 {
+		if op, ok := s.ops[n-1].(effectOp); ok && op.Op == wire.OpEffectUniforms {
+			for k, v := range u {
+				op.P[k] = v
+			}
+			return
+		}
+	}
+	p := make(map[string]any, len(u))
+	for k, v := range u {
+		p[k] = v
+	}
+	s.ops = append(s.ops, effectOp{Op: wire.OpEffectUniforms, P: p})
+}
+
+func (s *Session) SetEffectUniform(k string, v float64) {
+	s.SetEffectUniforms(map[string]float64{k: v})
+}
+
+type effectOp struct {
+	Op wire.Op        `json:"op"`
+	P  map[string]any `json:"p"`
+}
+
 type ShaderNode struct{ box[*ShaderNode] }
 
 func Shader(fx FX) *ShaderNode {
+	if fx.Bleed > 0 || fx.Blur > 0 {
+		clog.WarnOnce("shader bleed", "caution: Shader ignores FX.Bleed and FX.Blur, only Effect reads them")
+	}
 	sh := mk[ShaderNode](kShader).put(wire.PropFrag, fx.Frag)
 	if fx.Animate {
 		sh.put(wire.PropAnimate, true)
@@ -76,7 +204,7 @@ func (n *ShaderNode) SetUniforms(u map[string]float64) *ShaderNode {
 		if !finite {
 			u = finiteUniforms(u)
 		}
-		n.sess.queueUniforms(n.id, u, !finite)
+		n.sess.queueUniforms(n.id, wire.PropUniforms, u, !finite)
 	}
 	return n
 }
@@ -86,6 +214,9 @@ func (n *ShaderNode) SetUniform(k string, v float64) *ShaderNode {
 }
 
 func finiteUniforms(u map[string]float64) map[string]float64 {
+	if u == nil {
+		return nil
+	}
 	out := make(map[string]float64, len(u))
 	for k, v := range u {
 		if v-v != 0 {

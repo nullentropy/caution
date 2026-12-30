@@ -34,6 +34,8 @@ func (p *pipeline) Set(name string, v ...float32) { p.u.Set(name, v...) }
 
 type Device struct {
 	ctx *C.vkctx
+	// on the device so Draw's cgo call does not allocate
+	drawTex [gpu.MaxTextures]*C.vktex
 }
 
 // gl_FragCoord starts at the top left in Vulkan
@@ -129,13 +131,11 @@ func (d *Device) NewPipeline(vert, frag string, instanced bool) (gpu.Pipeline, e
 	if err != nil {
 		return nil, err
 	}
-	inst, tex := C.int(0), C.int(0)
+	inst := C.int(0)
 	if instanced {
 		inst = 1
 	}
-	if fm.HasTexture || vm.HasTexture {
-		tex = 1
-	}
+	tex := C.uint(fm.Textures | vm.Textures)
 	var cerr *C.char
 	h := C.vk_pipeline(d.ctx,
 		(*C.uint32_t)(unsafe.Pointer(&vm.SPIRV[0])), C.int(len(vm.SPIRV)),
@@ -172,11 +172,14 @@ func (d *Device) SetScissor(r *[4]int32) {
 	C.vk_scissor(d.ctx, 1, C.int(r[0]), C.int(r[1]), C.int(r[2]), C.int(r[3]))
 }
 
-func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int) {
+func (d *Device) Draw(p gpu.Pipeline, tex gpu.Textures, inst []float32, count int) {
 	pp := p.(*pipeline)
-	var ptr *C.vktex
-	if tex != nil {
-		ptr = tex.(*texture).handle
+	ptrs := &d.drawTex
+	for i, t := range tex {
+		ptrs[i] = nil
+		if t != nil {
+			ptrs[i] = t.(*texture).handle
+		}
 	}
 	var vub, fub, ip unsafe.Pointer
 	if len(pp.u.Vert) > 0 {
@@ -193,7 +196,7 @@ func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int
 		n = count * gpu.InstanceFloats * 4
 		ip = unsafe.Pointer(&inst[0])
 	}
-	C.vk_draw(d.ctx, pp.handle, ptr, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)), ip, C.int(n), C.int(count))
+	C.vk_draw(d.ctx, pp.handle, &ptrs[0], gpu.MaxTextures, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)), ip, C.int(n), C.int(count))
 	runtime.KeepAlive(inst)
 	runtime.KeepAlive(pp)
 }

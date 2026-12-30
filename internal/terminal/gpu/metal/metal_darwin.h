@@ -8,8 +8,8 @@ void *mtl_pipeline(void *ctx, const char *vsrc, const char *ventry, const char *
 int mtl_begin(void *ctx, void *tex, int w, int h, int load, float r, float g, float b, float a);
 void mtl_end(void *ctx);
 void mtl_scissor(void *ctx, int on, int x, int y, int w, int h);
-void mtl_draw(void *ctx, void *pipe, void *tex, int nearest, const void *vub, int vlen, const void *fub, int flen,
-              const void *inst, int instBytes, int count, int instanced);
+void mtl_draw(void *ctx, void *pipe, void **tex, const int *nearest, int ntex, const void *vub, int vlen,
+              const void *fub, int flen, const void *inst, int instBytes, int count, int instanced);
 void mtl_copy(void *ctx, void *src);
 void mtl_erase(void *ctx);
 int mtl_read(void *ctx, void *tex, void *out, int w, int h);

@@ -127,14 +127,14 @@ func (d *Device) Erase() bool {
 	return true
 }
 
-func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int) {
+func (d *Device) Draw(p gpu.Pipeline, tex gpu.Textures, inst []float32, count int) {
 	if p == nil {
 		panic("gputest: Draw with a nil pipeline")
 	}
 	if !d.call() {
 		return
 	}
-	tt, _ := tex.(*Texture)
+	tt, _ := tex[0].(*Texture)
 	if d.OnDraw != nil {
 		d.OnDraw(tt, inst, count)
 	}

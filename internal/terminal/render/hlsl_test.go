@@ -90,6 +90,10 @@ func checkTexture(t *testing.T, m *shaderx.Module) {
 		!regexp.MustCompile(`SamplerState \w+ : register\(s0\);`).MatchString(m.HLSL) {
 		t.Errorf("texture or sampler not at t0/s0:\n%s", m.HLSL)
 	}
+	if m.Textures&2 != 0 && (!strings.Contains(m.HLSL, "Texture2D<float4> u_tex1 : register(t1);") ||
+		!regexp.MustCompile(`SamplerState \w+ : register\(s1\);`).MatchString(m.HLSL)) {
+		t.Errorf("second texture or sampler not at t1/s1:\n%s", m.HLSL)
+	}
 }
 
 func checkInputs(t *testing.T, m *shaderx.Module, instanced bool) {
@@ -171,13 +175,15 @@ func TestHLSL(t *testing.T) {
 	checkInputs(t, qv, false)
 	checkGlslang(t, "quad_vert", "vert", qv.HLSL)
 	for name, frag := range map[string]string{
-		"composite": wrapUserFrag(passthroughFrag, []string{"amount", "bad name"}, nil, true),
-		"quad":      wrapUserFrag(`vec4 effect(vec2 uv) { return vec4(uv, fract(u_time), 1.0) * amount; }`, []string{"amount"}, nil, false),
-		"arrays":    wrapUserFrag(`vec4 effect(vec2 uv) { return vec4(H(int(uv.x * H_n)), 0.0, 0.0, 1.0); }`, nil, []string{"H", "bad name"}, false),
+		"composite": wrapUserFrag(passthroughFrag, []string{"amount", "bad name"}, nil, true, false),
+		"quad":      wrapUserFrag(`vec4 effect(vec2 uv) { return vec4(uv, fract(u_time), 1.0) * amount; }`, []string{"amount"}, nil, false, false),
+		"arrays":    wrapUserFrag(`vec4 effect(vec2 uv) { return vec4(H(int(uv.x * H_n)), 0.0, 0.0, 1.0); }`, nil, []string{"H", "bad name"}, false, false),
+		"blurred":   wrapUserFrag(`vec4 effect(vec2 uv) { return src(uv) + blurred(uv); }`, nil, nil, true, true),
+		"blur":      wrapUserFrag(blurFrag, nil, nil, true, false),
 	} {
 		m := compileHLSL(t, shaderx.Fragment, frag)
 		checkCbuffer(t, m)
-		if m.HasTexture {
+		if m.Textures != 0 {
 			checkTexture(t, m)
 		}
 		checkLink(t, qv, m)

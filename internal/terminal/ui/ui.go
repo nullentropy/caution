@@ -47,6 +47,7 @@ type UI struct {
 	Banner       Widget
 	Menubar      *MenuBar
 	MenuAutoHide bool
+	Effect       *Effect
 
 	Measure        func(f gfx.Font, s string) *text.Run
 	Join           func(f gfx.Font, text string, head *text.Run, glyphs int, tail *text.Run, x float32)
@@ -607,6 +608,10 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 	if u.animating || u.sliding {
 		u.semDirty = true
 	}
+	fx := u.Effect
+	if fx != nil && fx.Frag != "" {
+		dl.BeginLayer(gfx.R(0, 0, w, h))
+	}
 	u.paintRoot(dl, u.Root)
 	u.open = u.openDialogs(u.open[:0])
 	for i, d := range u.open {
@@ -637,11 +642,24 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 		u.markPaint(u.Banner)
 		u.paintTop(dl, u.Banner, u.lastTop[2])
 	}
+	if fx != nil && fx.Frag != "" {
+		dl.EndLayerShader(fx.ref(), fx.Animate)
+	}
 	u.lastTop = [3]Widget{nil, u.Overlay, u.Banner}
 	if b := u.bar(); b != nil {
 		u.lastTop[0] = b
 	}
 	u.prev = dl
+}
+
+func (u *UI) SetEffect(fx *Effect) {
+	toggled := (u.Effect == nil) != (fx == nil)
+	u.Effect = fx
+	if toggled {
+		u.InvalidateAll()
+		return
+	}
+	u.changed()
 }
 
 func (u *UI) paintTop(dl *gfx.DisplayList, w, last Widget) {

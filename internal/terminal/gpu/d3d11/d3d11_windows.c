@@ -430,8 +430,8 @@ static int windowTarget(dx_ctx *c, int w, int h) {
 
 static void bind(dx_ctx *c) {
 	// a texture still bound for sampling cannot also be the render target
-	ID3D11ShaderResourceView *none = NULL;
-	ID3D11DeviceContext_PSSetShaderResources(c->ctx, 0, 1, &none);
+	ID3D11ShaderResourceView *none[DX_MAX_TEX] = {0};
+	ID3D11DeviceContext_PSSetShaderResources(c->ctx, 0, DX_MAX_TEX, none);
 	ID3D11DeviceContext_OMSetRenderTargets(c->ctx, c->rtv ? 1 : 0, c->rtv ? &c->rtv : NULL, NULL);
 	D3D11_VIEWPORT vp = {0, 0, (float)c->tw, (float)c->th, 0, 1};
 	ID3D11DeviceContext_RSSetViewports(c->ctx, 1, &vp);
@@ -536,8 +536,8 @@ static int instances(dx_ctx *c, const void *p, UINT n) {
 	return (int)off;
 }
 
-void dx_draw(dx_ctx *c, dx_pipe *p, dx_tex *t, int nearest, const void *vub, int vlen, const void *fub, int flen,
-             const void *inst, int instBytes, int count) {
+void dx_draw(dx_ctx *c, dx_pipe *p, dx_tex **ts, const int *nearest, int ntex, const void *vub, int vlen,
+             const void *fub, int flen, const void *inst, int instBytes, int count) {
 	if (c->lost)
 		return;
 	if (!c->rtv)
@@ -554,9 +554,16 @@ void dx_draw(dx_ctx *c, dx_pipe *p, dx_tex *t, int nearest, const void *vub, int
 		upload(c, p->fcb, fub, flen < p->flen ? flen : p->flen);
 		ID3D11DeviceContext_PSSetConstantBuffers(x, 0, 1, &p->fcb);
 	}
-	ID3D11ShaderResourceView *srv = t ? t->srv : NULL;
-	ID3D11DeviceContext_PSSetShaderResources(x, 0, 1, &srv);
-	ID3D11DeviceContext_PSSetSamplers(x, 0, 1, nearest ? &c->nearest : &c->linear);
+	if (ntex > DX_MAX_TEX)
+		ntex = DX_MAX_TEX;
+	ID3D11ShaderResourceView *srv[DX_MAX_TEX] = {0};
+	ID3D11SamplerState *smp[DX_MAX_TEX];
+	for (int i = 0; i < DX_MAX_TEX; i++) {
+		srv[i] = i < ntex && ts[i] ? ts[i]->srv : NULL;
+		smp[i] = i < ntex && nearest[i] ? c->nearest : c->linear;
+	}
+	ID3D11DeviceContext_PSSetShaderResources(x, 0, DX_MAX_TEX, srv);
+	ID3D11DeviceContext_PSSetSamplers(x, 0, DX_MAX_TEX, smp);
 	if (p->instanced) {
 		if (count <= 0 || instBytes < count * INST_STRIDE)
 			return;

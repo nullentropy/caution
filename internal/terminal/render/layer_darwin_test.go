@@ -103,3 +103,34 @@ func TestLayerPixels(t *testing.T) {
 		last = got
 	}
 }
+
+func TestBlurEdge(t *testing.T) {
+	dev, err := metal.New(nil)
+	if err != nil {
+		t.Skip(err)
+	}
+	const W, H = 64, 64
+	r, err := New(dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := dev.NewTexture(W, H, gpu.Nearest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dl := &gfx.DisplayList{}
+	dl.BeginLayer(gfx.R(0, 0, W, H))
+	dl.Fill(gfx.R(0, 0, W, H), gfx.White, gfx.Corners{})
+	dl.EndLayerShader(gfx.ShaderRef{Frag: `vec4 effect(vec2 uv) { return blurred(uv); }`, Blur: 8}, false)
+	r.Render(dl, gfx.Black, Frame{ViewW: W, ViewH: H, DevW: W, DevH: H, Target: target})
+	pix, err := dev.ReadPixels(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range [][2]int{{0, 0}, {W - 1, 0}, {0, H - 1}, {W - 1, H - 1}, {W / 2, 0}} {
+		p := pix[(at[1]*W+at[0])*4:][:3]
+		if p[0] < 250 || p[1] < 250 || p[2] < 250 {
+			t.Errorf("a blur of a white window reads %v at %v, want white up to the edge", p, at)
+		}
+	}
+}

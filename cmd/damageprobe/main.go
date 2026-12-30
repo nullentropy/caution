@@ -33,6 +33,7 @@ type scene struct {
 	inner  *ui.Label
 	shadow *ui.Panel
 	fx     *ui.Panel
+	glow   *ui.Label
 	pane   *ui.ShaderPane
 	banner *ui.Label
 }
@@ -82,6 +83,15 @@ func build(sh *text.Shaper) *scene {
 	fxLabel := ui.NewLabel("inside the effect layer", gfx.NewFont(13, gfx.FontOpts{}), nil)
 	fxLabel.Frame = &gfx.Rect{X: 10, Y: 10, W: 180, H: 18}
 	s.fx.Add(fxLabel)
+
+	glow := ui.NewPanel()
+	glow.Frame = &gfx.Rect{X: 590, Y: 20, W: 90, H: 80}
+	glow.Bg = ui.Theme["panel"]
+	glow.Effect = &ui.Effect{Frag: "vec4 effect(vec2 uv) { return src(uv) + blurred(uv) * 1.5; }", Bleed: 16, Blur: 6}
+	root.Add(glow)
+	s.glow = ui.NewLabel("glow", gfx.NewFont(13, gfx.FontOpts{}), nil)
+	s.glow.Frame = &gfx.Rect{X: 8, Y: 8, W: 70, H: 18}
+	glow.Add(s.glow)
 
 	s.pane = ui.NewShaderPane()
 	s.pane.Frame = &gfx.Rect{X: 460, Y: 130, W: 200, H: 120}
@@ -162,6 +172,7 @@ func run() error {
 			l.Text = "inside the EFFECT layer"
 			l.InvalidateWidget()
 		}, false},
+		{"a label inside a bleeding, blurred effect", func() { s.glow.Text = "GLOW"; s.glow.InvalidateWidget() }, false},
 		{"the banner above the tree", func() { s.banner.Text = "banner CHANGED above everything"; s.banner.InvalidateWidget() }, false},
 		{"a shadow's blur grows past its widget", func() { s.shadow.DropShadow.Blur = 30; s.shadow.InvalidateWidget() }, false},
 		{"one row far down the list", func() { w := s.root.Base().Kids[12]; w.Base().Frame.X += 3; w.Base().InvalidateWidget() }, false},
@@ -173,6 +184,14 @@ func run() error {
 			ui.ApplyTheme(map[string]string{"bg": "#2a1020", "panel": "#3a2030", "panelAlt": "#452838", "ink": "#ffe8f0"})
 			s.u.InvalidateAll()
 		}, true},
+		{"the window effect turns on", func() {
+			s.u.SetEffect(&ui.Effect{Frag: "vec4 effect(vec2 uv) { return src(uv) * 0.9 + blurred(uv) * 0.2; }", Blur: 3})
+		}, true},
+		{"a label under the window effect (recomposites the window)", func() {
+			s.under.Text = "under the card, UNDER THE WINDOW"
+			s.under.InvalidateWidget()
+		}, true},
+		{"the window effect turns off", func() { s.u.SetEffect(nil) }, true},
 	}
 
 	t := float32(1.0)

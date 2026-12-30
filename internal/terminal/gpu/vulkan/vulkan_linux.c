@@ -25,7 +25,8 @@ struct vktex {
 
 struct vkpipe {
 	VkPipeline pipe;
-	int instanced, hasTex;
+	int instanced;
+	unsigned texMask;
 };
 
 enum { J_TEX, J_PIPE, J_BUF };
@@ -709,7 +710,7 @@ static VkResult mkpipeline(vkctx *c, VkShaderModule vs, VkShaderModule fs, int i
 }
 
 vkpipe *vk_pipeline(vkctx *c, const uint32_t *vs, int vwords, const uint32_t *fs, int fwords, int instanced,
-                    int hasTex, char **err) {
+                    unsigned texMask, char **err) {
 	if (c->lost) {
 		*err = strdup("vulkan: drawing stopped after a device error");
 		return NULL;
@@ -730,7 +731,7 @@ vkpipe *vk_pipeline(vkctx *c, const uint32_t *vs, int vwords, const uint32_t *fs
 	vkpipe *pp = calloc(1, sizeof *pp);
 	pp->pipe = p;
 	pp->instanced = instanced;
-	pp->hasTex = hasTex;
+	pp->texMask = texMask;
 	return pp;
 }
 
@@ -892,33 +893,39 @@ static void bind(vkctx *c, VkPipeline p) {
 	c->bound = p;
 }
 
-static VkWriteDescriptorSet texWrite(vktex *t, VkDescriptorImageInfo *ii, VkSampler s) {
+static VkWriteDescriptorSet texWrite(vktex *t, VkDescriptorImageInfo *ii, VkSampler s, int slot) {
 	*ii = (VkDescriptorImageInfo){s, t->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
 	return (VkWriteDescriptorSet){
 		.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-		.dstBinding = 2,
+		.dstBinding = (uint32_t)(2 + slot),
 		.descriptorCount = 1,
 		.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
 		.pImageInfo = ii,
 	};
 }
 
-void vk_draw(vkctx *c, vkpipe *p, vktex *t, const void *vub, int vlen, const void *fub, int flen, const void *inst,
-             int instBytes, int count) {
+void vk_draw(vkctx *c, vkpipe *p, vktex **ts, int ntex, const void *vub, int vlen, const void *fub, int flen,
+             const void *inst, int instBytes, int count) {
 	if (c->lost)
 		return;
 	if (p->instanced && (count <= 0 || instBytes <= 0))
 		return;
-	if (!t && p->hasTex)
-		t = c->dummy;
-	if (t && !sampled(c, t))
-		return;
+	if (ntex > VK_MAX_TEX)
+		ntex = VK_MAX_TEX;
+	vktex *t[VK_MAX_TEX] = {0};
+	for (int i = 0; i < ntex; i++) {
+		t[i] = ts[i];
+		if (!t[i] && (p->texMask & (1u << i)))
+			t[i] = c->dummy;
+		if (t[i] && !sampled(c, t[i]))
+			return;
+	}
 	if (!ensure_open(c))
 		return;
 	bind(c, p->pipe);
-	VkWriteDescriptorSet w[3];
+	VkWriteDescriptorSet w[2 + VK_MAX_TEX];
 	VkDescriptorBufferInfo bi[2];
-	VkDescriptorImageInfo ii;
+	VkDescriptorImageInfo ii[VK_MAX_TEX];
 	uint32_t n = 0;
 	const void *ub[2] = {vub, fub};
 	int ul[2] = {vlen, flen};
@@ -940,8 +947,9 @@ void vk_draw(vkctx *c, vkpipe *p, vktex *t, const void *vub, int vlen, const voi
 			.pBufferInfo = &bi[k],
 		};
 	}
-	if (t)
-		w[n++] = texWrite(t, &ii, t->nearest ? c->nearest : c->linear);
+	for (int i = 0; i < ntex; i++)
+		if (t[i])
+			w[n++] = texWrite(t[i], &ii[i], t[i]->nearest ? c->nearest : c->linear, i);
 	if (n > 0)
 		c->pushDescriptors(cb(c), VK_PIPELINE_BIND_POINT_GRAPHICS, c->layout, 0, n, w);
 	if (p->instanced) {
@@ -977,7 +985,7 @@ void vk_copy(vkctx *c, vktex *src) {
 	apply_scissor(c);
 	c->scissorOn = on;
 	VkDescriptorImageInfo ii;
-	VkWriteDescriptorSet w = texWrite(src, &ii, c->nearest);
+	VkWriteDescriptorSet w = texWrite(src, &ii, c->nearest, 0);
 	c->pushDescriptors(cb(c), VK_PIPELINE_BIND_POINT_GRAPHICS, c->layout, 0, 1, &w);
 	vkCmdDraw(cb(c), 4, 1, 0, 0);
 	apply_scissor(c);
@@ -1267,16 +1275,17 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
 		return NULL;
 	}
 
-	VkDescriptorSetLayoutBinding binds[3] = {
+	VkDescriptorSetLayoutBinding binds[2 + VK_MAX_TEX] = {
 		{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
 		{1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
-		{2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-		 NULL},
 	};
+	for (int i = 0; i < VK_MAX_TEX; i++)
+		binds[2 + i] = (VkDescriptorSetLayoutBinding){(uint32_t)(2 + i), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+		                                              VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
 	VkDescriptorSetLayoutCreateInfo dl = {
 		.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
 		.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR,
-		.bindingCount = 3,
+		.bindingCount = 2 + VK_MAX_TEX,
 		.pBindings = binds,
 	};
 	vkCreateDescriptorSetLayout(c->dev, &dl, NULL, &c->dsl);

@@ -45,6 +45,10 @@ type layerState struct {
 	dirty []gfx.Rect
 	fresh bool
 	frame uint64
+
+	blur      *pooledLayer
+	blurSigma float32
+	blurStale bool
 }
 
 type eraser interface{ Erase() bool }
@@ -75,6 +79,7 @@ type shaderState struct {
 	gen      uint32
 	resolved bool
 	content  bool
+	blur     bool
 
 	tex    gpu.Texture
 	rows   int
@@ -362,7 +367,7 @@ func (r *Renderer) paint(lo, hi int, t target, region *gfx.Rect, dpr float32) {
 			}
 			if st := r.layers[i]; st != nil && st.frame == r.frameNo && (region == nil || gfx.Overlaps(cmd.Rect, *region)) {
 				r.flushBatch(t, nil)
-				r.drawComposite(&cmds[span.End], st.t, t)
+				r.drawComposite(&cmds[span.End], st, t)
 			}
 			i = span.End
 		case gfx.CmdLayerEnd:
@@ -409,6 +414,8 @@ func (r *Renderer) update(begin int, dpr float32) {
 	dirty, fresh := st.dirty, st.fresh
 	st.dirty, st.fresh = nil, false
 	if !fresh && r.repaintLayer(st.t, begin, end, dirty, dpr) {
+		st.blurStale = st.blurStale || len(dirty) > 0
+		r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur, dpr)
 		return
 	}
 	whole := [1]gfx.Rect{rect}
@@ -417,6 +424,111 @@ func (r *Renderer) update(begin int, dpr float32) {
 	r.dev.Clear(0, 0, 0, 0)
 	r.paint(begin+1, end, st.t, nil, dpr)
 	r.flushBatch(st.t, nil)
+	st.blurStale = true
+	r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur, dpr)
+}
+
+func (r *Renderer) blurLayer(st *layerState, sigma, dpr float32) {
+	if sigma <= 0 {
+		r.dropBlur(st)
+		return
+	}
+	if st.blur != nil && !st.blurStale && st.blurSigma == sigma {
+		return
+	}
+	src := st.t
+	devSigma := sigma * float32(src.devW) / max(src.viewW, 1)
+	down := 1
+	for down < 32 && devSigma/float32(down) > blurLevelSigma {
+		down *= 2
+	}
+	var scratch []*pooledLayer
+	defer func() {
+		for _, p := range scratch {
+			r.releaseLayer(p)
+		}
+	}()
+	pass := func(from target, w, h int32, frag string, set func(gpu.Pipeline)) (target, bool) {
+		p, ok := r.scratchLayer(w, h)
+		if !ok {
+			return target{}, false
+		}
+		to := target{
+			tex: p.tex, originX: src.originX, originY: src.originY,
+			viewW: src.viewW, viewH: src.viewH, devW: w, devH: h,
+			flipY: r.dev.FlipY(true), pooled: p,
+		}
+		up := r.userProgram(frag, nil, nil, true, false)
+		if up == nil {
+			r.releaseLayer(p)
+			return target{}, false
+		}
+		r.bindTarget(to)
+		r.dev.Clear(0, 0, 0, 0)
+		r.setQuadUniforms(up, gfx.R(src.originX, src.originY, src.viewW, src.viewH), [4]float32{0, 0, 1, 1}, to)
+		if set != nil {
+			set(up.pipe)
+		}
+		r.dev.Draw(up.pipe, gpu.Textures{from.tex}, nil, 1)
+		return to, true
+	}
+	cur := src
+	for w, h, step := src.devW, src.devH, 1; step < down; step *= 2 {
+		w, h = max(1, (w+1)/2), max(1, (h+1)/2)
+		next, ok := pass(cur, w, h, passthroughFrag, nil)
+		if !ok {
+			r.dropBlur(st)
+			return
+		}
+		scratch = append(scratch, next.pooled)
+		cur = next
+	}
+	levelSigma := max(devSigma/float32(down), 0.5)
+	horiz, ok := pass(cur, cur.devW, cur.devH, blurFrag, func(p gpu.Pipeline) {
+		r.set(p, "u_step", 1/float32(cur.devW), 0)
+		r.set(p, "u_sigma", levelSigma)
+	})
+	if !ok {
+		r.dropBlur(st)
+		return
+	}
+	scratch = append(scratch, horiz.pooled)
+	vert, ok := pass(horiz, horiz.devW, horiz.devH, blurFrag, func(p gpu.Pipeline) {
+		r.set(p, "u_step", 0, 1/float32(horiz.devH))
+		r.set(p, "u_sigma", levelSigma)
+	})
+	if !ok {
+		r.dropBlur(st)
+		return
+	}
+	r.dropBlur(st)
+	st.blur, st.blurSigma, st.blurStale = vert.pooled, sigma, false
+	r.heldBytes += vert.pooled.bytes
+}
+
+func (r *Renderer) dropBlur(st *layerState) {
+	if st.blur == nil {
+		return
+	}
+	r.heldBytes -= st.blur.bytes
+	r.releaseLayer(st.blur)
+	st.blur = nil
+}
+
+func (r *Renderer) scratchLayer(w, h int32) (*pooledLayer, bool) {
+	key := layerKey{w, h}
+	if list := r.layerPool[key]; len(list) > 0 {
+		p := list[len(list)-1]
+		r.layerPool[key] = list[:len(list)-1]
+		r.poolBytes -= p.bytes
+		return p, true
+	}
+	tex, err := r.dev.NewTexture(int(w), int(h), gpu.Linear)
+	if err != nil {
+		r.fail(err)
+		return nil, false
+	}
+	return &pooledLayer{key: key, bytes: int(w) * int(h) * 4, tex: tex}, true
 }
 
 func (r *Renderer) repaintLayer(t target, begin, end int, dirty []gfx.Rect, dpr float32) bool {
@@ -485,9 +597,15 @@ func (r *Renderer) settleLayers() {
 	for r.heldBytes > maxPoolBytes {
 		oldest := -1
 		for begin, st := range r.layers {
+			if st.frame == r.frameNo {
+				continue
+			}
 			if oldest < 0 || st.frame < r.layers[oldest].frame {
 				oldest = begin
 			}
+		}
+		if oldest < 0 {
+			break
 		}
 		r.dropLayer(oldest)
 	}
@@ -496,6 +614,7 @@ func (r *Renderer) settleLayers() {
 
 func (r *Renderer) dropLayer(begin int) {
 	st := r.layers[begin]
+	r.dropBlur(st)
 	r.heldBytes -= st.t.pooled.bytes
 	r.releaseLayer(st.t.pooled)
 	delete(r.layers, begin)
@@ -729,7 +848,7 @@ func (r *Renderer) flushBatch(t target, tex gpu.Texture) {
 	if tex == nil {
 		tex = r.tex
 	}
-	r.dev.Draw(r.prog, tex, r.data[:r.count*floatsPerInstance], r.count)
+	r.dev.Draw(r.prog, gpu.Textures{tex}, r.data[:r.count*floatsPerInstance], r.count)
 	r.count = 0
 }
 
@@ -748,19 +867,9 @@ func (r *Renderer) acquireLayer(rect gfx.Rect, dpr float32) (target, bool) {
 	limit := float64(r.dev.MaxTextureSize())
 	devW := int32(math.Min(limit, math.Max(1, math.Round(float64(rect.W*dpr)))))
 	devH := int32(math.Min(limit, math.Max(1, math.Round(float64(rect.H*dpr)))))
-	key := layerKey{devW, devH}
-	var pooled *pooledLayer
-	if list := r.layerPool[key]; len(list) > 0 {
-		pooled = list[len(list)-1]
-		r.layerPool[key] = list[:len(list)-1]
-		r.poolBytes -= pooled.bytes
-	} else {
-		tex, err := r.dev.NewTexture(int(devW), int(devH), gpu.Linear)
-		if err != nil {
-			r.fail(err)
-			return target{}, false
-		}
-		pooled = &pooledLayer{key: key, bytes: int(devW) * int(devH) * 4, tex: tex}
+	pooled, ok := r.scratchLayer(devW, devH)
+	if !ok {
+		return target{}, false
 	}
 	return target{
 		tex: pooled.tex, originX: rect.X, originY: rect.Y,
@@ -829,25 +938,36 @@ func (r *Renderer) capLayerPool(limit int) {
 	}
 }
 
-func (r *Renderer) drawComposite(cmd *gfx.Cmd, layer, parent target) {
+func (r *Renderer) drawComposite(cmd *gfx.Cmd, st *layerState, parent target) {
 	sh := r.retained.ShaderOf(cmd)
-	up := r.program(sh, r.shaders[sh.Data], true)
+	blur := sh.Blur > 0
+	up := r.program(sh, r.shaders[sh.Data], true, blur)
 	if up == nil {
-		up = r.userProgram(passthroughFrag, nil, nil, true)
+		blur = false
+		up = r.userProgram(passthroughFrag, nil, nil, true, false)
 	}
 	if up == nil {
 		return
 	}
+	r.bindTarget(parent)
 	r.setQuadUniforms(up, cmd.Rect, [4]float32{0, 0, 1, 1}, parent)
 	r.set(up.pipe, "u_res", cmd.Rect.W, cmd.Rect.H)
+	r.set(up.pipe, "u_fxBleed", sh.Bleed)
 	r.setCustomUniforms(up, sh.Uniforms)
-	r.dev.Draw(up.pipe, layer.pooled.tex, nil, 1)
+	tex := gpu.Textures{st.t.pooled.tex}
+	if blur {
+		tex[1] = st.t.pooled.tex
+		if st.blur != nil {
+			tex[1] = st.blur.tex
+		}
+	}
+	r.dev.Draw(up.pipe, tex, nil, 1)
 }
 
 func (r *Renderer) drawShaderQuad(cmd *gfx.Cmd, t target) {
 	sh := r.retained.ShaderOf(cmd)
 	st := r.shaders[sh.Data]
-	up := r.program(sh, st, false)
+	up := r.program(sh, st, false, false)
 	if up == nil {
 		return
 	}
@@ -869,7 +989,7 @@ func (r *Renderer) drawShaderQuad(cmd *gfx.Cmd, t target) {
 	if sh.Clock != nil {
 		r.set(up.pipe, "u_clock", sh.Clock.Advance(r.time, sh.Uniforms[wire.URate], sh.Uniforms[wire.URateEase]))
 	}
-	r.dev.Draw(up.pipe, data, nil, 1)
+	r.dev.Draw(up.pipe, gpu.Textures{data}, nil, 1)
 }
 
 func (r *Renderer) setQuadUniforms(up *userProgram, rect gfx.Rect, uv [4]float32, t target) {
@@ -908,7 +1028,7 @@ func uniformNames(uniforms map[string]float32) []string {
 type layerKey struct{ w, h int32 }
 
 type progKey struct {
-	content             bool
+	content, blur       bool
 	names, arrays, frag string
 }
 
@@ -935,24 +1055,24 @@ func arrayNames(d *gfx.ShaderData) []string {
 	return names
 }
 
-func (r *Renderer) program(sh *gfx.ShaderRef, st *shaderState, content bool) *userProgram {
+func (r *Renderer) program(sh *gfx.ShaderRef, st *shaderState, content, blur bool) *userProgram {
 	if st == nil {
-		return r.userProgram(sh.Frag, sh.Uniforms, arrayNames(sh.Data), content)
+		return r.userProgram(sh.Frag, sh.Uniforms, arrayNames(sh.Data), content, blur)
 	}
-	if st.resolved && st.gen == r.progGen && st.shape == sh.Data.Shape && st.content == content && st.frag == sh.Frag {
+	if st.resolved && st.gen == r.progGen && st.shape == sh.Data.Shape && st.content == content && st.blur == blur && st.frag == sh.Frag {
 		if st.prog != nil {
 			r.progTick++
 			st.prog.used = r.progTick
 		}
 		return st.prog
 	}
-	st.prog = r.userProgram(sh.Frag, sh.Uniforms, arrayNames(sh.Data), content)
-	st.resolved, st.gen, st.shape, st.content, st.frag = true, r.progGen, sh.Data.Shape, content, sh.Frag
+	st.prog = r.userProgram(sh.Frag, sh.Uniforms, arrayNames(sh.Data), content, blur)
+	st.resolved, st.gen, st.shape, st.content, st.blur, st.frag = true, r.progGen, sh.Data.Shape, content, blur, sh.Frag
 	return st.prog
 }
 
-func (r *Renderer) userProgram(frag string, uniforms map[string]float32, arrays []string, withContent bool) *userProgram {
-	key := progKey{content: withContent, names: uniformSig(uniforms), arrays: strings.Join(arrays, ","), frag: frag}
+func (r *Renderer) userProgram(frag string, uniforms map[string]float32, arrays []string, withContent, blur bool) *userProgram {
+	key := progKey{content: withContent, blur: blur, names: uniformSig(uniforms), arrays: strings.Join(arrays, ","), frag: frag}
 	r.progTick++
 	if up, ok := r.userProgs[key]; ok {
 		if up != nil {
@@ -978,7 +1098,7 @@ func (r *Renderer) userProgram(frag string, uniforms map[string]float32, arrays 
 		r.progGen++
 	}
 	var up *userProgram
-	pipe, err := r.dev.NewPipeline(quadVertSrc, wrapUserFrag(frag, uniformNames(uniforms), arrays, withContent), false)
+	pipe, err := r.dev.NewPipeline(quadVertSrc, wrapUserFrag(frag, uniformNames(uniforms), arrays, withContent, blur), false)
 	if err != nil {
 		log.Println("caution: custom shader failed to compile:", err)
 	} else {

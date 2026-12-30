@@ -37,11 +37,13 @@ type Effect struct {
 	Frag     string
 	Uniforms map[string]float32
 	Animate  bool
+	Bleed    float32
+	Blur     float32
 	data     gfx.ShaderData
 }
 
-func (e *Effect) Update(frag string, uniforms map[string]float32, animate bool) bool {
-	if e.Frag == frag && e.Animate == animate && maps.Equal(e.Uniforms, uniforms) {
+func (e *Effect) Update(frag string, uniforms map[string]float32, animate bool, bleed, blur float32) bool {
+	if e.Frag == frag && e.Animate == animate && e.Bleed == bleed && e.Blur == blur && maps.Equal(e.Uniforms, uniforms) {
 		return false
 	}
 	if len(e.Uniforms) != len(uniforms) {
@@ -54,13 +56,22 @@ func (e *Effect) Update(frag string, uniforms map[string]float32, animate bool) 
 			}
 		}
 	}
-	e.Frag, e.Uniforms, e.Animate = frag, uniforms, animate
+	e.Frag, e.Uniforms, e.Animate, e.Bleed, e.Blur = frag, uniforms, animate, bleed, blur
 	e.data.Rev++
 	return true
 }
 
+func (e *Effect) SetUniforms(u map[string]float32) bool {
+	merged := maps.Clone(e.Uniforms)
+	if merged == nil {
+		merged = make(map[string]float32, len(u))
+	}
+	maps.Copy(merged, u)
+	return e.Update(e.Frag, merged, e.Animate, e.Bleed, e.Blur)
+}
+
 func (e *Effect) ref() gfx.ShaderRef {
-	return gfx.ShaderRef{Frag: e.Frag, Uniforms: e.Uniforms, FPS: e.Uniforms[wire.UFPS], Data: &e.data, Rev: e.data.Rev}
+	return gfx.ShaderRef{Frag: e.Frag, Uniforms: e.Uniforms, FPS: e.Uniforms[wire.UFPS], Data: &e.data, Rev: e.data.Rev, Bleed: e.Bleed, Blur: e.Blur}
 }
 
 type Key struct {
@@ -594,7 +605,7 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	}
 	fx := b.Effect
 	if fx != nil && fx.Frag != "" {
-		dl.BeginLayer(b.Bounds)
+		dl.BeginLayer(gfx.Inflate(b.Bounds, fx.Bleed))
 	}
 	if b.Disabled {
 		dl.BeginLayer(gfx.Inflate(b.Bounds, 4))
@@ -682,6 +693,9 @@ type hasVisualBounds interface{ visualBounds() gfx.Rect }
 
 func (b *Core) noteVisualBounds() {
 	e := gfx.Inflate(b.Bounds, cullMargin)
+	if fx := b.Effect; fx != nil && fx.Frag != "" && fx.Bleed > cullMargin {
+		e = gfx.Inflate(b.Bounds, fx.Bleed)
+	}
 	if p, ok := b.self.(hasVisualBounds); ok {
 		e = gfx.Union(e, p.visualBounds())
 	}

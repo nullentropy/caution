@@ -54,6 +54,7 @@ type Device struct {
 	scissor          *[4]int32
 	maxTex           int
 	restored         bool
+	bound            [gpu.MaxTextures]uint32
 }
 
 func New() *Device {
@@ -224,9 +225,11 @@ func (d *Device) NewPipeline(vert, frag string, instanced bool) (gpu.Pipeline, e
 		return nil, fmt.Errorf("program link failed: %s", strings.TrimRight(infoLog, "\x00"))
 	}
 	p := &pipeline{prog: prog, locs: map[string]int32{}, instanced: instanced}
-	if loc := glx.GetUniformLocation(prog, glx.Str("u_tex\x00")); loc >= 0 {
-		glx.UseProgram(prog)
-		glx.Uniform1i(loc, 0)
+	for slot := range gpu.MaxTextures {
+		if loc := glx.GetUniformLocation(prog, glx.Str(gpu.SamplerName(slot)+"\x00")); loc >= 0 {
+			glx.UseProgram(prog)
+			glx.Uniform1i(loc, int32(slot))
+		}
 	}
 	return p, nil
 }
@@ -275,12 +278,27 @@ func (d *Device) Erase() bool {
 	return true
 }
 
-func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int) {
+func (d *Device) Draw(p gpu.Pipeline, tex gpu.Textures, inst []float32, count int) {
 	pp := p.(*pipeline)
 	glx.UseProgram(pp.prog)
-	if tex != nil {
+	if tex[0] != nil {
 		glx.ActiveTexture(glx.TEXTURE0)
-		glx.BindTexture(glx.TEXTURE_2D, tex.(*texture).id)
+		glx.BindTexture(glx.TEXTURE_2D, tex[0].(*texture).id)
+	}
+	// a stale texture left on a higher unit can be the current target, which WebGL refuses as a feedback loop
+	for slot := 1; slot < gpu.MaxTextures; slot++ {
+		var id uint32
+		if tex[slot] != nil {
+			id = tex[slot].(*texture).id
+		}
+		if id != 0 || d.bound[slot] != 0 {
+			glx.ActiveTexture(glx.TEXTURE0 + uint32(slot))
+			glx.BindTexture(glx.TEXTURE_2D, id)
+			d.bound[slot] = id
+		}
+	}
+	if d.bound != [gpu.MaxTextures]uint32{} {
+		glx.ActiveTexture(glx.TEXTURE0)
 	}
 	if !pp.instanced {
 		glx.BindVertexArray(d.quadVao)

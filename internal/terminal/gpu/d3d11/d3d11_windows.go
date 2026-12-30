@@ -38,6 +38,9 @@ type Device struct {
 	target  *texture
 	tw, th  int
 	scissor *[4]int32
+	// on the device so Draw's cgo call does not allocate
+	drawTex     [gpu.MaxTextures]*C.dx_tex
+	drawNearest [gpu.MaxTextures]C.int
 }
 
 func New(hwnd unsafe.Pointer) (*Device, error) {
@@ -173,15 +176,18 @@ func (d *Device) SetScissor(r *[4]int32) {
 	d.applyScissor()
 }
 
-func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int) {
+func (d *Device) Draw(p gpu.Pipeline, tex gpu.Textures, inst []float32, count int) {
 	pp := p.(*pipeline)
-	var ptr *C.dx_tex
-	nearest := C.int(0)
-	if tex != nil {
-		tt := tex.(*texture)
-		ptr = tt.handle
+	ptrs, nearest := &d.drawTex, &d.drawNearest
+	for i, t := range tex {
+		ptrs[i], nearest[i] = nil, 0
+		if t == nil {
+			continue
+		}
+		tt := t.(*texture)
+		ptrs[i] = tt.handle
 		if tt.nearest {
-			nearest = 1
+			nearest[i] = 1
 		}
 	}
 	var vub, fub, ip unsafe.Pointer
@@ -197,7 +203,7 @@ func (d *Device) Draw(p gpu.Pipeline, tex gpu.Texture, inst []float32, count int
 		}
 		ip = unsafe.Pointer(&inst[0])
 	}
-	C.dx_draw(d.ctx, pp.handle, ptr, nearest, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)),
+	C.dx_draw(d.ctx, pp.handle, &ptrs[0], &nearest[0], gpu.MaxTextures, vub, C.int(len(pp.u.Vert)), fub, C.int(len(pp.u.Frag)),
 		ip, C.int(len(inst)*4), C.int(count))
 	runtime.KeepAlive(inst)
 }
