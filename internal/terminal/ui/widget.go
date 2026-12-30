@@ -978,6 +978,7 @@ func layoutSubtree(c Widget) {
 	var est int
 	if u != nil {
 		if !u.layoutAll && b.laidOut && !b.layoutDirty && b.laidOutAt == b.Bounds && !b.due(u) {
+			u.estimates += boolInt(b.approx)
 			b.usedEst = false
 			return
 		}
