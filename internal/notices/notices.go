@@ -308,7 +308,7 @@ func Write(w io.Writer, builds ...*Build) error {
 	return nil
 }
 
-var licenseNames = []string{"LICENSE", "LICENSE.txt", "LICENSE.md", "LICENCE", "COPYING", "NOTICE", "NOTICE.txt", "NOTICE.md"}
+var licenseNames = []string{"LICENSE", "LICENSE.txt", "LICENSE.md", "LICENCE", "UNLICENSE", "UNLICENSE.txt", "UNLICENSE.md", "COPYING", "NOTICE", "NOTICE.txt", "NOTICE.md"}
 
 func moduleLicense(m Module, pkgDirs []string) (string, error) {
 	parts, err := licenseParts(m, pkgDirs)
