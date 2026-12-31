@@ -600,9 +600,10 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 		barH = MenubarH()
 	}
 	u.unshift()
-	u.Root.Base().UI = u
-	u.Root.Base().Bounds = gfx.R(0, barH, w, h-barH)
-	layoutSubtree(u.Root)
+	rb := u.Root.Base()
+	rb.UI = u
+	rb.Bounds = gfx.R(0, barH, w, h-barH)
+	layoutSubtree(u.Root, rb)
 	u.rehover()
 	u.animGeometry(dl)
 	if u.animating || u.sliding {
@@ -629,16 +630,18 @@ func (u *UI) BuildFrame(dl *gfx.DisplayList, w, h float32) {
 		u.paintTop(dl, u.Menubar, u.lastTop[0])
 	}
 	if u.Overlay != nil {
-		u.Overlay.Base().UI = u
-		layoutSubtree(u.Overlay)
+		ob := u.Overlay.Base()
+		ob.UI = u
+		layoutSubtree(u.Overlay, ob)
 		u.markPaint(u.Overlay)
 		u.paintTop(dl, u.Overlay, u.lastTop[1])
 	}
 	u.paintTip(dl, w, h)
 	if u.Banner != nil {
-		u.Banner.Base().UI = u
-		u.Banner.Base().Bounds = gfx.R(0, 0, w, h)
-		layoutSubtree(u.Banner)
+		bb := u.Banner.Base()
+		bb.UI = u
+		bb.Bounds = gfx.R(0, 0, w, h)
+		layoutSubtree(u.Banner, bb)
 		u.markPaint(u.Banner)
 		u.paintTop(dl, u.Banner, u.lastTop[2])
 	}

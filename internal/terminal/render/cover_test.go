@@ -77,9 +77,9 @@ func TestCover(t *testing.T) {
 		c.build(dl)
 		var plan gfx.DamagePlan
 		plan.Plan(dl, view)
-		box := boxOf(view, c.dpr, c.dpr)
+		box := boxOf(view, 0, 0, c.dpr, c.dpr)
 		if c.region != nil {
-			box = boxOf(*c.region, c.dpr, c.dpr)
+			box = boxOf(*c.region, 0, 0, c.dpr, c.dpr)
 		}
 		from, clear := coverOf(dl, plan.Layers, c.region, box, c.dpr, c.dpr, bg)
 		if from != c.from || clear != c.clear {

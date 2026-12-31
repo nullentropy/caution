@@ -17,31 +17,31 @@ import (
 type MountFunc func(s *Session) Node
 
 type Session struct {
-	sid     int
-	token   string
-	conn    *websocket.Conn
-	conns   chan adoptedConn
-	nodes   map[int]*Base
-	root    *Base
-	nextID  int
-	seq     int
-	ops     []any
-	sets    []setOp
-	setKeys props
-	patch   patchWriter
-	upMu    sync.Mutex
-	updates []func()
-	wake    chan struct{}
-	done    chan struct{}
-	closing chan struct{}
-	closed  sync.Once
-	grace   time.Duration
-	mounted bool
-	theme   map[string]string
-	metrics map[string]float64
-	title   string
-	motion  Motion
-	effect  map[string]any
+	sid        int
+	token      string
+	conn       *websocket.Conn
+	conns      chan adoptedConn
+	nodes      map[int]*Base
+	root       *Base
+	nextID     int
+	seq        int
+	ops        []any
+	sets       []setOp
+	mergedSlab props
+	patch      patchWriter
+	upMu       sync.Mutex
+	updates    []func()
+	wake       chan struct{}
+	done       chan struct{}
+	closing    chan struct{}
+	closed     sync.Once
+	grace      time.Duration
+	mounted    bool
+	theme      map[string]string
+	metrics    map[string]float64
+	title      string
+	motion     Motion
+	effect     map[string]any
 
 	menu         []any
 	menuHandlers map[int]func()

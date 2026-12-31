@@ -7,15 +7,14 @@ import (
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 )
 
-func heightOr(c Widget, w float32) float32 {
-	cb := c.Base()
+func heightOr(c Widget, cb *Core, w float32) float32 {
 	if cb.Height != nil {
 		return *cb.Height
 	}
-	if h, ok := heightFor(c, max(0, w)); ok {
+	if h, ok := heightFor(c, cb, max(0, w)); ok {
 		return h
 	}
-	return sizeOf(c).H
+	return sizeOf(c, cb).H
 }
 
 func heightAt(c Widget, w, fallback float32) float32 {
@@ -23,7 +22,7 @@ func heightAt(c Widget, w, fallback float32) float32 {
 	if cb.Height != nil {
 		return *cb.Height
 	}
-	if h, ok := heightFor(c, max(0, w)); ok {
+	if h, ok := heightFor(c, cb, max(0, w)); ok {
 		return h
 	}
 	return fallback
@@ -42,7 +41,7 @@ func (d *Dock) LayoutChildren() {
 	rem := gfx.Inset(d.Bounds, d.Padding)
 	for _, c := range d.Kids {
 		cb := c.Base()
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		var b gfx.Rect
 		switch cb.Dock {
 		case "top":
@@ -67,7 +66,7 @@ func (d *Dock) LayoutChildren() {
 			b = rem
 		}
 		cb.Bounds = b
-		layoutSubtree(c)
+		layoutSubtree(c, cb)
 	}
 }
 
@@ -89,13 +88,15 @@ const (
 
 type Stack struct {
 	Core
-	Axis    Axis
-	Padding float32
-	Spacing float32
-	Align   Align
-	mains   []float32
-	trial   []float32
-	laid    *stackLaid
+	Axis         Axis
+	Padding      float32
+	Spacing      float32
+	Align        Align
+	mains        []float32
+	trial        []float32
+	weights      []float32
+	trialWeights []float32
+	laid         *stackLaid
 }
 
 const notFill = -1
@@ -112,12 +113,11 @@ type stackLaid struct {
 	weights []float32
 }
 
-func (s *Stack) weight(c Widget) float32 {
-	cb := c.Base()
+func (s *Stack) weight(c Widget, cb *Core) float32 {
 	switch ss := cb.StackSize; {
 	case ss.Kind == SizeFill:
 		return ss.Weight
-	case ss.Kind == SizeFixed || !fills(c):
+	case ss.Kind == SizeFixed || !fills(c, cb):
 		return notFill
 	case s.Axis == AxisV && cb.Height == nil, s.Axis == AxisH && cb.Width == nil:
 		return 1
@@ -125,17 +125,12 @@ func (s *Stack) weight(c Widget) float32 {
 	return notFill
 }
 
-func (s *Stack) spans(c Widget) bool {
-	cb := c.Base()
-	return fills(c) && (s.Axis == AxisV && cb.Width == nil || s.Axis == AxisH && cb.Height == nil)
+func (s *Stack) spans(c Widget, cb *Core) bool {
+	return fills(c, cb) && (s.Axis == AxisV && cb.Width == nil || s.Axis == AxisH && cb.Height == nil)
 }
 
-func fills(c Widget) bool {
-	switch c.(type) {
-	case *ScrollView, *TableView, *ShaderPane:
-		return c.Base().Anchors == nil
-	}
-	return false
+func fills(c Widget, cb *Core) bool {
+	return capsOf(c, cb)&capFills != 0 && cb.Anchors == nil
 }
 
 func (s *Stack) gaps() float32 {
@@ -162,11 +157,12 @@ func (s *Stack) IntrinsicSize() Size {
 	main := s.gaps()
 	var cross float32
 	for _, c := range s.Kids {
-		if c.Base().modal {
+		cb := c.Base()
+		if cb.modal {
 			continue
 		}
-		sz := sizeOf(c)
-		ss := c.Base().StackSize
+		sz := sizeOf(c, cb)
+		ss := cb.StackSize
 		if ss.Kind == SizeFixed {
 			main += ss.Px
 		} else if s.Axis == AxisH {
@@ -204,34 +200,35 @@ func (s *Stack) HeightForWidth(w float32) (float32, bool) {
 	if s.Axis == AxisV {
 		h = s.gaps()
 		for _, c := range s.Kids {
-			if c.Base().modal {
+			cb := c.Base()
+			if cb.modal {
 				continue
 			}
-			if ss := c.Base().StackSize; ss.Kind == SizeFixed {
+			if ss := cb.StackSize; ss.Kind == SizeFixed {
 				h += ss.Px
 				continue
 			}
-			h += heightOr(c, s.childWidth(c, inner))
+			h += heightOr(c, cb, s.childWidth(c, cb, inner))
 		}
 	} else {
-		mains := s.mainSizes(&s.trial, inner, 0)
+		mains, _, _, _ := s.mainSizes(&s.trial, &s.trialWeights, inner, 0)
 		for i, c := range s.Kids {
-			h = max(h, heightOr(c, mains[i]))
+			h = max(h, heightOr(c, c.Base(), mains[i]))
 		}
 	}
 	return h + s.Padding*2, true
 }
 
-func (s *Stack) mainOf(c Widget, crossAvail float32) float32 {
-	switch ss := c.Base().StackSize; {
-	case c.Base().modal:
+func (s *Stack) mainOf(c Widget, cb *Core, crossAvail float32) float32 {
+	switch ss := cb.StackSize; {
+	case cb.modal:
 		return 0
 	case ss.Kind == SizeFixed:
 		return ss.Px
 	case s.Axis == AxisV:
-		return heightOr(c, s.childWidth(c, crossAvail))
+		return heightOr(c, cb, s.childWidth(c, cb, crossAvail))
 	}
-	return sizeOf(c).W
+	return sizeOf(c, cb).W
 }
 
 func (s *Stack) unchanged(crossAvail float32) bool {
@@ -244,10 +241,10 @@ func (s *Stack) unchanged(crossAvail float32) bool {
 	for _, c := range t.touched {
 		cb := c.Base()
 		i := int(cb.kidIdx)
-		if i >= len(s.Kids) || s.Kids[i] != c || s.weight(c) != l.weights[i] {
+		if i >= len(s.Kids) || s.Kids[i] != c || s.weight(c, cb) != l.weights[i] {
 			return false
 		}
-		if l.weights[i] == notFill && s.mainOf(c, crossAvail) != s.mains[i] {
+		if l.weights[i] == notFill && s.mainOf(c, cb, crossAvail) != s.mains[i] {
 			return false
 		}
 	}
@@ -256,7 +253,7 @@ func (s *Stack) unchanged(crossAvail float32) bool {
 	}
 	lo, hi := s.windowed()
 	for i, c := range s.Kids[lo:hi] {
-		if i += lo; c.Base().due(u) && l.weights[i] == notFill && s.mainOf(c, crossAvail) != s.mains[i] {
+		if cb := c.Base(); cb.due(u) && l.weights[i+lo] == notFill && s.mainOf(c, cb, crossAvail) != s.mains[i+lo] {
 			return false
 		}
 	}
@@ -274,10 +271,10 @@ func (s *Stack) shifted(crossAvail float32) (d float32, from int, ok bool) {
 	for _, c := range t.touched {
 		cb := c.Base()
 		i := int(cb.kidIdx)
-		if i >= len(s.Kids) || s.Kids[i] != c || cb.modal || s.weight(c) != notFill {
+		if i >= len(s.Kids) || s.Kids[i] != c || cb.modal || s.weight(c, cb) != notFill {
 			return 0, 0, false
 		}
-		if m := s.mainOf(c, crossAvail); m != s.mains[i] {
+		if m := s.mainOf(c, cb, crossAvail); m != s.mains[i] {
 			// a zero main may be a kid that was modal, which also changes the gaps
 			if s.mains[i] == 0 {
 				return 0, 0, false
@@ -289,7 +286,7 @@ func (s *Stack) shifted(crossAvail float32) (d float32, from int, ok bool) {
 	if l.est {
 		lo, hi := s.windowed()
 		for i, c := range s.Kids[lo:hi] {
-			if i += lo; c.Base().due(u) && s.mainOf(c, crossAvail) != s.mains[i] {
+			if cb := c.Base(); cb.due(u) && s.mainOf(c, cb, crossAvail) != s.mains[i+lo] {
 				return 0, 0, false
 			}
 		}
@@ -313,35 +310,55 @@ func (s *Stack) windowed() (lo, hi int) {
 	return lo, max(lo, hi)
 }
 
-func (s *Stack) childWidth(c Widget, crossAvail float32) float32 {
-	if s.Align == AlignStretch || s.spans(c) {
+func (s *Stack) childWidth(c Widget, cb *Core, crossAvail float32) float32 {
+	if s.Align == AlignStretch || s.spans(c, cb) {
 		return crossAvail
 	}
-	return min(sizeOf(c).W, crossAvail)
+	return min(sizeOf(c, cb).W, crossAvail)
 }
 
-func (s *Stack) mainSizes(buf *[]float32, mainAvail, crossAvail float32) []float32 {
-	used := s.gaps()
+func (s *Stack) mainSizes(buf, wbuf *[]float32, mainAvail, crossAvail float32) (mains []float32, gaps, sum float32, weighted bool) {
+	n := len(s.Kids)
+	*buf = slices.Grow((*buf)[:0], n)[:n]
+	*wbuf = slices.Grow((*wbuf)[:0], n)[:n]
+	mains, weights := *buf, *wbuf
 	var weightSum float32
-	*buf = slices.Grow((*buf)[:0], len(s.Kids))[:len(s.Kids)]
-	mains := *buf
-	clear(mains)
+	vis, fill := 0, false
 	for i, c := range s.Kids {
-		if w := s.weight(c); w != notFill && !c.Base().modal {
-			weightSum += w
-			continue
+		cb := c.Base()
+		w := s.weight(c, cb)
+		weights[i] = w
+		weighted = weighted || w != notFill
+		var m float32
+		if !cb.modal {
+			vis++
+			if w != notFill {
+				weightSum += w
+				fill = true
+			} else {
+				m = s.mainOf(c, cb, crossAvail)
+			}
 		}
-		m := s.mainOf(c, crossAvail)
 		mains[i] = m
+		sum += m
+	}
+	gaps = s.Spacing * float32(max(0, vis-1))
+	if !fill || weightSum <= 0 {
+		return mains, gaps, sum, weighted
+	}
+	used := gaps
+	for _, m := range mains {
 		used += m
 	}
 	leftover := max(0, mainAvail-used)
+	sum = 0
 	for i, c := range s.Kids {
-		if w := s.weight(c); w != notFill && !c.Base().modal && weightSum > 0 {
+		if w := weights[i]; w != notFill && !c.Base().modal {
 			mains[i] = leftover * w / weightSum
 		}
+		sum += mains[i]
 	}
-	return mains
+	return mains, gaps, sum, weighted
 }
 
 func (s *Stack) LayoutChildren() {
@@ -385,7 +402,7 @@ func (s *Stack) LayoutChildren() {
 	if u != nil {
 		est = u.estimates
 	}
-	mains := s.mainSizes(&s.mains, mainAvail, crossAvail)
+	mains, gaps, sum, weighted := s.mainSizes(&s.mains, &s.weights, mainAvail, crossAvail)
 
 	pos := r.X
 	if s.Axis == AxisV {
@@ -394,7 +411,7 @@ func (s *Stack) LayoutChildren() {
 	for i, c := range s.Kids {
 		cb := c.Base()
 		cb.kidIdx = int32(i)
-		s.place(c, r, pos, mains[i], crossAvail)
+		s.place(c, cb, r, pos, mains[i], crossAvail)
 		if !cb.modal {
 			pos += mains[i] + s.Spacing
 		}
@@ -409,15 +426,9 @@ func (s *Stack) LayoutChildren() {
 		s.laid = l
 	}
 	l.in, l.spacing, l.align, l.axis, l.epoch = r, s.Spacing, s.Align, s.Axis, u.measureEpoch
-	l.weights = slices.Grow(l.weights[:0], len(s.Kids))[:len(s.Kids)]
-	l.summed = true
-	var sum float32
-	for i, c := range s.Kids {
-		l.weights[i] = s.weight(c)
-		l.summed = l.summed && l.weights[i] == notFill
-		sum += mains[i]
-	}
-	l.height = sum + s.gaps() + s.Padding*2
+	l.weights = append(l.weights[:0], s.weights...)
+	l.summed = !weighted
+	l.height = sum + gaps + s.Padding*2
 	l.est = u.estimates != est
 	t.laid = true
 }
@@ -437,7 +448,7 @@ func (s *Stack) reflow(l *stackLaid, r gfx.Rect, crossAvail, d float32, from int
 		if i := int(cb.kidIdx); i < from {
 			s.replace(c, r, crossAvail)
 		} else {
-			s.mains[i] = s.mainOf(c, crossAvail)
+			s.mains[i] = s.mainOf(c, cb, crossAvail)
 		}
 	}
 	if from < len(s.Kids) {
@@ -448,8 +459,9 @@ func (s *Stack) reflow(l *stackLaid, r gfx.Rect, crossAvail, d float32, from int
 		}
 		for i, c := range s.Kids[from:] {
 			i += from
-			s.place(c, r, pos, s.mains[i], crossAvail)
-			if !c.Base().modal {
+			cb := c.Base()
+			s.place(c, cb, r, pos, s.mains[i], crossAvail)
+			if !cb.modal {
 				pos += s.mains[i] + s.Spacing
 			}
 		}
@@ -477,15 +489,15 @@ func (s *Stack) replace(c Widget, r gfx.Rect, crossAvail float32) {
 	if s.Axis == AxisV {
 		pos = cb.Bounds.Y
 	}
-	s.place(c, r, pos, s.mains[cb.kidIdx], crossAvail)
+	s.place(c, cb, r, pos, s.mains[cb.kidIdx], crossAvail)
 }
 
-func (s *Stack) place(c Widget, r gfx.Rect, pos, main, crossAvail float32) {
+func (s *Stack) place(c Widget, cb *Core, r gfx.Rect, pos, main, crossAvail float32) {
 	cross := crossAvail
-	if s.Align != AlignStretch && !s.spans(c) {
-		crossNat := sizeOf(c).W
+	if s.Align != AlignStretch && !s.spans(c, cb) {
+		crossNat := sizeOf(c, cb).W
 		if s.Axis == AxisH {
-			crossNat = heightOr(c, main)
+			crossNat = heightOr(c, cb, main)
 		}
 		cross = min(crossNat, crossAvail)
 	}
@@ -500,11 +512,11 @@ func (s *Stack) place(c Widget, r gfx.Rect, pos, main, crossAvail float32) {
 		crossPos += crossAvail - cross
 	}
 	if s.Axis == AxisH {
-		c.Base().Bounds = gfx.R(pos, crossPos, main, cross)
+		cb.Bounds = gfx.R(pos, crossPos, main, cross)
 	} else {
-		c.Base().Bounds = gfx.R(crossPos, pos, cross, main)
+		cb.Bounds = gfx.R(crossPos, pos, cross, main)
 	}
-	layoutSubtree(c)
+	layoutSubtree(c, cb)
 }
 
 type Flow struct {
@@ -537,7 +549,8 @@ func (f *Flow) rows(avail float32) ([]flowRow, []float32) {
 	rows := f.rowBuf[:0]
 	x := float32(0)
 	for i, c := range f.Kids {
-		w := min(sizeOf(c).W, avail)
+		cb := c.Base()
+		w := min(sizeOf(c, cb).W, avail)
 		ws[i] = w
 		if len(rows) == 0 || x > 0 && x+f.Gap+w > avail {
 			rows = append(rows, flowRow{start: i})
@@ -547,7 +560,7 @@ func (f *Flow) rows(avail float32) ([]flowRow, []float32) {
 		}
 		r := &rows[len(rows)-1]
 		r.end = i + 1
-		r.h = max(r.h, heightAt(c, w, sizeOf(c).H))
+		r.h = max(r.h, heightAt(c, w, sizeOf(c, cb).H))
 	}
 	f.rowBuf = rows
 	return rows, ws
@@ -558,7 +571,7 @@ func (f *Flow) IntrinsicSize() Size {
 	w := f.Gap * float32(max(0, len(f.Kids)-1))
 	var h float32
 	for _, c := range f.Kids {
-		sz := sizeOf(c)
+		sz := sizeOf(c, c.Base())
 		w += sz.W
 		h = max(h, sz.H)
 	}
@@ -584,7 +597,8 @@ func (f *Flow) LayoutChildren() {
 		x := r.X
 		for i := row.start; i < row.end; i++ {
 			c := f.Kids[i]
-			h := heightAt(c, ws[i], sizeOf(c).H)
+			cb := c.Base()
+			h := heightAt(c, ws[i], sizeOf(c, cb).H)
 			top := y
 			switch f.Align {
 			case AlignCenter:
@@ -594,9 +608,9 @@ func (f *Flow) LayoutChildren() {
 			case AlignStretch:
 				h = row.h
 			}
-			c.Base().Bounds = gfx.R(x, top, ws[i], h)
+			cb.Bounds = gfx.R(x, top, ws[i], h)
 			x += ws[i] + f.Gap
-			layoutSubtree(c)
+			layoutSubtree(c, cb)
 		}
 		y += row.h + f.rowGap()
 	}
@@ -976,9 +990,9 @@ func (sv *ScrollView) extent(width float32) (extent, extentW float32) {
 				top = *a.Top
 			}
 			if a != nil && a.Left != nil && a.Right != nil {
-				h = heightOr(c, width-*a.Left-*a.Right)
+				h = heightOr(c, cb, width-*a.Left-*a.Right)
 			} else {
-				h = heightOr(c, sizeOf(c).W)
+				h = heightOr(c, cb, sizeOf(c, cb).W)
 			}
 		}
 		extent = max(extent, top+h)
@@ -988,7 +1002,7 @@ func (sv *ScrollView) extent(width float32) (extent, extentW float32) {
 		} else {
 			a := cb.Anchors
 			if a == nil || a.Right == nil {
-				w = sizeOf(c).W
+				w = sizeOf(c, cb).W
 			}
 			if a != nil && a.Left != nil {
 				left = *a.Left

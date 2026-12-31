@@ -361,7 +361,7 @@ func (r *Renderer) sceneMatches(fr Frame) bool {
 		s.viewW == fr.ViewW && s.viewH == fr.ViewH
 }
 
-func (r *Renderer) paint(lo, hi, from int, t target, region *gfx.Rect, dpr float32) {
+func (r *Renderer) paint(lo, hi, firstVisible int, t target, region *gfx.Rect, dpr float32) {
 	cmds := r.retained.Cmds
 	for i := lo; i < hi; i++ {
 		cmd := &cmds[i]
@@ -372,8 +372,8 @@ func (r *Renderer) paint(lo, hi, from int, t target, region *gfx.Rect, dpr float
 				continue
 			}
 			if st := r.layers[i]; st != nil && st.frame == r.frameNo && (region == nil || gfx.Overlaps(cmd.Rect, *region)) {
-				if i < from {
-					r.hidden(&cmds[span.End])
+				if i < firstVisible {
+					r.prepareCovered(&cmds[span.End])
 				} else {
 					r.flushBatch(t, nil)
 					r.drawComposite(&cmds[span.End], st, t)
@@ -385,8 +385,8 @@ func (r *Renderer) paint(lo, hi, from int, t target, region *gfx.Rect, dpr float
 			if region != nil && !gfx.Overlaps(gfx.PaintedBounds(r.retained, cmd), *region) {
 				continue
 			}
-			if i < from {
-				r.hidden(cmd)
+			if i < firstVisible {
+				r.prepareCovered(cmd)
 			} else {
 				r.emitCmd(cmd, t, dpr)
 			}
@@ -584,12 +584,7 @@ func (r *Renderer) scissorOf(t target, d gfx.Rect) ([4]int32, bool) {
 
 func pixelsOf(t target, d gfx.Rect) (pxBox, bool) {
 	sx, sy := float32(t.devW)/t.viewW, float32(t.devH)/t.viewH
-	b := pxBox{
-		max(0, int32(math.Floor(float64((d.X-t.originX)*sx)))),
-		max(0, int32(math.Floor(float64((d.Y-t.originY)*sy)))),
-		min(t.devW, int32(math.Ceil(float64((d.X+d.W-t.originX)*sx)))),
-		min(t.devH, int32(math.Ceil(float64((d.Y+d.H-t.originY)*sy)))),
-	}
+	b := boxOf(d, t.originX, t.originY, sx, sy).intersect(pxBox{0, 0, t.devW, t.devH})
 	return b, !b.empty()
 }
 

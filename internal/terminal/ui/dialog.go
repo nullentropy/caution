@@ -46,7 +46,7 @@ func (d *Dialog) cover() {
 		d.Bounds = win
 		return
 	}
-	d.Bounds = placeIn(d, win)
+	d.Bounds = placeIn(d, &d.Core, win)
 }
 
 func (d *Dialog) cardRect() gfx.Rect {
@@ -65,7 +65,7 @@ func (d *Dialog) contentH() float32 {
 		if a == nil || (a.Top == nil) == (a.Bottom == nil) {
 			continue
 		}
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		w, h := sz.W, sz.H
 		switch {
 		case a.Left != nil && a.Right != nil:
@@ -76,7 +76,7 @@ func (d *Dialog) contentH() float32 {
 			w = min(w, d.CardW-*a.Right)
 		}
 		if cb.Height == nil {
-			if hh, ok := heightFor(c, max(0, w)); ok {
+			if hh, ok := heightFor(c, cb, max(0, w)); ok {
 				h = hh
 			}
 		}

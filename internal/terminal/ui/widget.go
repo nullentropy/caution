@@ -157,6 +157,7 @@ type Core struct {
 	modal       bool
 	revealTries uint8
 	hfwAt       uint8
+	caps        uint8
 
 	prevX, prevY float32
 	motion       *motion
@@ -369,6 +370,38 @@ type estimator interface {
 	estimateHeight(w float32) (float32, bool)
 }
 
+const (
+	capKnown uint8 = 1 << iota
+	capFills
+	capDialog
+	capStack
+	capEstimator
+	capVolatile
+)
+
+func capsOf(c Widget, b *Core) uint8 {
+	if b.caps != 0 {
+		return b.caps
+	}
+	k := capKnown
+	switch c.(type) {
+	case *ScrollView, *TableView, *ShaderPane:
+		k |= capFills
+	case *Dialog:
+		k |= capDialog
+	case *Stack:
+		k |= capStack
+	}
+	if _, ok := c.(estimator); ok {
+		k |= capEstimator
+	}
+	if _, ok := c.(volatileSize); ok {
+		k |= capVolatile
+	}
+	b.caps = k
+	return k
+}
+
 func (b *Core) sizeKeyed(u *UI) bool {
 	ep := u.measureEpoch
 	if b.sizeUI == u && b.sizeEp == ep {
@@ -378,25 +411,24 @@ func (b *Core) sizeKeyed(u *UI) bool {
 	return false
 }
 
-func measuring(c Widget) (u *UI, mark int) {
-	u = c.Base().UI
+func measuring(b *Core, caps uint8) (u *UI, mark int) {
+	u = b.UI
 	if u == nil {
 		return nil, 0
 	}
-	if _, ok := c.(volatileSize); ok {
+	if caps&capVolatile != 0 {
 		u.volatile++
 		return nil, 0
 	}
 	return u, u.volatile
 }
 
-func estimating(c Widget) (estimator, bool) {
-	cb := c.Base()
-	if !cb.UI.offWindow(cb) {
+func estimating(c Widget, b *Core, caps uint8) (estimator, bool) {
+	if caps&capEstimator == 0 || !b.UI.offWindow(b) {
 		return nil, false
 	}
-	e, ok := c.(estimator)
-	return e, ok && e.canEstimate()
+	e := c.(estimator)
+	return e, e.canEstimate()
 }
 
 func (b *Core) exact(u *UI) {
@@ -406,8 +438,7 @@ func (b *Core) exact(u *UI) {
 	}
 }
 
-func sizeOf(c Widget) Size {
-	cb := c.Base()
+func sizeOf(c Widget, cb *Core) Size {
 	if cb.Width != nil && cb.Height != nil {
 		return Size{*cb.Width, *cb.Height}
 	}
@@ -418,8 +449,9 @@ func sizeOf(c Widget) Size {
 		return cb.size
 	}
 	var s Size
-	e, est := estimating(c)
-	mu, mark := measuring(c)
+	caps := capsOf(c, cb)
+	e, est := estimating(c, cb, caps)
+	mu, mark := measuring(cb, caps)
 	var est0 int
 	if u != nil {
 		est0 = u.estimates
@@ -430,7 +462,7 @@ func sizeOf(c Widget) Size {
 		u.estimates++
 	} else {
 		s = c.IntrinsicSize()
-		if _, ok := c.(estimator); ok && u != nil {
+		if caps&capEstimator != 0 && u != nil {
 			cb.exact(u)
 		}
 	}
@@ -449,8 +481,7 @@ func sizeOf(c Widget) Size {
 	return s
 }
 
-func heightFor(c Widget, w float32) (float32, bool) {
-	cb := c.Base()
+func heightFor(c Widget, cb *Core, w float32) (float32, bool) {
 	u := cb.UI
 	if u != nil && cb.sizeKeyed(u) {
 		for _, e := range cb.hfw {
@@ -461,8 +492,9 @@ func heightFor(c Widget, w float32) (float32, bool) {
 			}
 		}
 	}
-	e, est := estimating(c)
-	mu, mark := measuring(c)
+	caps := capsOf(c, cb)
+	e, est := estimating(c, cb, caps)
+	mu, mark := measuring(cb, caps)
 	var est0 int
 	if u != nil {
 		est0 = u.estimates
@@ -475,7 +507,7 @@ func heightFor(c Widget, w float32) (float32, bool) {
 		u.estimates++
 	} else {
 		h, ok = c.HeightForWidth(w)
-		if _, isEst := c.(estimator); isEst && u != nil {
+		if caps&capEstimator != 0 && u != nil {
 			cb.exact(u)
 		}
 	}
@@ -515,13 +547,13 @@ func (b *Core) LayoutChildren() {
 
 func (b *Core) LayoutInto(p gfx.Rect) {
 	for _, c := range b.Kids {
-		c.Base().Bounds = placeIn(c, p)
-		layoutSubtree(c)
+		cb := c.Base()
+		cb.Bounds = placeIn(c, cb, p)
+		layoutSubtree(c, cb)
 	}
 }
 
-func placeIn(c Widget, p gfx.Rect) gfx.Rect {
-	cb := c.Base()
+func placeIn(c Widget, cb *Core, p gfx.Rect) gfx.Rect {
 	var w, h, x, y float32
 	if a := cb.Anchors; a != nil && a.Left != nil && a.Right != nil {
 		x = p.X + *a.Left
@@ -531,10 +563,10 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 			y = p.Y + *a.Top
 			h = max(0, p.H-*a.Top-*a.Bottom)
 			if cb.estimated {
-				sizeOf(c)
+				sizeOf(c, cb)
 			}
 		default:
-			h = heightOr(c, w)
+			h = heightOr(c, cb, w)
 			switch {
 			case a.Top != nil:
 				y = p.Y + *a.Top
@@ -549,7 +581,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 			}
 		}
 	} else if a != nil {
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		w, h = sz.W, sz.H
 		switch {
 		case a.Left != nil:
@@ -564,7 +596,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 			x = p.X
 		}
 		if cb.Height == nil {
-			if hh, ok := heightFor(c, w); ok {
+			if hh, ok := heightFor(c, cb, w); ok {
 				h = hh
 			}
 		}
@@ -586,7 +618,7 @@ func placeIn(c Widget, p gfx.Rect) gfx.Rect {
 	} else if f := cb.Frame; f != nil {
 		x, y, w, h = p.X+f.X, p.Y+f.Y, f.W, f.H
 	} else {
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		x, y, w, h = p.X, p.Y, sz.W, sz.H
 	}
 	return gfx.R(x, y, w, h)
@@ -983,11 +1015,11 @@ func (b *Core) InvalidateLayout() {
 	}
 }
 
-func layoutSubtree(c Widget) {
-	b := c.Base()
+func layoutSubtree(c Widget, b *Core) {
 	u := b.UI
-	if d, ok := c.(*Dialog); ok {
-		d.cover()
+	caps := capsOf(c, b)
+	if caps&capDialog != 0 {
+		c.(*Dialog).cover()
 	}
 	if u != nil && u.win != nil && b.estimated && b.Bounds.Y < u.win.cy1 && b.Bounds.Y+b.Bounds.H > u.win.cy0 {
 		u.inView = true
@@ -1007,7 +1039,7 @@ func layoutSubtree(c Widget) {
 	c.LayoutChildren()
 	b.laidOut, b.laidOutAt, b.layoutDirty = true, b.Bounds, false
 	b.approx, b.usedEst = u != nil && (b.usedEst || u.estimates != est), false
-	if _, placed := c.(*Stack); placed {
+	if caps&capStack != 0 {
 		return
 	}
 	for _, k := range b.Kids {

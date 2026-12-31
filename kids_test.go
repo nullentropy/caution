@@ -36,7 +36,7 @@ func replayKids(t *testing.T, kids map[int][]int, ops []any) {
 			drop(o.ID)
 			kids[o.Parent] = slices.Insert(kids[o.Parent], min(o.Index, len(kids[o.Parent])), o.ID)
 		case insertOp:
-			kids[o.Parent] = slices.Insert(kids[o.Parent], min(o.Index, len(kids[o.Parent])), o.Node.id)
+			kids[o.Parent] = slices.Insert(kids[o.Parent], min(o.Index, len(kids[o.Parent])), o.Node.b.id)
 		default:
 			t.Fatalf("unexpected op %T", op)
 		}

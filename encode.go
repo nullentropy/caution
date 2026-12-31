@@ -83,8 +83,8 @@ func (w *patchWriter) set(b []byte, op *setOp) ([]byte, error) {
 	b = strconv.AppendInt(b, int64(op.id), 10)
 	b = append(b, setHead...)
 	var err error
-	if op.ps != nil {
-		for i, e := range op.ps {
+	if op.merged != nil {
+		for i, e := range op.merged {
 			if i > 0 {
 				b = append(b, ',')
 			}

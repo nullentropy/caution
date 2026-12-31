@@ -35,7 +35,7 @@ func (p *Panel) IntrinsicSize() Size {
 			w, h = max(w, f.X+f.W), max(h, f.Y+f.H)
 			continue
 		}
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		if a := cb.Anchors; a != nil {
 			sz.W += inset(a.Left, a.Right, a.CenterX)
 			sz.H += inset(a.Top, a.Bottom, a.CenterY)
@@ -72,13 +72,13 @@ func bottomIn(c Widget, w float32) float32 {
 	}
 	a := cb.Anchors
 	if a == nil {
-		return sizeOf(c).H
+		return sizeOf(c, cb).H
 	}
 	var h float32
 	if a.Left != nil && a.Right != nil {
-		h = heightOr(c, max(0, w-*a.Left-*a.Right))
+		h = heightOr(c, cb, max(0, w-*a.Left-*a.Right))
 	} else {
-		sz := sizeOf(c)
+		sz := sizeOf(c, cb)
 		cw := sz.W
 		switch {
 		case a.Left != nil:
@@ -88,7 +88,7 @@ func bottomIn(c Widget, w float32) float32 {
 		}
 		h = sz.H
 		if cb.Height == nil {
-			if hh, ok := heightFor(c, cw); ok {
+			if hh, ok := heightFor(c, cb, cw); ok {
 				h = hh
 			}
 		}

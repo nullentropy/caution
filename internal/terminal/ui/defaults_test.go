@@ -50,7 +50,7 @@ func TestPanelFits(t *testing.T) {
 	col.Add(card)
 	col.Add(next)
 	layout(u, col, 300, 200)
-	bs := sizeOf(badge)
+	bs := sizeOf(badge, badge.Base())
 	wantBounds(t, card, 0, 0, max(body.Bounds.W, bs.W+4), max(body.Bounds.H, 30+bs.H))
 	if want := card.Bounds.H + col.Spacing; next.Bounds.Y != want {
 		t.Fatalf("the next sibling starts at y=%g; want %g, below the panel", next.Bounds.Y, want)

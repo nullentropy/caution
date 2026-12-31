@@ -12,11 +12,11 @@ import (
 )
 
 type setOp struct {
-	id int
-	k  string
-	v  any
-	p  map[string]any
-	ps props
+	id     int
+	k      string
+	v      any
+	p      map[string]any
+	merged props
 }
 
 func (o *setOp) MarshalJSON() ([]byte, error) {
@@ -269,13 +269,13 @@ func (s *Session) queueSet(id int, k string, v any) {
 		switch {
 		case op.p != nil:
 			op.p[k] = v
-		case op.ps != nil:
-			op.ps.put(k, v)
+		case op.merged != nil:
+			op.merged.put(k, v)
 		case op.k == k:
 			op.v = v
 		default:
-			op.ps = append(s.newKeys(), prop{op.k, op.v})
-			op.ps.put(k, v)
+			op.merged = append(s.newMerged(), prop{op.k, op.v})
+			op.merged.put(k, v)
 			op.k, op.v = "", nil
 		}
 		return
@@ -296,20 +296,20 @@ func (s *Session) newSet(op setOp) *setOp {
 	return &s.sets[len(s.sets)-1]
 }
 
-func (s *Session) newKeys() props {
-	n := len(s.setKeys)
-	if n+4 > cap(s.setKeys) {
-		s.setKeys, n = make(props, 0, min(max(2*cap(s.setKeys), 64), keptOps)), 0
+func (s *Session) newMerged() props {
+	n := len(s.mergedSlab)
+	if n+4 > cap(s.mergedSlab) {
+		s.mergedSlab, n = make(props, 0, min(max(2*cap(s.mergedSlab), 64), keptOps)), 0
 	}
-	s.setKeys = s.setKeys[:n+4]
-	return s.setKeys[n : n : n+4]
+	s.mergedSlab = s.mergedSlab[:n+4]
+	return s.mergedSlab[n : n : n+4]
 }
 
 func (s *Session) dropOps() {
 	clear(s.sets)
 	s.sets = s.sets[:0]
-	clear(s.setKeys)
-	s.setKeys = s.setKeys[:0]
+	clear(s.mergedSlab)
+	s.mergedSlab = s.mergedSlab[:0]
 	clear(s.ops)
 	s.ops = s.ops[:0]
 	if cap(s.ops) > keptOps {
@@ -337,7 +337,7 @@ func (s *Session) queueUniforms(id int, k string, u map[string]float64, owned bo
 	if n := s.nodes[id]; n != nil && n.born > s.seq {
 		return
 	}
-	if op := s.lastSet(id); op != nil && op.p == nil && op.ps == nil && op.k == k {
+	if op := s.lastSet(id); op != nil && op.p == nil && op.merged == nil && op.k == k {
 		switch have := op.v.(type) {
 		case ownUniforms:
 			maps.Copy(have, u)

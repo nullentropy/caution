@@ -52,8 +52,9 @@ func (s *SplitView) LayoutChildren() {
 	b := s.Bounds
 	if !s.split() {
 		if len(s.Kids) == 1 {
-			s.Kids[0].Base().Bounds = b
-			layoutSubtree(s.Kids[0])
+			kb := s.Kids[0].Base()
+			kb.Bounds = b
+			layoutSubtree(s.Kids[0], kb)
 		}
 		return
 	}
@@ -64,20 +65,22 @@ func (s *SplitView) LayoutChildren() {
 	}
 
 	first := s.Kids[0]
+	fb := first.Base()
 	if s.Axis == AxisH {
-		first.Base().Bounds = gfx.R(b.X, b.Y, s.first, b.H)
+		fb.Bounds = gfx.R(b.X, b.Y, s.first, b.H)
 	} else {
-		first.Base().Bounds = gfx.R(b.X, b.Y, b.W, s.first)
+		fb.Bounds = gfx.R(b.X, b.Y, b.W, s.first)
 	}
-	layoutSubtree(first)
+	layoutSubtree(first, fb)
 	second := s.Kids[1]
 	start := s.first + splitDivider
+	sb := second.Base()
 	if s.Axis == AxisH {
-		second.Base().Bounds = gfx.R(b.X+start, b.Y, max(0, b.W-start), b.H)
+		sb.Bounds = gfx.R(b.X+start, b.Y, max(0, b.W-start), b.H)
 	} else {
-		second.Base().Bounds = gfx.R(b.X, b.Y+start, b.W, max(0, b.H-start))
+		sb.Bounds = gfx.R(b.X, b.Y+start, b.W, max(0, b.H-start))
 	}
-	layoutSubtree(second)
+	layoutSubtree(second, sb)
 	for _, extra := range s.Kids[min(2, len(s.Kids)):] {
 		extra.Base().Bounds = gfx.Rect{}
 	}

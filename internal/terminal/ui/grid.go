@@ -74,8 +74,9 @@ func (g *Grid) LayoutChildren() {
 	}
 	for _, c := range cells {
 		rowY := g.Bounds.Y + ys[c.row]
-		c.child.Base().Bounds = gfx.R(g.Bounds.X+c.x, rowY+(rows[c.row]-c.h)/2, c.w, c.h)
-		layoutSubtree(c.child)
+		cb := c.child.Base()
+		cb.Bounds = gfx.R(g.Bounds.X+c.x, rowY+(rows[c.row]-c.h)/2, c.w, c.h)
+		layoutSubtree(c.child, cb)
 	}
 }
 
@@ -108,7 +109,7 @@ func (g *Grid) cells(placed []gridPlaced, gw float32) ([]gridCell, []float32) {
 		if p.span > 1 {
 			align = AlignStretch
 		}
-		sz := sizeOf(p.child)
+		sz := sizeOf(p.child, p.child.Base())
 		w := min(sz.W, cellW)
 		if align == AlignStretch {
 			w = cellW
@@ -206,7 +207,7 @@ func (g *Grid) contentWidths(placed []gridPlaced) []float32 {
 		var w float32
 		for _, p := range placed {
 			if p.col == i && p.span == 1 {
-				w = max(w, sizeOf(p.child).W)
+				w = max(w, sizeOf(p.child, p.child.Base()).W)
 			}
 		}
 		widths[i] = w
@@ -220,7 +221,7 @@ func (g *Grid) rowHeights(placed []gridPlaced) []float32 {
 		for len(rows) <= p.row {
 			rows = append(rows, 0)
 		}
-		rows[p.row] = max(rows[p.row], sizeOf(p.child).H)
+		rows[p.row] = max(rows[p.row], sizeOf(p.child, p.child.Base()).H)
 	}
 	return rows
 }
@@ -241,7 +242,7 @@ func minWidthOf(c Widget) float32 {
 			return w
 		}
 	}
-	return sizeOf(c).W
+	return sizeOf(c, c.Base()).W
 }
 
 func (g *Grid) minColumnWidth(placed []gridPlaced, col int) float32 {

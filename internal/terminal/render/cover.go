@@ -22,10 +22,10 @@ func (b pxBox) union(o pxBox) pxBox {
 	return pxBox{min(b.x0, o.x0), min(b.y0, o.y0), max(b.x1, o.x1), max(b.y1, o.y1)}
 }
 
-func boxOf(r gfx.Rect, sx, sy float32) pxBox {
+func boxOf(r gfx.Rect, originX, originY, sx, sy float32) pxBox {
 	return pxBox{
-		int32(math.Floor(float64(r.X * sx))), int32(math.Floor(float64(r.Y * sy))),
-		int32(math.Ceil(float64((r.X + r.W) * sx))), int32(math.Ceil(float64((r.Y + r.H) * sy))),
+		int32(math.Floor(float64((r.X - originX) * sx))), int32(math.Floor(float64((r.Y - originY) * sy))),
+		int32(math.Ceil(float64((r.X + r.W - originX) * sx))), int32(math.Ceil(float64((r.Y + r.H - originY) * sy))),
 	}
 }
 
@@ -90,14 +90,14 @@ func coverOf(dl *gfx.DisplayList, layers map[int]gfx.LayerSpan, region *gfx.Rect
 				from, clear = i+1, c.Color
 			}
 		}
-		if b := boxOf(bounds, sx, sy).intersect(box); !b.empty() {
+		if b := boxOf(bounds, 0, 0, sx, sy).intersect(box); !b.empty() {
 			under = under.union(b)
 		}
 	}
 	return from, clear
 }
 
-func (r *Renderer) hidden(cmd *gfx.Cmd) {
+func (r *Renderer) prepareCovered(cmd *gfx.Cmd) {
 	switch cmd.Kind {
 	case gfx.CmdShaderQuad:
 		sh := r.retained.ShaderOf(cmd)

@@ -278,14 +278,12 @@ func (b *Base) Reveal() *Base {
 }
 
 type nodeJSON struct {
-	id   int
-	typ  wire.Type
 	b    *Base
 	kids []nodeJSON
 }
 
 func (b *Base) toJSON() nodeJSON {
-	j := nodeJSON{id: b.id, typ: b.kind.typ, b: b}
+	j := nodeJSON{b: b}
 	if len(b.kids) > 0 {
 		j.kids = make([]nodeJSON, len(b.kids))
 		for i, k := range b.kids {
@@ -301,7 +299,7 @@ func (j nodeJSON) MarshalJSON() ([]byte, error) {
 }
 
 func (j *nodeJSON) appendTo(b []byte, w *patchWriter) ([]byte, error) {
-	b, err := w.node(b, j.id, j.typ, j.b)
+	b, err := w.node(b, j.b)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +319,7 @@ func (j *nodeJSON) appendTo(b []byte, w *patchWriter) ([]byte, error) {
 }
 
 func (w *patchWriter) tree(b []byte, n *Base) ([]byte, error) {
-	b, err := w.node(b, n.id, n.kind.typ, n)
+	b, err := w.node(b, n)
 	if err != nil {
 		return nil, err
 	}
@@ -340,11 +338,11 @@ func (w *patchWriter) tree(b []byte, n *Base) ([]byte, error) {
 	return append(b, '}'), nil
 }
 
-func (w *patchWriter) node(b []byte, id int, typ wire.Type, n *Base) ([]byte, error) {
+func (w *patchWriter) node(b []byte, n *Base) ([]byte, error) {
 	b = append(b, `{"id":`...)
-	b = strconv.AppendInt(b, int64(id), 10)
+	b = strconv.AppendInt(b, int64(n.id), 10)
 	b = append(b, `,"type":`...)
-	b = appendString(b, string(typ))
+	b = appendString(b, string(n.kind.typ))
 	p := n.wireProps()
 	if len(p) == 0 {
 		return b, nil
