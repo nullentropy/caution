@@ -35,6 +35,7 @@
     <li><a href="#widgets">Widgets</a></li>
     <li><a href="#tips-menus">Tooltips and menus</a></li>
     <li><a href="#richtext">Rich text</a></li>
+    <li><a href="#termgrid">Terminal grid</a></li>
     <li><a href="#layout">Layout</a></li>
     <li><a href="#tree">Adding and moving nodes</a></li>
   </ul>
@@ -67,6 +68,7 @@
   <ul>
     <li><a href="#sound">Sound</a></li>
     <li><a href="#video">Video</a></li>
+    <li><a href="#custom-nodes">Custom node types</a></li>
     <li><a href="#fonts">Fonts</a></li>
     <li><a href="#zoom">Zoom and text size</a></li>
   </ul>
@@ -74,6 +76,7 @@
   <ul>
     <li><a href="#windows">More windows</a></li>
     <li><a href="#glass">Glass</a></li>
+    <li><a href="#veil">Veil</a></li>
     <li><a href="#native">Native apps</a></li>
     <li><a href="#titlebar">Window options</a></li>
     <li><a href="#accessibility">Accessibility</a></li>
@@ -81,6 +84,7 @@
   <h4>Shipping</h4>
   <ul>
     <li><a href="#deployment">Deployment</a></li>
+    <li><a href="#serve">Serve functions</a></li>
     <li><a href="#signing-in">Signing in</a></li>
     <li><a href="#assets">Assets</a></li>
   </ul>
@@ -100,6 +104,7 @@
 <tr><td><code>RichText</code></td><td>mixes weights, italics, mono, colors and backgrounds in one block; wraps; selectable</td><td><code>OnSpanClick</code></td></tr>
 <tr><td><code>Image</code></td><td>loads in the background, keeps its aspect ratio, can round its corners</td><td></td></tr>
 <tr><td><code>Button</code></td><td>shows hover, press and focus; works from the keyboard</td><td><code>OnClick</code></td></tr>
+<tr><td><code>IconButton</code></td><td>a square button that draws an icon and shows its label as a tooltip</td><td><code>OnClick</code></td></tr>
 <tr><td><code>TextField</code></td><td>caret, selection, input methods, undo, revert</td><td><code>OnInput</code> (debounced), <code>OnCommit</code>, <code>OnSubmit</code>, <code>OnTab</code>, <code>OnNav</code></td></tr>
 <tr><td><code>TextArea</code></td><td>several lines, wrapped to its width</td><td><code>OnInput</code>, <code>OnCommit</code>, <code>OnSubmit</code>, <code>OnTab</code></td></tr>
 <tr><td><code>Checkbox</code>, <code>Radio</code></td><td>checks and unchecks</td><td><code>OnToggle</code>, <code>OnSelect</code></td></tr>
@@ -112,8 +117,11 @@
 <tr><td><code>TabBar</code>, <code>HSplit</code>, <code>VSplit</code>, <code>Dialog</code></td><td>tabs; two panes with a divider you drag; a modal card over the window</td><td><code>OnSelect</code>, <code>OnResize</code>, <code>OnDismiss</code></td></tr>
 <tr><td><code>Shader</code></td><td>shows whatever your fragment shader draws</td><td></td></tr>
 <tr><td><code>Glass</code></td><td>an invisible layer that hands you raw pointer input</td><td><code>OnPick</code>, <code>OnDragTo</code>, <code>OnDrop</code>, <code>OnWheel</code>, plus right-button versions</td></tr>
+<tr><td><code>Veil</code></td><td>covers its parent and goes away at the next input, even a pointer move</td><td><code>OnDismiss</code></td></tr>
+<tr><td><code>TermGrid</code></td><td>draws rows of monospace cells for a terminal emulator; takes keys, paste and the mouse</td><td><code>OnTermInput</code>, <code>OnTermMouse</code>, <code>OnTermFocus</code>, <code>OnGridSize</code></td></tr>
 </tbody>
 </table></div>
+<p><code>caution.IconButton(caution.IconTrash, "Delete row")</code> is a <code>Button</code> as wide as it is tall, with the icon drawn in the button's text color. The label never appears on the button. It becomes the tooltip. <code>IconTrash</code> is the only icon.</p>
 
 <h2 id="tips-menus"><a class="anchor" href="#tips-menus">Tooltips and menus</a></h2>
 <p>You can put these on any widget. <code>Tip</code> gives it a tooltip that appears when the pointer stops over it. <code>Context</code> gives it a menu on right click. <code>PopMenu</code> gives it a menu that opens below it on a normal click:</p>
@@ -136,14 +144,33 @@
 <p>The text wraps to whatever width layout gives it. A word can start in one span and end in the next, and selecting and copying treats the whole block as one string. <code>FontSize</code> applies to all spans. <code>Color</code> applies to any span that doesn't set its own.</p>
 <p>Give a span an <code>Action</code> to make it a link. The pointer turns into a hand over it, and clicking it calls <code>OnSpanClick</code> with that action. Dragging across it to select text doesn't count as a click. Call <code>SetSpans</code> to swap in new spans at any time.</p>
 
+<h2 id="termgrid"><a class="anchor" href="#termgrid">Terminal grid</a></h2>
+<p><code>TermGrid</code> is the screen of a terminal emulator. It draws a grid of monospace cells and sends you keys and mouse input. It doesn't run a shell or read escape codes. Your code keeps the screen contents and sends the rows that changed:</p>
+<pre><code>grid := caution.<span class="f">TermGrid</span>().<span class="f">FontSize</span>(<span class="n">13</span>).<span class="f">Pad</span>(<span class="n">6</span>)
+grid.<span class="f">OnGridSize</span>(<span class="k">func</span>(cols, rows <span class="t">int</span>) { <span class="f">resize</span>(cols, rows) })
+grid.<span class="f">OnTermInput</span>(<span class="k">func</span>(in caution.<span class="t">TermInput</span>) { ... })
+grid.<span class="f">SetLines</span>(<span class="k">map</span>[<span class="t">int</span>][]caution.<span class="t">TermRun</span>{
+    <span class="n">0</span>: {{Text: <span class="s">"$ ls"</span>}},
+    <span class="n">1</span>: {{Text: <span class="s">"notes.txt"</span>}, {X: <span class="n">12</span>, Text: <span class="s">"build"</span>, Fg: <span class="s">"#7aa2f7"</span>, Bold: <span class="k">true</span>}},
+    <span class="n">2</span>: <span class="k">nil</span>, <span class="c">// clears row 2</span>
+})
+grid.<span class="f">SetTermCursor</span>(caution.<span class="t">TermCursor</span>{
+    X: <span class="n">4</span>, Y: <span class="n">0</span>, Visible: <span class="k">true</span>, Shape: caution.CursorBar, Blink: <span class="k">true</span>,
+})</code></pre>
+<p>Rows count from 0 at the top. <code>SetLines</code> sends only the rows you pass, and the others keep what they had. A <code>TermRun</code> starts at column <code>X</code> and sets its own colors and attributes, such as <code>Bold</code> or <code>UnderStyle</code>. Wide characters such as emoji take two cells. Set <code>Cells</code> when you already know how many cells a run covers.</p>
+<p><code>OnGridSize</code> tells you how many whole cells fit inside the padding, after the first layout and again each time that changes. Text is <code>#d0d0d0</code> on <code>#1c1c1c</code> at 14px until you call <code>Fg</code>, <code>Bg</code> or <code>FontSize</code>. <code>Font</code> picks a family other than the default monospace one.</p>
+<p>When the grid has focus, typed characters reach <code>OnTermInput</code> as <code>Text</code>. Keys that type nothing, such as Enter or an arrow, and any key with Ctrl or Alt held arrive as <code>Key</code> with the modifiers set. Cmd+V reads the clipboard and sends it as one input with <code>Paste</code> set. Other Cmd keys go to your menus and shortcuts. <code>OnTermFocus</code> tells you when the grid gains or loses focus, and a blinking cursor blinks only while it has focus.</p>
+<p>Mouse input reaches <code>OnTermMouse</code> only if you set it, with positions in cells. A press carries the button number and the click count. Drags and plain motion are reported when the pointer enters a new cell. Setting the handler also turns wheel and trackpad scrolling into <code>MouseWheel</code> events, with <code>Dy</code> or <code>Dx</code> counted in rows or columns.</p>
+
 <h2 id="layout"><a class="anchor" href="#layout">Layout</a></h2>
-<p>There are five ways to place a widget. You can nest them, for example a stack inside a docked sidebar.</p>
+<p>There are six ways to place a widget. You can nest them, for example a stack inside a docked sidebar.</p>
 <h3 id="layout-frame"><a class="anchor" href="#layout-frame">Frame</a></h3>
 <p><code>n.Frame(x, y, w, h)</code> puts the widget at an exact position and size inside its parent.</p>
 <h3 id="layout-anchors"><a class="anchor" href="#layout-anchors">Anchors</a></h3>
 <p>Anchors hold a widget a set distance from its parent's edges or center. If you anchor only the left edge, the widget keeps its own width. Anchor left and right and it stretches with the parent. This panel sits 16px in from each side and 12px from the top:</p>
 <pre><code>n.<span class="f">Anchor</span>(caution.<span class="t">A</span>{Left: caution.<span class="f">Px</span>(<span class="n">16</span>), Right: caution.<span class="f">Px</span>(<span class="n">16</span>), Top: caution.<span class="f">Px</span>(<span class="n">12</span>)})</code></pre>
 <p>Inside a <code>Dialog</code>, anchors measure from the window, because the dialog fills the window.</p>
+<p><code>caution.Edges(16)</code> is an <code>A</code> with all four sides set to 16px. <code>n.Anchor(caution.Edges(0))</code> makes a widget fill its parent.</p>
 <h3 id="layout-dock"><a class="anchor" href="#layout-dock">Dock</a></h3>
 <p>A dock is the usual app frame. Create it with <code>caution.Dock()</code>, then give each child a side with <code>n.Dock(caution.DockTop)</code> or another side. Children claim their sides in the order you add them. The last child gets the space in the middle.</p>
 <h3 id="layout-stack"><a class="anchor" href="#layout-stack">Stack</a></h3>
@@ -152,6 +179,8 @@
 <p>A grid lines children up in columns, which suits a form with labels on the left. Each <code>GridCol</code> sets a column's width with <code>Fixed</code> or <code>Grow</code>. A column with neither is as wide as its content. <code>Align</code> sets how cells line up in the column. Here the labels get 110px and the fields take the rest:</p>
 <pre><code>form := caution.<span class="f">Grid</span>([]caution.<span class="t">GridCol</span>{{Fixed: <span class="n">110</span>}, {Grow: <span class="n">1</span>}}).<span class="f">ColGap</span>(<span class="n">12</span>).<span class="f">RowGap</span>(<span class="n">12</span>)</code></pre>
 <p>A <code>Panel</code> you don't size grows to fit what's inside it.</p>
+<h3 id="layout-flow"><a class="anchor" href="#layout-flow">Flow</a></h3>
+<p><code>caution.Flow()</code> places children left to right and starts a new row when the next child doesn't fit. Each child keeps its own width, up to the width of the flow. <code>Gap</code> sets the space between children and is 8px by default. <code>RowGap</code> sets the space between rows and defaults to the gap. <code>Align</code> sets where a shorter child sits in its row: <code>AlignStart</code>, the default, puts it at the top, and <code>AlignStretch</code> makes it as tall as the row.</p>
 
 <h2 id="tree"><a class="anchor" href="#tree">Adding and moving nodes</a></h2>
 <p>Call <code>n.Add(child)</code> to put a child at the end, or <code>n.Insert(i, child)</code> to put it at position <code>i</code>. An index past the end puts it at the end.</p>
@@ -235,6 +264,7 @@ t.<span class="f">OnSort</span>(<span class="k">func</span>(key <span class="t">
     }
 })</code></pre>
 <p>Only combinations with Cmd, Ctrl or Option count, plus the function keys on their own. Pressing Esc or clicking elsewhere cancels the capture, and you get <code>""</code>. You also get <code>""</code> if the window loses focus. To stop waiting from your own code, call the function that <code>CaptureShortcut</code> returned, and your callback won't run. Keys the system or browser keeps for itself, such as Cmd+Tab, never reach your app.</p>
+<p><code>OnShortcut</code> panics on a string it can't read. To check one a user typed, call <code>caution.ValidShortcut(combo)</code>, which returns the error instead. It accepts modifiers in any order and case, names such as <code>command</code>, <code>option</code> and <code>esc</code>, and <code>cmd++</code> for the plus key. It checks only that there is one key besides the modifiers, not that the key exists, so <code>"cmd+banana"</code> passes.</p>
 
 <h2 id="mouse"><a class="anchor" href="#mouse">Mouse buttons</a></h2>
 <p>Many mice have back and forward buttons on the side. <code>s.OnAux</code> receives them for the whole window, as 4 for back and 5 for forward:</p>
@@ -371,6 +401,26 @@ caution.<span class="f">Button</span>(<span class="s">"Cancel"</span>).<span cla
 <p>A desktop app on Linux plays video through libmpv, so users need it installed. If your server routes requests with its own <code>ServeMux</code>, hand <code>/caution/video/</code> to the default one:</p>
 <pre><code>mux.<span class="f">Handle</span>(<span class="s">"/caution/video/"</span>, http.DefaultServeMux)</code></pre>
 
+<h2 id="custom-nodes"><a class="anchor" href="#custom-nodes">Custom node types</a></h2>
+<p><code>caution.Register</code> declares a node type beside the built-in ones. The video package is built this way:</p>
+<pre><code><span class="k">var</span> kind = caution.<span class="f">Register</span>(caution.<span class="t">Kind</span>{
+    Type:   wire.Video,
+    Props:  []<span class="t">string</span>{wire.PropSrc, wire.PropPoster, wire.PropPlaying},
+    Events: []wire.<span class="t">Event</span>{wire.EvReady, wire.EvEnded, wire.EvPlaying},
+    Owned:  []<span class="t">string</span>{wire.PropPlaying},
+    Cap:    wire.CapVideo,
+})
+
+<span class="k">type</span> <span class="t">Node</span> <span class="k">struct</span>{ caution.<span class="t">Custom</span>[*<span class="t">Node</span>] }
+
+<span class="k">func</span> <span class="f">New</span>(src <span class="t">string</span>) *<span class="t">Node</span> {
+    n := &amp;<span class="t">Node</span>{}
+    n.<span class="f">Init</span>(kind, n)
+    <span class="k">return</span> n.<span class="f">SetProp</span>(wire.PropSrc, src)
+}</code></pre>
+<p><code>Props</code> and <code>Events</code> list what the node takes, and setting any other property logs a warning. <code>Owned</code> names properties the terminal also changes by itself, such as whether a video is playing. Setting one of those always sends it, even when the value looks unchanged. <code>Gated</code> maps a property to a capability, and a terminal without that capability never receives the property. A terminal without <code>Cap</code> doesn't show the node, and the log says so once per session. Registering the same type twice panics.</p>
+<p>The terminal has to know how to draw the type too. That half registers with <code>internal/terminal/proto</code>, which Go lets only packages inside the caution module import, so a custom node type lives in this repository, as <code>video</code> does. A terminal that doesn't know a type logs an error and draws a plain panel in its place.</p>
+
 <h2 id="fonts"><a class="anchor" href="#fonts">Fonts</a></h2>
 <p>By default, text uses the built-in Go fonts. To use your own, register TTF or OTF files by URL or <code>data:</code> URI under a family name, then pick the families for normal and monospace text:</p>
 <pre><code>s.<span class="f">AddFont</span>(<span class="s">"Body"</span>, <span class="s">"/assets/Body-Regular.ttf"</span>, <span class="s">"/assets/Body-Italic.ttf"</span>)
@@ -412,6 +462,10 @@ w.<span class="f">OnClose</span>(dockReview)</code></pre>
 <p>Put a <code>caution.Glass()</code> over an area when you want to handle the mouse yourself, for example for a drawing canvas. <code>OnPick(x, y, target)</code> runs on press and tells you which of your widgets is under the pointer. <code>OnDragTo</code> follows the drag, skipping positions if the pointer moves faster than your handler keeps up. <code>OnDrop</code> gives you the exact release point. Add <code>OnWheel</code> to receive scrolling over the area.</p>
 <p><code>OnRightPick</code>, <code>OnRightDragTo</code> and <code>OnRightDrop</code> do the same for the right button, which suits orbiting a camera or measuring a distance. If you don't set them, right clicks open context menus as normal.</p>
 
+<h2 id="veil"><a class="anchor" href="#veil">Veil</a></h2>
+<p><code>caution.Veil()</code> covers its parent, because it anchors itself with <code>Edges(0)</code>. It draws nothing of its own, only the children you give it, which suits a lock screen or a screensaver. While a veil is on screen, the next input of any kind dismisses it, and that includes moving the pointer. That input goes no further, so neither the widgets underneath nor the veil's own children see it.</p>
+<p>The veil fades out over 150ms and <code>OnDismiss</code> runs. The node stays in your tree after it fades, so remove it in <code>OnDismiss</code> and add a new veil the next time. If several veils are on screen, one input dismisses them all.</p>
+
 <h2 id="native"><a class="anchor" href="#native">Native apps</a></h2>
 <p>A desktop app is a normal Go binary. <code>native.Run(mount, native.Options{...})</code> starts your app and its window in one process, with nothing on the network. Build it with <code>go build</code>.</p>
 <p>To turn it into something you can hand to users, run the packager for each platform:</p>
@@ -449,6 +503,14 @@ go run ./cmd/linuxapp -pkg ./cmd/demo -name "My App" -install  <span class="c">#
 </ul>
 <p>If your code panics, for example in a handler, the server keeps running. The stack trace goes to the log and the user sees a crash dialog.</p>
 <p>Sessions are kept in memory in one process. If you run several copies behind a load balancer, route each user back to the same copy. A user who reconnects to a different copy starts over with a new session.</p>
+<p>To route by session, give each copy its own <code>Options.Instance</code>, such as <code>"b"</code>. Session tokens then start with that name. In your router, <code>caution.ResumeInstance(r)</code> reads it from a request to <code>/ws</code> that resumes a session or opens one of its <a href="#windows">windows</a>, so you can send the request to that copy. For a new connection it returns <code>""</code>, and any copy will do. Keep dots out of the name, because a dot separates it from the rest of the token.</p>
+
+<h3 id="serve"><a class="anchor" href="#serve">Serve functions</a></h3>
+<p><code>caution.Serve(addr, mount)</code> is <code>ServeOpts</code> with no options. Both take an address such as <code>":8080"</code>, or <code>"unix:/run/notes.sock"</code> for a Unix socket. On a socket, a file left from an earlier run is removed first, and TLS returns an error. On a TCP address, the log prints the URL to open.</p>
+<p><code>caution.ServeListener(l, mount, opts)</code> serves on a listener you already have, for example one on port 0 in a test. It always serves plain HTTP and ignores <code>TLSCert</code> and <code>TLSKey</code>.</p>
+<p>All three answer <code>/ws</code> and the fonts you add themselves and pass every other request to <code>http.DefaultServeMux</code>, so routes you add with <code>http.HandleFunc</code> or <code>ServeAssets</code> work beside your app. When nothing there matches <code>/</code>, <code>/app.js</code> or <code>/term.wasm</code>, they serve the page and the terminal. A <code>/</code> route of your own matches those paths too, which is why the <a href="#signing-in">sign-in example</a> calls <code>ServeTerminal</code>.</p>
+<p><code>caution.Handler(mount, opts)</code> returns an <code>http.Handler</code> for a server you run yourself. It has its own routes and never looks at <code>http.DefaultServeMux</code>. Mount it at <code>/</code>, since the page loads <code>/app.js</code> and connects to <code>/ws</code>, and put your other routes on your own mux, including <code>/caution/video/</code> if you use <a href="#video">video</a>. It ignores <code>TLSCert</code> and <code>TLSKey</code>.</p>
+<p><code>ServeClient()</code> registers the page and the terminal on <code>http.DefaultServeMux</code>. It calls <code>ServeHostPage()</code>, which adds <code>/</code>, and <code>ServeTerminal()</code>, which adds <code>/app.js</code> and <code>/term.wasm</code>. <code>ServeWasm()</code> adds only <code>/term.wasm</code>, for when you serve your own build of <code>app.js</code>, as <code>dev.ServeClient</code> does. The Serve functions above already answer these paths, so with them you don't need <code>ServeClient</code>. Because it claims <code>/</code>, calling it and also registering your own <code>/</code> route panics.</p>
 
 <h2 id="signing-in"><a class="anchor" href="#signing-in">Signing in</a></h2>
 <p>A login screen is an ordinary screen. Show a form in <code>mount</code>, check the password in its submit handler, and call <code>SetRoot</code> with the real app once it passes. To keep people signed in after a reload, create a token and save it as a cookie:</p>
