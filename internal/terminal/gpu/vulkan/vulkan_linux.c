@@ -370,6 +370,15 @@ static int sc_create(vkctx *c, int w, int h) {
 				break;
 			}
 	}
+	// once, shows whether shaped mode got real alpha
+	static int saidAlpha;
+	if (!saidAlpha++)
+		fprintf(stderr, "vulkan: composite alpha %s (transparent requested %d)\n",
+		        alpha == VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR    ? "premultiplied"
+		        : alpha == VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR          ? "opaque"
+		        : alpha == VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR ? "postmultiplied"
+		                                                              : "inherit",
+		        c->transparent);
 	uint32_t count = caps.minImageCount + 1;
 	if (caps.maxImageCount > 0 && count > caps.maxImageCount)
 		count = caps.maxImageCount;
