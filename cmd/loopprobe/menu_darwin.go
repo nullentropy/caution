@@ -11,26 +11,23 @@ import "C"
 import (
 	"fmt"
 	"time"
-	"unsafe"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/nullentropy/caution/internal/terminal"
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
 	"github.com/nullentropy/caution/internal/terminal/pacer"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 )
 
 func runMenu() error {
-	if err := glfw.Init(); err != nil {
+	if err := platform.Init(false); err != nil {
 		return err
 	}
-	defer glfw.Terminate()
-	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.Visible, glfw.False)
-	win, err := glfw.CreateWindow(400, 300, "loopprobe-menu", nil, nil)
+	defer platform.Terminate()
+	win, err := platform.NewWindow(platform.Options{Title: "loopprobe-menu", W: 400, H: 300, Hidden: true})
 	if err != nil {
 		return err
 	}
@@ -81,7 +78,7 @@ func runMenu() error {
 
 	for i := 0; i < 10; i++ {
 		step()
-		glfw.PollEvents()
+		platform.Poll()
 		time.Sleep(8 * time.Millisecond)
 	}
 	frames := func() int { return r.Frames.Full + r.Frames.Damage + r.Frames.Partial }
@@ -89,14 +86,14 @@ func runMenu() error {
 	armed = true
 	pacer.Arm(time.Second / 60)
 	before := frames()
-	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
+	C.caution_probe_menu(win.Native().Window, 0.8)
 	animated := frames() - before
 	fmt.Printf("frames during 0.8s of menu tracking, pacer armed: %d\n", animated)
 
 	armed = false
 	pacer.Idle()
 	before = frames()
-	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
+	C.caution_probe_menu(win.Native().Window, 0.8)
 	idled := frames() - before
 	fmt.Printf("frames during 0.8s of menu tracking, pacer idled: %d\n", idled)
 
@@ -113,7 +110,7 @@ func runMenu() error {
 		}
 	}()
 	before = frames()
-	C.caution_probe_menu(unsafe.Pointer(win.GetCocoaWindow()), 0.8)
+	C.caution_probe_menu(win.Native().Window, 0.8)
 	kicked := frames() - before
 	close(stop)
 	fmt.Printf("frames during 0.8s of menu tracking, kicked every 100ms: %d\n", kicked)

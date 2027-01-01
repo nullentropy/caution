@@ -3,7 +3,7 @@
 package terminal
 
 import (
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 )
 
@@ -11,11 +11,9 @@ const canHideToStatus = false
 
 func installStatus(_ *proto.StatusSpec, _ func(id int)) {}
 
-func appBackground() {}
+func hideWindow(platform.Window) {}
 
-func hideWindow(_ *glfw.Window) {}
-
-func showWindow(_ *glfw.Window) {}
+func showWindow(platform.Window) {}
 
 func quitting() bool { return false }
 

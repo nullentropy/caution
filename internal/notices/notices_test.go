@@ -184,7 +184,7 @@ func workspaceNotices(t *testing.T, imports string) string {
 
 func TestLinkedOnly(t *testing.T) {
 	out := workspaceNotices(t, "import \""+caution+"/wire\"\n\nvar _ = wire.EvMenu")
-	for _, name := range []string{"glslang", "SPIRV-Cross", "Noto Emoji font", "GLFW", "github.com/go-text/typesetting"} {
+	for _, name := range []string{"glslang", "SPIRV-Cross", "Noto Emoji font", "github.com/go-text/typesetting"} {
 		if strings.Contains(out, "\n"+name+"\n") || strings.Contains(out, "\n"+name+" ") {
 			t.Errorf("an app that only imports wire got the %s notice", name)
 		}

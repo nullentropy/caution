@@ -39,10 +39,6 @@ type Device struct {
 	drawTex [gpu.MaxTextures]*C.vktex
 }
 
-func NewXlib(display unsafe.Pointer, window uint64) (*Device, error) {
-	return open(C.VKW_XLIB, display, window)
-}
-
 func NewWayland(display, surface unsafe.Pointer) (*Device, error) {
 	return open(C.VKW_WAYLAND, display, uint64(uintptr(surface)))
 }

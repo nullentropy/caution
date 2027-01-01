@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/nullentropy/caution/internal/terminal"
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/internal/terminal/ui"
@@ -19,13 +19,11 @@ const (
 )
 
 func runNative() error {
-	if err := glfw.Init(); err != nil {
+	if err := platform.Init(false); err != nil {
 		return err
 	}
-	defer glfw.Terminate()
-	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.Visible, glfw.False)
-	win, err := glfw.CreateWindow(W, H, "loopprobe", nil, nil)
+	defer platform.Terminate()
+	win, err := platform.NewWindow(platform.Options{Title: "loopprobe", W: W, H: H, Hidden: true})
 	if err != nil {
 		return err
 	}

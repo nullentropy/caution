@@ -1,7 +1,7 @@
 package d3d11
 
 /*
-#cgo LDFLAGS: -ld3d11 -ldxgi
+#cgo LDFLAGS: -ld3d11 -ldxgi -ldwmapi
 #include <stdlib.h>
 #include "d3d11_windows.h"
 */

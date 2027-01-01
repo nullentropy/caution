@@ -13,7 +13,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,11 +21,11 @@ import (
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
 	"github.com/nullentropy/caution/internal/terminal/pacer"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/gorilla/websocket"
 )
 
@@ -285,68 +284,33 @@ func Run(o Options) error {
 			os.Exit(1)
 		})
 		defer watchdog.Stop()
-		// glfw makes the process a regular dock app only when it builds the menu bar
-		glfw.InitHint(glfw.CocoaMenubar, glfw.False)
 	}
-	if err := glfw.Init(); err != nil {
-		return fmt.Errorf("glfw: %w", err)
+	if err := platform.Init(o.Shot != ""); err != nil {
+		return err
 	}
-	if o.Shot != "" {
-		appBackground()
-	}
-	// a late PostEmptyEvent on a terminated GLFW panics
-	var gate wakeGate
-	gate.open()
-	defer func() {
-		gate.close()
-		glfw.Terminate()
-	}()
+	defer platform.Terminate()
 
-	windowHints(appID, o.Fullscreen)
-	translucent := o.Translucent && !o.Shaped && o.Shot == "" && canTranslucent()
-	if o.Shaped {
-		glfw.WindowHint(glfw.Decorated, glfw.False)
-	}
-	if o.Shaped || translucent {
-		glfw.WindowHint(glfw.TransparentFramebuffer, glfw.True)
-	}
+	translucent := o.Translucent && !o.Shaped && o.Shot == "" && platform.Translucency
 	customTitlebar := o.CustomTitlebar && !o.Shaped && o.Shot == "" && !o.Fullscreen
-	if o.Shot != "" {
-		glfw.WindowHint(glfw.Visible, glfw.False)
-	} else if (o.Maximized || customTitlebar) && !o.Fullscreen {
-		glfw.WindowHint(glfw.Visible, glfw.False)
-	}
-
-	// matching the current mode's depth and refresh avoids a mode switch
-	var monitor *glfw.Monitor
-	if o.Fullscreen && o.Shot == "" {
-		monitor = glfw.GetPrimaryMonitor()
-		if mode := monitor.GetVideoMode(); mode != nil {
-			o.W, o.H = mode.Width, mode.Height
-			glfw.WindowHint(glfw.RedBits, mode.RedBits)
-			glfw.WindowHint(glfw.GreenBits, mode.GreenBits)
-			glfw.WindowHint(glfw.BlueBits, mode.BlueBits)
-			glfw.WindowHint(glfw.RefreshRate, mode.RefreshRate)
-		}
-	}
-
-	win, err := glfw.CreateWindow(o.W, o.H, o.Title, monitor, nil)
-	if err != nil {
-		return fmt.Errorf("glfw window: %w", err)
-	}
-	if o.HideCursor && o.Shot == "" {
-		win.SetInputMode(glfw.CursorMode, glfw.CursorHidden)
-	}
-	if translucent {
-		makeTranslucent(win, o.BlurBehind)
+	maximize := o.Maximized && o.Shot == "" && !o.Fullscreen
+	opts := platform.Options{
+		Title: o.Title, W: o.W, H: o.H, AppID: appID,
+		Hidden:      o.Shot != "" || maximize,
+		Fullscreen:  o.Fullscreen && o.Shot == "",
+		Shaped:      o.Shaped,
+		Translucent: translucent,
+		Blur:        o.BlurBehind,
+		HideCursor:  o.HideCursor && o.Shot == "",
 	}
 	if customTitlebar {
-		applyCustomTitlebar(win, o.TitlebarStyle, o.W, o.H)
+		opts.Titlebar = titlebarStyle(o.TitlebarStyle)
 	}
-	if o.Maximized && o.Shot == "" && !o.Fullscreen {
+	win, err := platform.NewWindow(opts)
+	if err != nil {
+		return err
+	}
+	if maximize {
 		win.Maximize()
-	}
-	if (o.Maximized || customTitlebar) && o.Shot == "" && !o.Fullscreen {
 		win.Show()
 	}
 	dev, err := OpenDevice(win)
@@ -374,18 +338,19 @@ func Run(o Options) error {
 			return nil
 		}
 		for !win.ShouldClose() {
-			w, h := win.GetSize()
-			fw, fh := win.GetFramebufferSize()
-			res := r.Render(o.Scene(float32(w), float32(h), float32(glfw.GetTime())), gfx.Hex("#16181d"), render.Frame{
+			w, h := win.Size()
+			fw, fh := win.Framebuffer()
+			t := float32(clock())
+			res := r.Render(o.Scene(float32(w), float32(h), t), gfx.Hex("#16181d"), render.Frame{
 				ViewW: float32(w), ViewH: float32(h), DevW: int32(fw), DevH: int32(fh),
-				Time: float32(glfw.GetTime()),
+				Time: t,
 			})
 			if res.Oversized || res.Stopped || res.Empty {
-				glfw.WaitEvents()
+				platform.Wait(-1)
 				continue
 			}
 			dev.Present()
-			glfw.PollEvents()
+			platform.Poll()
 		}
 		return nil
 	}
@@ -396,7 +361,7 @@ func Run(o Options) error {
 		return err
 	}
 
-	a := &app{o: o, appID: appID, gate: &gate, jar: jar, wsURL: wsURL, dialer: dialer, fetch: fetch, srv: srv}
+	a := &app{o: o, appID: appID, jar: jar, wsURL: wsURL, dialer: dialer, fetch: fetch, srv: srv}
 	if o.Shot == "" {
 		sounds := &audio.Store{Fetch: fetch}
 		a.preloadSound = sounds.Preload
@@ -415,19 +380,9 @@ func Run(o Options) error {
 			}
 		}
 	}
-	a.cursors = map[string]*glfw.Cursor{
-		"":           glfw.CreateStandardCursor(glfw.ArrowCursor),
-		"pointer":    glfw.CreateStandardCursor(glfw.HandCursor),
-		"text":       glfw.CreateStandardCursor(glfw.IBeamCursor),
-		"col-resize": glfw.CreateStandardCursor(glfw.HResizeCursor),
-		"row-resize": glfw.CreateStandardCursor(glfw.VResizeCursor),
-	}
 	main := a.newWindow(win, dev, r, nil, "", o.Title)
 	main.fl.translucent = translucent
-	if o.Shaped && o.Shot == "" {
-		main.fl.shaped = true
-		trackShape(win, main.fl.hitShape)
-	}
+	main.fl.shaped = o.Shaped && o.Shot == ""
 	watchSystem(a.noteSystem)
 	installQuitFilter()
 
@@ -438,7 +393,8 @@ func Run(o Options) error {
 	watchWindowServer(func() {
 		serverGone.Store(true)
 		markQuitting()
-		gate.closeWindow(win)
+		win.SetShouldClose(true)
+		wake()
 	})
 	a.run()
 	if serverGone.Load() {
@@ -447,16 +403,14 @@ func Run(o Options) error {
 	return nil
 }
 
-func windowHints(appID string, fullscreen bool) {
-	glfw.DefaultWindowHints()
-	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.ScaleFramebuffer, glfw.True)
-	if runtime.GOOS != "darwin" && !fullscreen {
-		glfw.WindowHint(glfw.ScaleToMonitor, glfw.True)
+func titlebarStyle(style string) platform.Titlebar {
+	switch style {
+	case "compact":
+		return platform.TitlebarCompact
+	case "tall":
+		return platform.TitlebarTall
 	}
-	glfw.WindowHintString(glfw.X11ClassName, appID)
-	glfw.WindowHintString(glfw.X11InstanceName, appID)
-	glfw.WindowHintString(glfw.WaylandAppID, appID)
+	return platform.TitlebarHidden
 }
 
 const shotTimeout = 30 * time.Second
@@ -527,37 +481,11 @@ func RenderPNG(dev gpu.Device, r *render.Renderer, dl *gfx.DisplayList, bg gfx.C
 	})
 }
 
-type wakeGate struct {
-	mu    sync.Mutex
-	alive bool
-}
+var epoch = time.Now()
 
-func (g *wakeGate) open() {
-	g.mu.Lock()
-	g.alive = true
-	g.mu.Unlock()
-}
+func clock() float64 { return time.Since(epoch).Seconds() }
 
-func (g *wakeGate) close() {
-	g.mu.Lock()
-	g.alive = false
-	g.mu.Unlock()
-}
-
-func (g *wakeGate) closeWindow(win *glfw.Window) {
-	g.mu.Lock()
-	if g.alive {
-		win.SetShouldClose(true)
-	}
-	g.mu.Unlock()
-	g.wake()
-}
-
-func (g *wakeGate) wake() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.alive {
-		glfw.PostEmptyEvent()
-		pacer.Kick()
-	}
+func wake() {
+	platform.Wake()
+	pacer.Kick()
 }

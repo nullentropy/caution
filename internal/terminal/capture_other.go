@@ -2,8 +2,8 @@
 
 package terminal
 
-import "github.com/go-gl/glfw/v3.4/glfw"
+import "github.com/nullentropy/caution/internal/terminal/platform"
 
-func captureKeys(*glfw.Window, bool) {}
+func captureKeys(platform.Window, bool) {}
 
 func beep() {}

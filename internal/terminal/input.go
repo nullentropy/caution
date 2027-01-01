@@ -6,141 +6,136 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 )
 
 type pointer struct{ x, y float32 }
 
-func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() float32) *pointer {
-	p := &pointer{}
-	inputExits, moveExits := exitTriggers(win, exitOnInput)
-	var tap altTap
+type input struct {
+	win    platform.Window
+	u      *ui.UI
+	toView func() float32
+	p      pointer
+	tap    altTap
 
-	var winDrag struct {
-		active           bool
-		startWX, startWY int
-		startCX, startCY float64
-		lastPress        time.Time
-	}
-	waylandPointer()
-	win.SetCursorEnterCallback(func(*glfw.Window, bool) { waylandPointer() })
-	win.SetCursorPosCallback(func(_ *glfw.Window, x, y float64) {
-		waylandPointer()
-		if winDrag.active {
-			wx, wy := win.GetPos()
-			sx, sy := float64(wx)+x, float64(wy)+y
-			win.SetPos(winDrag.startWX+int(sx-winDrag.startCX),
-				winDrag.startWY+int(sy-winDrag.startCY))
+	inputExits func() bool
+	moveExits  func(x, y float32) bool
+
+	moving    bool
+	lastPress time.Time
+}
+
+func newInput(win platform.Window, u *ui.UI, exitOnInput bool, toView func() float32) *input {
+	in := &input{win: win, u: u, toView: toView}
+	in.inputExits, in.moveExits = exitTriggers(win, exitOnInput)
+	return in
+}
+
+func (in *input) event(e platform.Event) {
+	u := in.u
+	switch e.Kind {
+	case platform.EvMove:
+		if in.moveExits(float32(e.X), float32(e.Y)) {
 			return
 		}
-		if moveExits(float32(x), float32(y)) {
+		k := in.toView()
+		in.p.x, in.p.y = float32(e.X)*k, float32(e.Y)*k
+		u.PointerMove(in.p.x, in.p.y)
+	case platform.EvButton:
+		in.button(e.Button, e.Action, e.Mods)
+	case platform.EvScroll:
+		if in.inputExits() {
 			return
 		}
-		k := toView()
-		p.x, p.y = float32(x)*k, float32(y)*k
-		u.PointerMove(p.x, p.y)
-	})
-	win.SetMouseButtonCallback(func(_ *glfw.Window, b glfw.MouseButton, a glfw.Action, mods glfw.ModifierKey) {
-		if inputExits() {
+		in.tap.cancel()
+		u.Wheel(in.p.x, in.p.y, float32(e.X), float32(e.Y))
+	case platform.EvChar:
+		if in.inputExits() {
 			return
 		}
-		if a == glfw.Press {
-			tap.cancel()
-			noteGesture()
-		}
-		x, y := p.x, p.y
-		bk := modKey(mods)
-		switch {
-		case b == glfw.MouseButtonRight:
-			if a == glfw.Press {
-				if !u.Button(3, true, x, y, bk) && !u.RightDown(x, y) {
-					u.ContextClick(x, y)
-				}
-			} else if a == glfw.Release && !u.Button(3, false, x, y, bk) {
-				u.RightUp(x, y)
-			}
-		case b == glfw.MouseButtonMiddle:
-			u.Button(2, a == glfw.Press, x, y, bk)
-		case b == glfw.MouseButton4 || b == glfw.MouseButton5:
-			if a == glfw.Press {
-				u.AuxDown(int(b) + 1) // GLFW counts from 0, the SDK from 1
-			}
-		case b == glfw.MouseButtonLeft && mods&glfw.ModControl != 0:
-			if a == glfw.Press && !u.Button(1, true, x, y, bk) {
-				u.ContextClick(x, y)
-			} else if a == glfw.Release {
-				u.Button(1, false, x, y, bk)
-			}
-		case b != glfw.MouseButtonLeft:
-		case a == glfw.Press && mods&(glfw.ModShift|glfw.ModAlt) != 0 && u.Button(1, true, x, y, bk):
-		case a == glfw.Press:
-			if !u.WindowDragAt(x, y) {
-				u.PointerDown(x, y)
-				return
-			}
-			if time.Since(winDrag.lastPress) < 350*time.Millisecond {
-				winDrag.lastPress = time.Time{}
-				if win.GetAttrib(glfw.Maximized) == glfw.True {
-					win.Restore()
-				} else {
-					win.Maximize()
-				}
-				return
-			}
-			winDrag.lastPress = time.Now()
-			if compositorMove(win) {
-				return
-			}
-			winDrag.active = true
-			winDrag.startWX, winDrag.startWY = win.GetPos()
-			cx, cy := win.GetCursorPos()
-			winDrag.startCX = float64(winDrag.startWX) + cx
-			winDrag.startCY = float64(winDrag.startWY) + cy
-		case a == glfw.Release:
-			if winDrag.active {
-				winDrag.active = false
-				return
-			}
-			if !u.Button(1, false, x, y, bk) {
-				u.PointerUp(x, y)
-			}
-		}
-	})
-	win.SetScrollCallback(func(_ *glfw.Window, xoff, yoff float64) {
-		if inputExits() {
-			return
-		}
-		tap.cancel()
-		// GLFW reports scrolling up as positive y
-		u.Wheel(p.x, p.y, float32(-xoff*12), float32(-yoff*12))
-	})
-	win.SetCharCallback(func(_ *glfw.Window, r rune) {
-		if inputExits() {
-			return
-		}
-		u.CharInput(r)
-	})
-	win.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, mods glfw.ModifierKey) {
-		if tap.key(key, action, mods) && !u.Capturing() {
+		u.CharInput(e.Char)
+	case platform.EvKey:
+		if in.tap.key(e.Key, e.Action, e.Mods) && !u.Capturing() {
 			u.ToggleMenubar()
 		}
-		if action != glfw.Press && action != glfw.Repeat {
-			return
-		}
-		if inputExits() {
+		if e.Action == platform.Release || in.inputExits() {
 			return
 		}
 		noteGesture()
-		if k, ok := uiKey(key, scancode, mods); ok {
+		if k, ok := uiKey(e.Key, e.Name, e.Mods); ok {
 			u.KeyDown(k)
 		}
-	})
-	return p
+	}
 }
 
-func exitTriggers(win *glfw.Window, enabled bool) (inputExits func() bool, moveExits func(x, y float32) bool) {
+func (in *input) button(b platform.Button, a platform.Action, mods platform.Mods) {
+	u := in.u
+	if in.inputExits() {
+		return
+	}
+	press := a == platform.Press
+	if press {
+		in.tap.cancel()
+		noteGesture()
+		if b == platform.ButtonLeft {
+			in.moving = false
+		}
+	}
+	x, y := in.p.x, in.p.y
+	bk := modKey(mods)
+	switch {
+	case b == platform.ButtonRight:
+		if press {
+			if !u.Button(3, true, x, y, bk) && !u.RightDown(x, y) {
+				u.ContextClick(x, y)
+			}
+		} else if !u.Button(3, false, x, y, bk) {
+			u.RightUp(x, y)
+		}
+	case b == platform.ButtonMiddle:
+		u.Button(2, press, x, y, bk)
+	case b == platform.Button4 || b == platform.Button5:
+		if press {
+			u.AuxDown(int(b))
+		}
+	case b == platform.ButtonLeft && mods&platform.ModCtrl != 0:
+		if press && !u.Button(1, true, x, y, bk) {
+			u.ContextClick(x, y)
+		} else if !press {
+			u.Button(1, false, x, y, bk)
+		}
+	case b != platform.ButtonLeft:
+	case press && mods&(platform.ModShift|platform.ModAlt) != 0 && u.Button(1, true, x, y, bk):
+	case press:
+		if !u.WindowDragAt(x, y) {
+			u.PointerDown(x, y)
+			return
+		}
+		if time.Since(in.lastPress) < 350*time.Millisecond {
+			in.lastPress = time.Time{}
+			if in.win.Maximized() {
+				in.win.Restore()
+			} else {
+				in.win.Maximize()
+			}
+			return
+		}
+		in.lastPress = time.Now()
+		in.moving = true
+		in.win.StartMove()
+	default:
+		if in.moving {
+			in.moving = false
+			return
+		}
+		if !u.Button(1, false, x, y, bk) {
+			u.PointerUp(x, y)
+		}
+	}
+}
+
+func exitTriggers(win platform.Window, enabled bool) (inputExits func() bool, moveExits func(x, y float32) bool) {
 	if !enabled {
 		return func() bool { return false }, func(x, y float32) bool { return false }
 	}
@@ -175,62 +170,61 @@ func exitTriggers(win *glfw.Window, enabled bool) (inputExits func() bool, moveE
 	return inputExits, moveExits
 }
 
-func modKey(mods glfw.ModifierKey) ui.Key {
+func modKey(mods platform.Mods) ui.Key {
 	return ui.Key{
-		Meta:  mods&glfw.ModSuper != 0,
-		Ctrl:  mods&glfw.ModControl != 0,
-		Shift: mods&glfw.ModShift != 0,
-		Alt:   mods&glfw.ModAlt != 0,
+		Meta:  mods&platform.ModSuper != 0,
+		Ctrl:  mods&platform.ModCtrl != 0,
+		Shift: mods&platform.ModShift != 0,
+		Alt:   mods&platform.ModAlt != 0,
 	}
 }
 
-var keyNames = map[glfw.Key]string{
-	glfw.KeyTab:       "Tab",
-	glfw.KeyEnter:     "Enter",
-	glfw.KeyKPEnter:   "Enter",
-	glfw.KeySpace:     " ",
-	glfw.KeyEscape:    "Escape",
-	glfw.KeyBackspace: "Backspace",
-	glfw.KeyDelete:    "Delete",
-	glfw.KeyLeft:      "Left",
-	glfw.KeyRight:     "Right",
-	glfw.KeyUp:        "Up",
-	glfw.KeyDown:      "Down",
-	glfw.KeyHome:      "Home",
-	glfw.KeyEnd:       "End",
-	glfw.KeyPageUp:    "PageUp",
-	glfw.KeyPageDown:  "PageDown",
-	glfw.KeyInsert:    "Insert",
+var keyNames = map[platform.Key]string{
+	platform.KeyTab:       "Tab",
+	platform.KeyEnter:     "Enter",
+	platform.KeySpace:     " ",
+	platform.KeyEscape:    "Escape",
+	platform.KeyBackspace: "Backspace",
+	platform.KeyDelete:    "Delete",
+	platform.KeyLeft:      "Left",
+	platform.KeyRight:     "Right",
+	platform.KeyUp:        "Up",
+	platform.KeyDown:      "Down",
+	platform.KeyHome:      "Home",
+	platform.KeyEnd:       "End",
+	platform.KeyPageUp:    "PageUp",
+	platform.KeyPageDown:  "PageDown",
+	platform.KeyInsert:    "Insert",
 }
 
-func uiKey(key glfw.Key, scancode int, mods glfw.ModifierKey) (ui.Key, bool) {
+func uiKey(key platform.Key, name string, mods platform.Mods) (ui.Key, bool) {
 	k := modKey(mods)
-	if name, ok := keyNames[key]; ok {
-		k.Name = name
+	if n, ok := keyNames[key]; ok {
+		k.Name = n
 		return k, true
 	}
-	// bare presses insert text through the char callback
-	chord := mods&(glfw.ModSuper|glfw.ModControl|glfw.ModAlt) != 0
-	letter := key >= glfw.KeyA && key <= glfw.KeyZ
-	digit := key >= glfw.Key0 && key <= glfw.Key9
+	// bare presses insert text through EvChar
+	chord := mods&(platform.ModSuper|platform.ModCtrl|platform.ModAlt) != 0
+	letter := key >= platform.KeyA && key <= platform.KeyZ
+	digit := key >= platform.Key0 && key <= platform.Key9
 	switch {
 	case chord && (letter || digit):
-		k.Name = layoutName(key, scancode)
-	case key >= glfw.KeyF1 && key <= glfw.KeyF12:
-		k.Name = "F" + strconv.Itoa(int(key-glfw.KeyF1)+1)
+		k.Name = layoutName(key, name)
+	case key >= platform.KeyF1 && key <= platform.KeyF12:
+		k.Name = "F" + strconv.Itoa(int(key-platform.KeyF1)+1)
 	case chord:
-		k.Name = glfw.GetKeyName(key, scancode)
+		k.Name = name
 	}
 	return k, k.Name != ""
 }
 
-// GLFW keys are US physical positions, the layout name falls back to them
-func layoutName(key glfw.Key, scancode int) string {
-	if n := strings.ToLower(glfw.GetKeyName(key, scancode)); len(n) == 1 && (n[0] >= 'a' && n[0] <= 'z' || n[0] >= '0' && n[0] <= '9') {
+// keys are us physical positions, the layout name falls back to them
+func layoutName(key platform.Key, name string) string {
+	if n := strings.ToLower(name); len(n) == 1 && (n[0] >= 'a' && n[0] <= 'z' || n[0] >= '0' && n[0] <= '9') {
 		return n
 	}
-	if key >= glfw.KeyA && key <= glfw.KeyZ {
-		return string(rune('a' + (key - glfw.KeyA)))
+	if key >= platform.KeyA && key <= platform.KeyZ {
+		return string(rune('a' + (key - platform.KeyA)))
 	}
-	return string(rune('0' + (key - glfw.Key0)))
+	return string(rune('0' + (key - platform.Key0)))
 }

@@ -19,8 +19,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/wire"
 )
 
@@ -93,7 +92,7 @@ func cautionDialogDone(id C.uintptr_t, ok C.int) {
 	}
 }
 
-func fileDialog(win *glfw.Window, req wire.ClientRequest, reply func(any, string)) {
+func fileDialog(win platform.Window, req wire.ClientRequest, reply func(any, string)) {
 	save := req.Kind == wire.ReqSaveDialog
 	dialogMu.Lock()
 	dialogNext++
@@ -104,5 +103,5 @@ func fileDialog(win *glfw.Window, req wire.ClientRequest, reply func(any, string
 	defer C.free(unsafe.Pointer(title))
 	defer C.free(unsafe.Pointer(name))
 	defer C.free(unsafe.Pointer(types))
-	C.caution_file_dialog(unsafe.Pointer(win.GetCocoaWindow()), C.uintptr_t(id), cbool(save), title, name, types, cbool(req.Folders), cbool(req.Multiple))
+	C.caution_file_dialog(win.Native().Window, C.uintptr_t(id), cbool(save), title, name, types, cbool(req.Folders), cbool(req.Multiple))
 }

@@ -9,14 +9,10 @@ void caution_beep(void);
 */
 import "C"
 
-import (
-	"unsafe"
+import "github.com/nullentropy/caution/internal/terminal/platform"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-)
-
-func captureKeys(win *glfw.Window, on bool) {
-	C.caution_capture_keys(unsafe.Pointer(win.GetCocoaWindow()), cbool(on))
+func captureKeys(win platform.Window, on bool) {
+	C.caution_capture_keys(win.Native().Window, cbool(on))
 }
 
 func beep() { C.caution_beep() }

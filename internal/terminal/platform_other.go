@@ -3,7 +3,7 @@
 package terminal
 
 import (
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 
 	"github.com/nullentropy/caution/wire"
 )
@@ -16,6 +16,6 @@ func systemDark() bool { return false }
 
 func watchSystem(func()) {}
 
-func fileDialog(_ *glfw.Window, _ wire.ClientRequest, reply func(any, string)) {
+func fileDialog(_ platform.Window, _ wire.ClientRequest, reply func(any, string)) {
 	reply(nil, wire.ReplyUnsupported)
 }

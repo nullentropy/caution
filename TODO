@@ -7,7 +7,7 @@ input
   to a mid-gesture visibility change leaves glass drag state (left or
   right button) dangling. a synthetic pointer-up at the last known position
   closes both. glass's drop-is-authoritative contract absorbs it cleanly.
-  native half is a GLFW focus callback, browser half blur/visibilitychange.
+  native half is the platform focus event, browser half blur/visibilitychange.
 
 protocol and platform
 

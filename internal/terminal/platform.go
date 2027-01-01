@@ -7,8 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/wire"
 )
@@ -19,7 +18,7 @@ var lastGesture atomic.Int64
 
 func noteGesture() { lastGesture.Store(time.Now().UnixNano()) }
 
-func clientRequest(win *glfw.Window) func(wire.ClientRequest, func(any, string)) {
+func clientRequest(win platform.Window) func(wire.ClientRequest, func(any, string)) {
 	return func(req wire.ClientRequest, reply func(any, string)) {
 		switch req.Kind {
 		case wire.ReqClipboard:
@@ -28,7 +27,7 @@ func clientRequest(win *glfw.Window) func(wire.ClientRequest, func(any, string))
 				reply("", "")
 				return
 			}
-			reply(glfw.GetClipboardString(), "")
+			reply(platform.Clipboard(), "")
 		case wire.ReqOpenURL:
 			openURL(req.Text)
 		case wire.ReqNotify:

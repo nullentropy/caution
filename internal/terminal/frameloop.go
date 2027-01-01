@@ -4,22 +4,20 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 )
 
 type frameLoop struct {
-	win  *glfw.Window
+	win  platform.Window
 	dev  gpu.Device
 	r    *render.Renderer
 	u    *ui.UI
@@ -58,10 +56,10 @@ func (f *frameLoop) zoomed() float32 {
 	return 1
 }
 
-// off macOS window coordinates can be pixels, so the view divides by the content scale
+// window units can be pixels, so the view divides by the content scale
 func (f *frameLoop) noteMetrics() {
-	w, h := f.win.GetSize()
-	fw, fh := f.win.GetFramebufferSize()
+	w, h := f.win.Size()
+	fw, fh := f.win.Framebuffer()
 	z := f.zoomed()
 	if w == 0 || fw == 0 {
 		if f.dpr == 0 {
@@ -70,11 +68,9 @@ func (f *frameLoop) noteMetrics() {
 		return
 	}
 	f.dpr, f.toView = float32(fw)/float32(w), 1
-	if runtime.GOOS != "darwin" {
-		if sx, _ := f.win.GetContentScale(); sx > 0 {
-			f.dpr = sx
-			f.toView = float32(fw) / (sx * float32(w))
-		}
+	if sx := f.win.Scale(); sx > 0 {
+		f.dpr = sx
+		f.toView = float32(fw) / (sx * float32(w))
 	}
 	f.dpr *= z
 	f.toView /= z
@@ -131,7 +127,7 @@ func (f *frameLoop) windowFrame() render.Frame {
 	return render.Frame{
 		ViewW: f.viewW, ViewH: f.viewH,
 		DevW: f.devW, DevH: f.devH,
-		Time: float32(glfw.GetTime()),
+		Time: float32(clock()),
 	}
 }
 
@@ -153,7 +149,7 @@ func (f *frameLoop) fullDraw() {
 }
 
 // during a live resize macOS runs a modal loop and the window loop sits in
-// WaitEvents, so marking dirty alone would show the last frame stretched
+// Wait, so marking dirty alone would show the last frame stretched
 func (f *frameLoop) liveDraw() {
 	if !f.live {
 		return
@@ -272,13 +268,14 @@ func (f *frameLoop) loopWait() loopWait {
 }
 
 func (f *frameLoop) wait() (time.Duration, bool) {
-	if d, ok := nextStep(f.loopWait()); ok {
-		return d, true
+	d, ok := nextStep(f.loopWait())
+	if !ok && f.r.Held() > 0 {
+		d, ok = max(render.TrimAfter-time.Since(f.lastDraw), time.Millisecond), true
 	}
-	if f.r.Held() > 0 {
-		return max(render.TrimAfter-time.Since(f.lastDraw), time.Millisecond), true
+	if r := f.sess.ResizeIn(); r > 0 && (!ok || r < d) {
+		d, ok = r, true
 	}
-	return 0, false
+	return d, ok
 }
 
 func (f *frameLoop) step() {
@@ -323,25 +320,25 @@ func (f *frameLoop) shot(o Options) error {
 			Target: target, Time: t,
 		}
 	}
-	start := glfw.GetTime()
+	start := clock()
 	frames := max(o.Frames, 1)
 	for i := range frames {
 		at := (o.SettleMs + float64(i)*o.FrameMs) / 1000
-		for glfw.GetTime()-start < at || !f.sess.Mounted() {
+		for clock()-start < at || !f.sess.Mounted() {
 			f.sess.Pump()
-			for len(inputs) > 0 && (glfw.GetTime()-start)*1000 >= inputs[0].atMs {
+			for len(inputs) > 0 && (clock()-start)*1000 >= inputs[0].atMs {
 				f.replay(inputs[0])
 				inputs = inputs[1:]
 			}
 			if f.r.Images.Upload() {
 				f.u.InvalidateAll()
 			}
-			fr := frame(float32(glfw.GetTime() - start))
+			fr := frame(float32(clock() - start))
 			if err := shotFailed(f.render(f.build(fr.ViewW, fr.ViewH), fr)); err != nil {
 				return err
 			}
 			f.dev.Present()
-			glfw.WaitEventsTimeout(0.02)
+			platform.Wait(20 * time.Millisecond)
 		}
 		f.sess.Pump()
 		fr := frame(float32(at))

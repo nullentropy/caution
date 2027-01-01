@@ -4,7 +4,7 @@ typedef struct vkctx vkctx;
 typedef struct vktex vktex;
 typedef struct vkpipe vkpipe;
 
-enum { VKW_NONE = 0, VKW_XLIB = 1, VKW_WAYLAND = 2 };
+enum { VKW_NONE, VKW_WAYLAND };
 enum { VK_MAX_TEX = 2 };
 
 vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blitVWords, const uint32_t *blitF,

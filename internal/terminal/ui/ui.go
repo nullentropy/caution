@@ -126,7 +126,7 @@ type UI struct {
 	motion        Motion
 	systemReduced bool
 
-	// GLFW only reports individual presses
+	// the window system only reports individual presses
 	lastDown struct {
 		t      time.Time
 		x, y   float32

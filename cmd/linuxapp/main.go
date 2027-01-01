@@ -163,7 +163,7 @@ func main() {
 	}
 }
 
-// StartupNotify is false because GLFW never finishes the startup handshake,
+// StartupNotify is false because caution never finishes the startup handshake,
 // and true would leave the cursor spinning until it times out
 func desktopEntry(name, comment, execPath, iconName, appID, categories string) string {
 	if !strings.HasSuffix(categories, ";") {

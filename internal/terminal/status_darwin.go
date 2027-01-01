@@ -16,7 +16,6 @@ void  caution_window_order_out(void *nswindow);
 int   caution_app_active(void);
 void  caution_app_hide(void);
 void  caution_app_set_accessory(int on);
-void  caution_app_background(void);
 void  caution_window_show(void *nswindow);
 int   caution_quitting(void);
 void  caution_mark_quitting(void);
@@ -26,7 +25,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/proto"
 )
 
@@ -136,19 +135,17 @@ func (d *dockHider) show() {
 	d.setAccessory(false)
 }
 
-func appBackground() { C.caution_app_background() }
-
 //export cautionAppResigned
 func cautionAppResigned() { dock.resigned() }
 
-func hideWindow(win *glfw.Window) {
-	C.caution_window_order_out(unsafe.Pointer(win.GetCocoaWindow()))
+func hideWindow(win platform.Window) {
+	C.caution_window_order_out(win.Native().Window)
 	dock.hide()
 }
 
-func showWindow(win *glfw.Window) {
+func showWindow(win platform.Window) {
 	dock.show()
-	C.caution_window_show(unsafe.Pointer(win.GetCocoaWindow()))
+	C.caution_window_show(win.Native().Window)
 }
 
 func quitting() bool { return C.caution_quitting() != 0 }

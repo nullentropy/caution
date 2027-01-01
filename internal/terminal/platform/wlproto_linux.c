@@ -1,0 +1,8 @@
+#include "wayland/wayland.c"
+#include "wayland/xdg-shell.c"
+#include "wayland/viewporter.c"
+#include "wayland/xdg-decoration.c"
+#include "wayland/fractional-scale.c"
+#include "wayland/cursor-shape.c"
+#include "wayland/text-input.c"
+#include "wayland/tablet.c"

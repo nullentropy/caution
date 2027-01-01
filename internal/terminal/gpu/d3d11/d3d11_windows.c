@@ -5,6 +5,7 @@
 #include <d3d11_1.h>
 #include <dxgi1_2.h>
 #include <d3dcompiler.h>
+#include <dwmapi.h>
 #include <float.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,7 @@ struct dx_ctx {
 
 	HWND hwnd;
 	IDXGISwapChain1 *sc;
+	void *dcomp, *dcTarget, *dcVisual;
 	ID3D11RenderTargetView *bbrtv;
 	int bbw, bbh;
 	int drawn;
@@ -362,6 +364,77 @@ static int acquireBackbuffer(dx_ctx *c) {
 	return SUCCEEDED(hr);
 }
 
+// mingw's dcomp.h is c++ only, so the few calls go through vtable slots
+typedef HRESULT(STDMETHODCALLTYPE *dcCreate)(IDXGIDevice *, REFIID, void **);
+#define DC_SLOT(obj, i) (((void ***)(obj))[0][i])
+static const GUID iidDCompDevice = {0xc37ea93a, 0xe7aa, 0x450d, {0xb1, 0x6f, 0x97, 0x46, 0xcb, 0x04, 0x07, 0xf3}};
+
+// windows without a redirection bitmap show only what directcomposition
+// gives them, and that path carries alpha
+static HRESULT composeSwapchain(dx_ctx *c, IDXGIDevice *dxdev, IDXGIFactory2 *factory, DXGI_SWAP_CHAIN_DESC1 *d) {
+	HMODULE dll = LoadLibraryA("dcomp.dll");
+	dcCreate create = dll ? (dcCreate)(void *)GetProcAddress(dll, "DCompositionCreateDevice") : NULL;
+	if (!create)
+		return E_NOTIMPL;
+	d->Scaling = DXGI_SCALING_STRETCH;
+	d->AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+	HRESULT hr = IDXGIFactory2_CreateSwapChainForComposition(factory, (IUnknown *)c->dev, d, NULL, &c->sc);
+	if (FAILED(hr)) {
+		d->SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+		hr = IDXGIFactory2_CreateSwapChainForComposition(factory, (IUnknown *)c->dev, d, NULL, &c->sc);
+	}
+	if (SUCCEEDED(hr))
+		hr = create(dxdev, &iidDCompDevice, &c->dcomp);
+	if (SUCCEEDED(hr))
+		hr = ((HRESULT(STDMETHODCALLTYPE *)(void *, HWND, BOOL, void **))DC_SLOT(c->dcomp, 6))(c->dcomp, c->hwnd, FALSE, &c->dcTarget);
+	if (SUCCEEDED(hr))
+		hr = ((HRESULT(STDMETHODCALLTYPE *)(void *, void **))DC_SLOT(c->dcomp, 7))(c->dcomp, &c->dcVisual);
+	if (SUCCEEDED(hr))
+		hr = ((HRESULT(STDMETHODCALLTYPE *)(void *, IUnknown *))DC_SLOT(c->dcVisual, 15))(c->dcVisual, (IUnknown *)c->sc);
+	if (SUCCEEDED(hr))
+		hr = ((HRESULT(STDMETHODCALLTYPE *)(void *, void *))DC_SLOT(c->dcTarget, 3))(c->dcTarget, c->dcVisual);
+	if (SUCCEEDED(hr))
+		hr = ((HRESULT(STDMETHODCALLTYPE *)(void *))DC_SLOT(c->dcomp, 3))(c->dcomp);
+	if (FAILED(hr)) {
+		fprintf(stderr, "d3d11: directcomposition failed (hr 0x%08lx), drawing opaque\n", (unsigned long)hr);
+		REL(c->dcVisual);
+		REL(c->dcTarget);
+		REL(c->dcomp);
+		REL(c->sc);
+		d->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+		d->Scaling = DXGI_SCALING_NONE;
+		d->AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+	}
+	return hr;
+}
+
+// a custom titlebar leaves the system caption buttons under the client
+static void captionHole(dx_ctx *c) {
+	if (!c->dcomp || !c->ctx1 || !c->bbrtv)
+		return;
+	if ((GetWindowLongPtrW(c->hwnd, GWL_STYLE) & WS_CAPTION) != WS_CAPTION)
+		return;
+	RECT b, win;
+	POINT o = {0, 0};
+	if (FAILED(DwmGetWindowAttribute(c->hwnd, DWMWA_CAPTION_BUTTON_BOUNDS, &b, sizeof b)) || !GetWindowRect(c->hwnd, &win) ||
+	    !ClientToScreen(c->hwnd, &o))
+		return;
+	LONG dx = o.x - win.left, dy = o.y - win.top;
+	D3D11_RECT r = {b.left - dx, b.top - dy, b.right - dx, b.bottom - dy};
+	if (r.left < 0)
+		r.left = 0;
+	if (r.top < 0)
+		r.top = 0;
+	if (r.right > c->bbw)
+		r.right = c->bbw;
+	if (r.bottom > c->bbh)
+		r.bottom = c->bbh;
+	if (r.right <= r.left || r.bottom <= r.top)
+		return;
+	float zero[4] = {0, 0, 0, 0};
+	ID3D11DeviceContext1_ClearView(c->ctx1, (ID3D11View *)c->bbrtv, zero, &r, 1);
+}
+
 static int createSwapchain(dx_ctx *c, int w, int h) {
 	IDXGIDevice *dxdev = NULL;
 	IDXGIAdapter *adapter = NULL;
@@ -382,7 +455,11 @@ static int createSwapchain(dx_ctx *c, int w, int h) {
 		d.Scaling = DXGI_SCALING_NONE;
 		d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 		d.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-		hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)c->dev, c->hwnd, &d, NULL, NULL, &c->sc);
+		hr = E_FAIL;
+		if (GetWindowLongPtrW(c->hwnd, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP)
+			hr = composeSwapchain(c, dxdev, factory, &d);
+		if (FAILED(hr))
+			hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)c->dev, c->hwnd, &d, NULL, NULL, &c->sc);
 		// FLIP_DISCARD needs Windows 10 and FLIP_SEQUENTIAL needs Windows 8
 		if (FAILED(hr)) {
 			d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
@@ -392,7 +469,7 @@ static int createSwapchain(dx_ctx *c, int w, int h) {
 			d.Scaling = DXGI_SCALING_STRETCH;
 			hr = IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)c->dev, c->hwnd, &d, NULL, NULL, &c->sc);
 		}
-		// GLFW owns fullscreen, and DXGI's alt-enter would fight it
+		// the window layer owns fullscreen, and DXGI's alt-enter would fight it
 		if (SUCCEEDED(hr))
 			IDXGIFactory2_MakeWindowAssociation(factory, c->hwnd, DXGI_MWA_NO_ALT_ENTER);
 	}
@@ -637,6 +714,7 @@ int dx_present(dx_ctx *c) {
 		return 0;
 	}
 	c->drawn = 0;
+	captionHole(c);
 	HRESULT hr = IDXGISwapChain1_Present(c->sc, 1, 0);
 	if ((hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) && checkRemoved(c))
 		return 0;

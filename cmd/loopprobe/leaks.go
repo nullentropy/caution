@@ -4,23 +4,21 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/nullentropy/caution/internal/terminal"
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/text"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 )
 
 func runLeaks() error {
-	if err := glfw.Init(); err != nil {
+	if err := platform.Init(false); err != nil {
 		return err
 	}
-	defer glfw.Terminate()
-	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.Visible, glfw.False)
-	win, err := glfw.CreateWindow(640, 480, "loopprobe-leaks", nil, nil)
+	defer platform.Terminate()
+	win, err := platform.NewWindow(platform.Options{Title: "loopprobe-leaks", W: 640, H: 480, Hidden: true})
 	if err != nil {
 		return err
 	}

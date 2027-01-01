@@ -24,15 +24,5 @@ func (f *frameLoop) reshape() {
 		shape = []image.Rectangle{}
 	}
 	f.shape = shape
-	setShape(f.win, shape)
-}
-
-func (f *frameLoop) hitShape(x, y int) bool {
-	p := image.Pt(x, y)
-	for _, r := range f.shape {
-		if p.In(r) {
-			return true
-		}
-	}
-	return false
+	f.win.SetShape(shape)
 }

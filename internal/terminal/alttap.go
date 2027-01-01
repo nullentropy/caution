@@ -1,19 +1,19 @@
 package terminal
 
-import "github.com/go-gl/glfw/v3.4/glfw"
+import "github.com/nullentropy/caution/internal/terminal/platform"
 
 type altTap struct{ armed bool }
 
-func (a *altTap) key(key glfw.Key, action glfw.Action, mods glfw.ModifierKey) bool {
-	alt := key == glfw.KeyLeftAlt || key == glfw.KeyRightAlt
+func (a *altTap) key(key platform.Key, action platform.Action, mods platform.Mods) bool {
+	alt := key == platform.KeyLeftAlt || key == platform.KeyRightAlt
 	switch {
-	case alt && action == glfw.Press:
-		a.armed = mods&(glfw.ModShift|glfw.ModControl|glfw.ModSuper) == 0
-	case alt && action == glfw.Release:
+	case alt && action == platform.Press:
+		a.armed = mods&(platform.ModShift|platform.ModCtrl|platform.ModSuper) == 0
+	case alt && action == platform.Release:
 		tap := a.armed
 		a.armed = false
 		return tap
-	case !alt && action != glfw.Release:
+	case !alt && action != platform.Release:
 		a.armed = false
 	}
 	return false

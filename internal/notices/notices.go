@@ -17,10 +17,7 @@ import (
 	"strings"
 )
 
-const (
-	caution = "github.com/nullentropy/caution"
-	glfw    = "github.com/go-gl/glfw/v3.4/glfw"
-)
+const caution = "github.com/nullentropy/caution"
 
 //go:embed texts
 var texts embed.FS
@@ -69,22 +66,17 @@ var extras = []extra{
 		files: []string{"docs/fonts/LICENSE-Go-fonts.txt"}},
 	{name: "Lucide icons font", module: caution, pkg: caution + "/cmd/demo",
 		files: []string{"cmd/demo/assets/LICENSE-Lucide.txt"}},
-	{name: "GLFW", module: glfw, pkg: glfw,
-		files: []string{"glfw/LICENSE.md"}},
-	{name: "Wayland protocols", module: glfw, pkg: glfw, goos: "linux",
+	{name: "Wayland protocols", module: caution, pkg: caution + "/internal/terminal/platform", goos: "linux",
 		headers: []string{
-			"glfw/include/wayland-client-protocol-code.h",
-			"glfw/include/xdg-shell-client-protocol-code.h",
-			"glfw/include/xdg-decoration-unstable-v1-client-protocol-code.h",
-			"glfw/include/viewporter-client-protocol-code.h",
-			"glfw/include/relative-pointer-unstable-v1-client-protocol-code.h",
-			"glfw/include/pointer-constraints-unstable-v1-client-protocol-code.h",
-			"glfw/include/fractional-scale-v1-client-protocol-code.h",
-			"glfw/include/xdg-activation-v1-client-protocol-code.h",
-			"glfw/include/idle-inhibit-unstable-v1-client-protocol-code.h",
+			"internal/terminal/platform/wayland/wayland.c",
+			"internal/terminal/platform/wayland/xdg-shell.c",
+			"internal/terminal/platform/wayland/viewporter.c",
+			"internal/terminal/platform/wayland/xdg-decoration.c",
+			"internal/terminal/platform/wayland/fractional-scale.c",
+			"internal/terminal/platform/wayland/cursor-shape.c",
+			"internal/terminal/platform/wayland/text-input.c",
+			"internal/terminal/platform/wayland/tablet.c",
 		}},
-	{name: "Wine headers", module: glfw, pkg: glfw, goos: "windows",
-		headers: []string{"glfw/deps/mingw/dinput.h", "glfw/deps/mingw/xinput.h"}},
 	{name: "mingw-w64 runtime", goos: "windows", cgo: true, text: "texts/mingw-w64.txt"},
 	{name: "mingw-w64 winpthreads", module: caution, pkg: caution + "/internal/terminal/shaderx", goos: "windows", text: "texts/winpthreads.txt"},
 }

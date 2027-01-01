@@ -7,8 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/go-gl/glfw/v3.4/glfw"
-
+	"github.com/nullentropy/caution/internal/terminal/platform"
 	"github.com/nullentropy/caution/wire"
 )
 
@@ -29,7 +28,7 @@ func systemDark() bool {
 
 func watchSystem(func()) {}
 
-func fileDialog(_ *glfw.Window, req wire.ClientRequest, reply func(any, string)) {
+func fileDialog(_ platform.Window, req wire.ClientRequest, reply func(any, string)) {
 	args := []string{"--file-selection"}
 	if req.Title != "" {
 		args = append(args, "--title="+req.Title)

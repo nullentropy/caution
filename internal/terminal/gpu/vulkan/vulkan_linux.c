@@ -1062,14 +1062,6 @@ typedef struct {
 	VkStructureType sType;
 	const void *pNext;
 	VkFlags flags;
-	void *dpy;
-	unsigned long window;
-} xlibSurfaceInfo;
-
-typedef struct {
-	VkStructureType sType;
-	const void *pNext;
-	VkFlags flags;
 	void *display;
 	void *surface;
 } waylandSurfaceInfo;
@@ -1109,7 +1101,7 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
 	uint32_t niext = 0;
 	if (platform != VKW_NONE) {
 		iexts[niext++] = VK_KHR_SURFACE_EXTENSION_NAME;
-		iexts[niext++] = platform == VKW_XLIB ? "VK_KHR_xlib_surface" : "VK_KHR_wayland_surface";
+		iexts[niext++] = "VK_KHR_wayland_surface";
 		uint32_t n = 0;
 		vkEnumerateInstanceExtensionProperties(NULL, &n, NULL);
 		VkExtensionProperties *e = calloc(n ? n : 1, sizeof *e);
@@ -1117,8 +1109,7 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
 		int ok = hasExt(e, n, iexts[0]) && hasExt(e, n, iexts[1]);
 		free(e);
 		if (!ok) {
-			*err = errf(platform == VKW_XLIB ? "loader lacks VK_KHR_xlib_surface" : "loader lacks VK_KHR_wayland_surface",
-			            VK_ERROR_EXTENSION_NOT_PRESENT);
+			*err = errf("loader lacks VK_KHR_wayland_surface", VK_ERROR_EXTENSION_NOT_PRESENT);
 			return NULL;
 		}
 	}
@@ -1144,11 +1135,7 @@ vkctx *vk_new(int platform, void *a, uint64_t b, const uint32_t *blitV, int blit
 		return NULL;
 	}
 
-	if (platform == VKW_XLIB) {
-		createSurfaceFn fn = (createSurfaceFn)vkGetInstanceProcAddr(c->inst, "vkCreateXlibSurfaceKHR");
-		xlibSurfaceInfo si = {VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, NULL, 0, a, (unsigned long)b};
-		r = fn ? fn(c->inst, &si, NULL, &c->surface) : VK_ERROR_EXTENSION_NOT_PRESENT;
-	} else if (platform == VKW_WAYLAND) {
+	if (platform == VKW_WAYLAND) {
 		createSurfaceFn fn = (createSurfaceFn)vkGetInstanceProcAddr(c->inst, "vkCreateWaylandSurfaceKHR");
 		waylandSurfaceInfo si = {VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, NULL, 0, a, (void *)(uintptr_t)b};
 		r = fn ? fn(c->inst, &si, NULL, &c->surface) : VK_ERROR_EXTENSION_NOT_PRESENT;
