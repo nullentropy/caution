@@ -686,6 +686,7 @@ func (s *Session) attach(n *Base) {
 		s.warnNoCap(n.kind)
 	}
 	s.warnEffectCap(n.props.get(wire.PropEffect))
+	s.warnBackdropCap(n.props.get(wire.PropBackdropBlur))
 	if n.wantsFocus {
 		n.wantsFocus = false
 		s.focus = n

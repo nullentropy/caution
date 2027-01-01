@@ -3,6 +3,7 @@ package caution
 import (
 	"time"
 
+	"github.com/nullentropy/caution/internal/clog"
 	"github.com/nullentropy/caution/wire"
 )
 
@@ -30,6 +31,29 @@ func (b *Base) SlideOut(d time.Duration) *Base { return b.set(wire.PropSlideOut,
 func (b *Base) Tip(s string) *Base             { return b.set(wire.PropTip, s) }
 func (b *Base) Sound(token string) *Base       { return b.set(wire.PropSound, token) }
 
+func (b *Base) BackdropBlur(px float64) *Base {
+	var v any
+	if px > 0 {
+		v = px
+	}
+	if b.sess != nil {
+		b.sess.warnBackdropCap(v)
+	}
+	return b.set(wire.PropBackdropBlur, v)
+}
+
+func (s *Session) warnBackdropCap(v any) {
+	if v == nil || s.caps.has(wire.CapBackdrop) || s.warnedNamed[wire.CapBackdrop] {
+		return
+	}
+	if s.warnedNamed == nil {
+		s.warnedNamed = map[string]bool{}
+	}
+	s.warnedNamed[wire.CapBackdrop] = true
+	clog.L.Warn().Msgf("caution: session %d: this client lacks the %s capability, so BackdropBlur draws unblurred there", s.sid, wire.CapBackdrop)
+}
+
+func (n *node[T]) BackdropBlur(px float64) T   { n.base.BackdropBlur(px); return n.typed }
 func (n *node[T]) MouseCursor(c MouseCursor) T { n.base.MouseCursor(c); return n.typed }
 func (n *node[T]) NoFade(on ...bool) T         { return n.put(wire.PropNoFade, flag(on)) }
 func (n *node[T]) Disabled(on ...bool) T       { return n.put(wire.PropDisabled, flag(on)) }

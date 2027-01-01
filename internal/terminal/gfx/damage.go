@@ -19,6 +19,7 @@ type DamagePlan struct {
 
 	open      []plannedLayer
 	scene     []Rect
+	backdrops []backdropAt
 	layerBufs rectBufs
 	diff      diffScratch
 }
@@ -74,6 +75,11 @@ func (p *pace) join(q pace) {
 	}
 }
 
+type backdropAt struct {
+	layer int
+	r     Rect
+}
+
 type plannedLayer struct {
 	begin int
 	buf   int
@@ -95,6 +101,7 @@ func (plan *DamagePlan) Plan(dl *DisplayList, view Rect) {
 	clear(plan.Layers)
 	plan.Order, plan.Every = plan.Order[:0], 0
 	plan.layerBufs.n = 0
+	plan.backdrops = plan.backdrops[:0]
 	open := plan.open[:0]
 	scene := plannedLayer{begin: -1, set: damageSet{view: view, rects: plan.scene[:0], limit: limitNever}}
 
@@ -129,7 +136,7 @@ func (plan *DamagePlan) Plan(dl *DisplayList, view Rect) {
 			}
 			plan.layerBufs.keep(l.buf, l.set.rects)
 			if len(l.set.rects) > 0 {
-				span.Animated = mergeRects(l.set.rects)
+				span.Animated = plan.cover(mergeRects(l.set.rects), l.begin)
 			}
 			plan.Layers[l.begin] = span
 			plan.Order = append(plan.Order, l.begin)
@@ -140,6 +147,14 @@ func (plan *DamagePlan) Plan(dl *DisplayList, view Rect) {
 				if outer := animate(c.Rect); outer != nil {
 					outer.pace.join(l.pace)
 				}
+			}
+		case CmdBackdrop:
+			at, in := -1, view
+			if n := len(open); n > 0 {
+				at, in = open[n-1].begin, open[n-1].set.view
+			}
+			if r := Intersect(PaintedBounds(dl, c), in); r.W > 0 && r.H > 0 {
+				plan.backdrops = append(plan.backdrops, backdropAt{at, r})
 			}
 		case CmdShaderQuad:
 			if c.Animated {
@@ -158,13 +173,33 @@ func (plan *DamagePlan) Plan(dl *DisplayList, view Rect) {
 
 	slices.Sort(plan.Order)
 	plan.open, plan.scene = open[:0], scene.set.rects
-	plan.Rects = mergeRects(scene.set.rects)
+	plan.Rects = plan.cover(mergeRects(scene.set.rects), -1)
 	if !scene.pace.uncapped {
 		plan.Every = scene.pace.every
 	}
 }
 
 func mergeRects(rs []Rect) []Rect { return reduceRects(rs, maxDamageRects) }
+
+// a backdrop samples everything under it, so damage touching one repaints all of it
+func (plan *DamagePlan) cover(rs []Rect, layer int) []Rect {
+	for grown := len(plan.backdrops) > 0; grown; {
+		grown = false
+		for i := range rs {
+			for _, b := range plan.backdrops {
+				if b.layer == layer && Overlaps(rs[i], b.r) {
+					if u := Union(rs[i], b.r); u != rs[i] {
+						rs[i], grown = u, true
+					}
+				}
+			}
+		}
+		if grown {
+			rs = mergeRects(rs)
+		}
+	}
+	return rs
+}
 
 func area(r Rect) float32 { return r.W * r.H }
 
@@ -268,7 +303,7 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 		p, s := commonEnds(prev, next)
 		d.addRange(prev, p, len(pc)-s)
 		d.addRange(next, p, len(nc)-s)
-		rects, partial := d.result()
+		rects, partial := d.result(plan, -1)
 		return Diff{Rects: rects, Partial: partial}
 	}
 
@@ -305,7 +340,7 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 			l := open[len(open)-1]
 			open = open[:len(open)-1]
 			sc.bufs.keep(l.buf, l.set.rects)
-			rects, partial := l.set.result()
+			rects, partial := l.set.result(plan, l.begin)
 			whole := l.whole || !partial
 			if whole || len(rects) > 0 {
 				out.Layers = append(out.Layers, LayerDamage{Begin: l.begin, Whole: whole, Rects: rects})
@@ -328,16 +363,16 @@ func Compare(prev, next *DisplayList, view Rect, plan *DamagePlan) Diff {
 	if d.over || len(open) > 0 {
 		return Diff{}
 	}
-	out.Rects, out.Partial = d.result()
+	out.Rects, out.Partial = d.result(plan, -1)
 	out.Stable = true
 	return out
 }
 
-func (d *damageSet) result() ([]Rect, bool) {
+func (d *damageSet) result(plan *DamagePlan, layer int) ([]Rect, bool) {
 	if d.over {
 		return nil, false
 	}
-	rects := mergeRects(d.rects)
+	rects := plan.cover(mergeRects(d.rects), layer)
 	if totalArea(rects) > diffAreaLimit*area(d.view) {
 		return nil, false
 	}
@@ -533,7 +568,7 @@ func CmdEqual(pa *DisplayList, a *Cmd, pb *DisplayList, b *Cmd) bool {
 		return *pa.TextOf(a) == *pb.TextOf(b)
 	case CmdImage:
 		return *pa.ImageOf(a) == *pb.ImageOf(b)
-	case CmdRect, CmdShadow:
+	case CmdRect, CmdShadow, CmdBackdrop:
 		return pa.StrokeOf(a) == pb.StrokeOf(b)
 	case CmdShaderQuad, CmdLayerEnd:
 		return shaderEqual(pa.ShaderOf(a), pb.ShaderOf(b))

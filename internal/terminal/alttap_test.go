@@ -3,7 +3,7 @@ package terminal
 import (
 	"testing"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 func TestAltTap(t *testing.T) {

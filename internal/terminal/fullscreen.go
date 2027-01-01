@@ -1,6 +1,6 @@
 package terminal
 
-import "github.com/go-gl/glfw/v3.3/glfw"
+import "github.com/go-gl/glfw/v3.4/glfw"
 
 var windowedAt = map[*glfw.Window][4]int{}
 
@@ -30,6 +30,12 @@ func monitorFullscreen(win *glfw.Window, on bool, w, h int, report func(bool)) {
 func monitorAt(win *glfw.Window) *glfw.Monitor {
 	if m := win.GetMonitor(); m != nil {
 		return m
+	}
+	if glfw.GetPlatform() == glfw.PlatformWayland {
+		if m := surfaceMonitor(win); m != nil {
+			return m
+		}
+		return glfw.GetPrimaryMonitor()
 	}
 	x, y := win.GetPos()
 	w, h := win.GetSize()

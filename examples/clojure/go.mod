@@ -13,7 +13,7 @@ require (
 	github.com/ebitengine/purego v0.9.0 // indirect
 	github.com/gloathub/go-readline v0.1.2 // indirect
 	github.com/gloathub/gojava v0.1.0 // indirect
-	github.com/go-gl/glfw/v3.3/glfw v0.0.0-20260802143932-8fa725040a18 // indirect
+	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2 // indirect
 	github.com/go-text/typesetting v0.3.4 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/gorilla/websocket v1.5.3 // indirect

@@ -430,7 +430,7 @@ func (r *Renderer) update(begin int, dpr float32) {
 	st.dirty, st.fresh = nil, false
 	if !fresh && r.repaintLayer(st.t, begin, end, dirty, dpr) {
 		st.blurStale = st.blurStale || len(dirty) > 0
-		r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur, dpr)
+		r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur)
 		return
 	}
 	whole := [1]gfx.Rect{rect}
@@ -440,10 +440,10 @@ func (r *Renderer) update(begin int, dpr float32) {
 	r.paint(begin+1, end, begin+1, st.t, nil, dpr)
 	r.flushBatch(st.t, nil)
 	st.blurStale = true
-	r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur, dpr)
+	r.blurLayer(st, r.retained.ShaderOf(&r.retained.Cmds[end]).Blur)
 }
 
-func (r *Renderer) blurLayer(st *layerState, sigma, dpr float32) {
+func (r *Renderer) blurLayer(st *layerState, sigma float32) {
 	if sigma <= 0 {
 		r.dropBlur(st)
 		return
@@ -451,74 +451,121 @@ func (r *Renderer) blurLayer(st *layerState, sigma, dpr float32) {
 	if st.blur != nil && !st.blurStale && st.blurSigma == sigma {
 		return
 	}
-	src := st.t
-	devSigma := sigma * float32(src.devW) / max(src.viewW, 1)
+	t := st.t
+	out, ok := r.blur(t.tex, [4]float32{0, 0, 1, 1}, gfx.R(t.originX, t.originY, t.viewW, t.viewH), t.devW, t.devH, sigma, false)
+	r.dropBlur(st)
+	if !ok {
+		return
+	}
+	st.blur, st.blurSigma, st.blurStale = out, sigma, false
+	r.heldBytes += out.bytes
+}
+
+func (r *Renderer) blur(src gpu.Texture, uv [4]float32, area gfx.Rect, w, h int32, sigma float32, own bool) (*pooledLayer, bool) {
+	devSigma := sigma * float32(w) / max(area.W, 1)
 	down := 1
 	for down < 32 && devSigma/float32(down) > blurLevelSigma {
 		down *= 2
 	}
-	var scratch []*pooledLayer
+	var scratch [8]*pooledLayer
+	used := 0
 	defer func() {
-		for _, p := range scratch {
+		for _, p := range scratch[:used] {
 			r.releaseLayer(p)
 		}
 	}()
-	pass := func(from target, w, h int32, frag string, set func(gpu.Pipeline)) (target, bool) {
+	pass := func(from gpu.Texture, fromUV [4]float32, w, h int32, frag string, set func(gpu.Pipeline)) (*pooledLayer, bool) {
 		p, ok := r.scratchLayer(w, h)
 		if !ok {
-			return target{}, false
+			return nil, false
 		}
 		to := target{
-			tex: p.tex, originX: src.originX, originY: src.originY,
-			viewW: src.viewW, viewH: src.viewH, devW: w, devH: h,
+			tex: p.tex, originX: area.X, originY: area.Y,
+			viewW: area.W, viewH: area.H, devW: w, devH: h,
 			flipY: r.dev.FlipY(true), pooled: p,
 		}
 		up := r.userProgram(frag, nil, nil, true, false)
 		if up == nil {
 			r.releaseLayer(p)
-			return target{}, false
+			return nil, false
 		}
 		r.bindTarget(to)
 		r.dev.Clear(0, 0, 0, 0)
-		r.setQuadUniforms(up, gfx.R(src.originX, src.originY, src.viewW, src.viewH), [4]float32{0, 0, 1, 1}, to)
+		r.setQuadUniforms(up, area, fromUV, to)
 		if set != nil {
 			set(up.pipe)
 		}
-		r.dev.Draw(up.pipe, gpu.Textures{from.tex}, nil, 1)
-		return to, true
+		r.dev.Draw(up.pipe, gpu.Textures{from}, nil, 1)
+		return p, true
 	}
-	cur := src
-	for w, h, step := src.devW, src.devH, 1; step < down; step *= 2 {
-		w, h = max(1, (w+1)/2), max(1, (h+1)/2)
-		next, ok := pass(cur, w, h, passthroughFrag, nil)
+	whole := [4]float32{0, 0, 1, 1}
+	cur, curUV := src, uv
+	if own && down == 1 {
+		p, ok := pass(cur, curUV, w, h, passthroughFrag, nil)
 		if !ok {
-			r.dropBlur(st)
-			return
+			return nil, false
 		}
-		scratch = append(scratch, next.pooled)
-		cur = next
+		scratch[used], used = p, used+1
+		cur, curUV = p.tex, whole
+	}
+	for step := 1; step < down; step *= 2 {
+		fw, fh := cur.Size()
+		w, h = max(1, (w+1)/2), max(1, (h+1)/2)
+		p, ok := pass(cur, curUV, w, h, halveFrag, func(p gpu.Pipeline) {
+			r.set(p, "u_texel", 1/float32(fw), 1/float32(fh))
+		})
+		if !ok {
+			return nil, false
+		}
+		scratch[used], used = p, used+1
+		cur, curUV = p.tex, whole
 	}
 	levelSigma := max(devSigma/float32(down), 0.5)
-	horiz, ok := pass(cur, cur.devW, cur.devH, blurFrag, func(p gpu.Pipeline) {
-		r.set(p, "u_step", 1/float32(cur.devW), 0)
+	horiz, ok := pass(cur, curUV, w, h, blurFrag, func(p gpu.Pipeline) {
+		r.set(p, "u_step", 1/float32(w), 0)
 		r.set(p, "u_sigma", levelSigma)
 	})
 	if !ok {
-		r.dropBlur(st)
-		return
+		return nil, false
 	}
-	scratch = append(scratch, horiz.pooled)
-	vert, ok := pass(horiz, horiz.devW, horiz.devH, blurFrag, func(p gpu.Pipeline) {
-		r.set(p, "u_step", 0, 1/float32(horiz.devH))
+	scratch[used], used = horiz, used+1
+	return pass(horiz.tex, whole, w, h, blurFrag, func(p gpu.Pipeline) {
+		r.set(p, "u_step", 0, 1/float32(h))
 		r.set(p, "u_sigma", levelSigma)
 	})
-	if !ok {
-		r.dropBlur(st)
+}
+
+func (r *Renderer) drawBackdrop(cmd *gfx.Cmd, t target) {
+	sigma := r.retained.StrokeOf(cmd).Blur
+	if sigma <= 0 || cmd.Color.A <= 0 {
 		return
 	}
-	r.dropBlur(st)
-	st.blur, st.blurSigma, st.blurStale = vert.pooled, sigma, false
-	r.heldBytes += vert.pooled.bytes
+	box, ok := pixelsOf(t, gfx.Intersect(cmd.Rect, cmd.Clip))
+	if !ok {
+		return
+	}
+	sx, sy := float32(t.devW)/t.viewW, float32(t.devH)/t.viewH
+	area := gfx.R(t.originX+float32(box.x0)/sx, t.originY+float32(box.y0)/sy,
+		float32(box.x1-box.x0)/sx, float32(box.y1-box.y0)/sy)
+	uv := [4]float32{
+		float32(box.x0) / float32(t.devW), float32(box.y0) / float32(t.devH),
+		float32(box.x1) / float32(t.devW), float32(box.y1) / float32(t.devH),
+	}
+	if t.flipY != r.dev.FlipY(true) {
+		uv[1], uv[3] = 1-uv[1], 1-uv[3]
+	}
+	out, ok := r.blur(t.tex, uv, area, box.x1-box.x0, box.y1-box.y0, sigma, true)
+	if !ok {
+		return
+	}
+	rc := cmd.Rect
+	r.bindTarget(t)
+	r.inst(instance{rect: rc, radii: cmd.Radii, color: cmd.Color, mode: modeTextured, clip: cmd.Clip, clipR: cmd.ClipR, uv: [4]float32{
+		(rc.X - area.X) / area.W, (rc.Y - area.Y) / area.H,
+		(rc.X + rc.W - area.X) / area.W, (rc.Y + rc.H - area.Y) / area.H,
+	}})
+	r.flushBatch(t, out.tex)
+	r.releaseLayer(out)
 }
 
 func (r *Renderer) dropBlur(st *layerState) {
@@ -657,6 +704,9 @@ func (r *Renderer) emitCmd(cmd *gfx.Cmd, t target, dpr float32) {
 		r.drawShaderQuad(cmd, t)
 	case gfx.CmdImage:
 		r.drawImage(cmd, t)
+	case gfx.CmdBackdrop:
+		r.flushBatch(t, nil)
+		r.drawBackdrop(cmd, t)
 	}
 }
 

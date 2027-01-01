@@ -175,13 +175,14 @@ const (
 )
 
 const (
-	CapClear   = "clear"
-	CapArrays  = "arrays"
-	CapMenuRow = "menurow"
-	CapAppend  = "append"
-	CapHidden  = "hidden"
-	CapClock   = "clock"
-	CapEffect  = "effect"
+	CapClear    = "clear"
+	CapArrays   = "arrays"
+	CapMenuRow  = "menurow"
+	CapAppend   = "append"
+	CapHidden   = "hidden"
+	CapClock    = "clock"
+	CapEffect   = "effect"
+	CapBackdrop = "backdrop"
 
 	CapVideo        = "video"
 	CapVideoHeaders = "videoheaders"
@@ -196,7 +197,7 @@ const (
 )
 
 var Caps = []string{
-	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapEffect,
+	CapClear, CapArrays, CapMenuRow, CapAppend, CapHidden, CapClock, CapEffect, CapBackdrop,
 	CapZoom, CapTextScale, CapFontFaces, CapCapture, CapFullscreen, CapWindows,
 	CapRowDelta,
 }

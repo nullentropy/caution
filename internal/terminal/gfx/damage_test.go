@@ -451,3 +451,23 @@ func TestPlanEvery(t *testing.T) {
 		}
 	}
 }
+
+func TestBackdropDamage(t *testing.T) {
+	frame := func(s string) *DisplayList {
+		dl := &DisplayList{}
+		dl.Fill(R(0, 0, 1000, 700), White, Corners{})
+		dl.AddText(Cmd{Rect: R(100, 100, 20, 10), Clip: NoClip}, TextRun{X: 100, Y: 100, Text: s})
+		dl.Backdrop(R(50, 50, 300, 200), CornerRadius(12), 10, 1)
+		return dl
+	}
+	prev, next := frame("a"), frame("b")
+	var plan DamagePlan
+	plan.Plan(next, testView)
+	d := Compare(prev, next, testView, &plan)
+	if !d.Partial || len(d.Rects) != 1 {
+		t.Fatalf("diff = %+v, want one partial rect", d)
+	}
+	if u := Union(d.Rects[0], R(49, 49, 302, 202)); u != d.Rects[0] {
+		t.Fatalf("damage %v under a backdrop doesn't cover the backdrop", d.Rects[0])
+	}
+}

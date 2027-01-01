@@ -66,6 +66,13 @@ func Encode(dl *DisplayList, bg Color, buf []byte) []byte {
 			e.f32(dl.StrokeOf(c).Blur)
 			e.rect(c.Clip)
 			e.f32(c.ClipR)
+		case CmdBackdrop:
+			e.rect(c.Rect)
+			e.corners(c.Radii)
+			e.color(c.Color)
+			e.f32(dl.StrokeOf(c).Blur)
+			e.rect(c.Clip)
+			e.f32(c.ClipR)
 		case CmdText:
 			t := dl.TextOf(c)
 			e.f32(t.X)
@@ -253,7 +260,7 @@ func Decode(data []byte) (*DisplayList, Color, error) {
 			} else {
 				dl.add(c)
 			}
-		case CmdShadow:
+		case CmdShadow, CmdBackdrop:
 			c.Rect = d.rect()
 			c.Radii = d.corners()
 			c.Color = d.color()

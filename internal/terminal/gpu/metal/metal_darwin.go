@@ -71,7 +71,7 @@ static id<MTLRenderPipelineState> blitPipeline(Ctx *c, id<MTLLibrary> lib, NSStr
 	return [c->dev newRenderPipelineStateWithDescriptor:d error:e];
 }
 
-void *mtl_new(void *nswindow, char **err) {
+void *mtl_new(void *nsview, char **err) {
 	@autoreleasepool {
 		Ctx *c = [Ctx new];
 		c->dev = MTLCreateSystemDefaultDevice();
@@ -114,8 +114,9 @@ void *mtl_new(void *nswindow, char **err) {
 			return NULL;
 		}
 
-		if (nswindow) {
-			NSWindow *win = (__bridge NSWindow *)nswindow;
+		if (nsview) {
+			NSView *v = (__bridge NSView *)nsview;
+			NSWindow *win = v.window;
 			CAMetalLayer *l = [CAMetalLayer layer];
 			l.device = c->dev;
 			l.pixelFormat = MTLPixelFormatBGRA8Unorm;
@@ -124,7 +125,6 @@ void *mtl_new(void *nswindow, char **err) {
 			l.displaySyncEnabled = YES;
 			l.contentsScale = win.backingScaleFactor;
 			l.opaque = win.isOpaque;
-			NSView *v = win.contentView;
 			v.wantsLayer = YES;
 			v.layer = l;
 			c->layer = l;
@@ -506,9 +506,9 @@ type Device struct {
 	drawNearest [gpu.MaxTextures]C.int
 }
 
-func New(nswindow unsafe.Pointer) (*Device, error) {
+func New(nsview unsafe.Pointer) (*Device, error) {
 	var cerr *C.char
-	ctx := C.mtl_new(nswindow, &cerr)
+	ctx := C.mtl_new(nsview, &cerr)
 	if ctx == nil {
 		defer C.free(unsafe.Pointer(cerr))
 		return nil, errors.New(C.GoString(cerr))

@@ -374,8 +374,14 @@ func mount(s *caution.Session) caution.Node {
 	}).Anchor(caution.A{Left: px(1), Top: px(1), Right: px(1), Bottom: px(52)})
 	speedBar := caution.Progress(1.0 / 3).Width(64).
 		Anchor(caution.A{Right: px(16), Bottom: px(23)})
+	frost := caution.Panel().BackdropBlur(12).Bg("#ffffff1a").Border("#ffffff33", 1).Radius(10).
+		Width(132).Height(58).Anchor(caution.A{Right: px(14), Top: px(14)}).Kids(
+		caution.Label("Frosted").FontSize(13).Weight(600).Anchor(caution.A{Left: px(12), Top: px(10)}),
+		caution.Label("BackdropBlur(12)").FontSize(11).Mono().Color("$inkDim").Anchor(caution.A{Left: px(12), Top: px(32)}),
+	)
 	shaderCard := card().Height(206).Clips().Kids(
 		torus,
+		frost,
 		caution.Panel().Height(1).Bg("$edgeSoft").Anchor(caution.A{Left: px(0), Right: px(0), Bottom: px(51)}),
 		caution.Slider(0, 3, 1).Tip("Spin speed, sent to the shader as the u_speed uniform").
 			OnSlide(func(v float64) {

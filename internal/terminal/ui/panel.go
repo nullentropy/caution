@@ -110,6 +110,8 @@ func inset(lo, hi, mid *float32) float32 {
 	return d
 }
 
+func (p *Panel) radii() gfx.Corners { return p.Radius }
+
 func (p *Panel) clipRadius() float32 {
 	r := p.Radius
 	return min(r.TL, r.TR, r.BR, r.BL)

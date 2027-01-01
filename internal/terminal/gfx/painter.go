@@ -16,6 +16,7 @@ const (
 	CmdLayerEnd
 	CmdShaderQuad
 	CmdImage
+	CmdBackdrop
 )
 
 type Fit string
@@ -125,7 +126,7 @@ func (dl *DisplayList) ShaderOf(c *Cmd) *ShaderRef {
 }
 
 func (dl *DisplayList) StrokeOf(c *Cmd) Stroke {
-	if (c.Kind != CmdRect && c.Kind != CmdShadow) || c.Ext == 0 {
+	if (c.Kind != CmdRect && c.Kind != CmdShadow && c.Kind != CmdBackdrop) || c.Ext == 0 {
 		return Stroke{Border: c.Color}
 	}
 	return dl.Strokes[c.Ext-1]
@@ -199,7 +200,7 @@ func (dl *DisplayList) AppendFrom(src *DisplayList, a, b int) {
 		case CmdShaderQuad, CmdLayerEnd:
 			dl.Shaders = append(dl.Shaders, src.Shaders[c.Ext-1])
 			c.Ext = int32(len(dl.Shaders))
-		case CmdRect, CmdShadow:
+		case CmdRect, CmdShadow, CmdBackdrop:
 			dl.Strokes = append(dl.Strokes, src.Strokes[c.Ext-1])
 			c.Ext = int32(len(dl.Strokes))
 		}
@@ -321,6 +322,13 @@ func (dl *DisplayList) Shadow(r Rect, color Color, blur float32, radius Corners,
 	dl.AddStroke(Cmd{
 		Kind: CmdShadow, Rect: dl.at(Rect{r.X + dx, r.Y + dy, r.W, r.H}), Radii: radius,
 		Clip: dl.clip(), ClipR: dl.clipR(), Color: color,
+	}, Stroke{Blur: blur})
+}
+
+func (dl *DisplayList) Backdrop(r Rect, radius Corners, blur, alpha float32) {
+	dl.AddStroke(Cmd{
+		Kind: CmdBackdrop, Rect: dl.at(r), Radii: radius,
+		Clip: dl.clip(), ClipR: dl.clipR(), Color: Color{1, 1, 1, alpha},
 	}, Stroke{Blur: blur})
 }
 

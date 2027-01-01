@@ -36,8 +36,8 @@ func keys(base map[string]bool, ks ...string) map[string]bool {
 }
 
 var anyNode = keys(map[string]bool{},
-	wire.PropFrame, wire.PropAnchor, wire.PropDock, wire.PropGrow, wire.PropFixed, wire.PropEffect, wire.PropWindowDrag,
-	wire.PropHidden, wire.PropSpan, wire.PropWidth, wire.PropHeight, wire.PropClips, wire.PropNoFade,
+	wire.PropFrame, wire.PropAnchor, wire.PropDock, wire.PropGrow, wire.PropFixed, wire.PropEffect, wire.PropBackdropBlur,
+	wire.PropWindowDrag, wire.PropHidden, wire.PropSpan, wire.PropWidth, wire.PropHeight, wire.PropClips, wire.PropNoFade,
 	wire.PropFadeIn, wire.PropFadeOut, wire.PropSlideIn, wire.PropSlideOut, wire.PropTip, wire.PropMouseCursor,
 	wire.PropSound, wire.PropContext, wire.PropPopMenu, wire.PropSelectionContext, wire.PropOn, wire.PropDisabled,
 	handler(wire.EvContext), handler(wire.EvPopMenu), handler(wire.EvSelContext))

@@ -262,6 +262,9 @@ func applyCommon(w ui.Widget, p props) {
 	if v, ok := p[wire.PropEffect]; ok {
 		b.Effect = effectSpec(b.Effect, v)
 	}
+	if v, ok := p[wire.PropBackdropBlur]; ok {
+		b.Backdrop, _ = num(v)
+	}
 	if v, ok := p[wire.PropEffectUniforms]; ok {
 		effectUniforms(b.Effect, v)
 	}

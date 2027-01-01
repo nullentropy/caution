@@ -19,8 +19,7 @@ under **Xvfb**. The native terminal draws through `internal/terminal/gpu/vulkan`
 
 | Check | Passes when |
 | --- | --- |
-| `cmd/term` builds (cgo, GLFW, X11, Vulkan) | `libvulkan.so.1` is the only GPU library linked |
-| `go build -tags wayland` | it compiles |
+| `cmd/term` builds (cgo, GLFW with X11 and Wayland, Vulkan) | `libvulkan.so.1` is the only GPU library linked, and no libwayland or libxkbcommon (GLFW and caution load them at runtime) |
 | `go build ./...` | it compiles |
 | Go test suites | they pass |
 | Renderer scene, offscreen (hidden window, textures only) | `out/linux-scene.png` is written |
@@ -80,17 +79,21 @@ from `native.Options.AppID` (`cmd/term -appid`, defaulting to a slug of the
 title), and `verify.sh` asserts the two match by reading `xprop` off a live
 window.
 
-**App id on Wayland.** GLFW 3.3 never calls `xdg_toplevel.set_app_id`, so
-under a native Wayland session the window carries no app id and a compositor
-cannot match it to the entry. Under XWayland the X11 path applies and it
-works.
+**App id on Wayland.** Under a native Wayland session the same app id goes
+to `xdg_toplevel.set_app_id` (GLFW's Wayland app id hint), which is what the
+compositor matches against the entry's file name.
 
 ## What the container can't check
 
-- **Wayland.** Xvfb is an X server, so the Vulkan device's
-  `VK_KHR_wayland_surface` path only compiles here.
-- **Client-side decorations.** GLFW 3.3 does not draw them, so a window may
-  come up undecorated under GNOME.
+- **Wayland.** Xvfb is an X server, so the Wayland path (GLFW's Wayland
+  platform, `VK_KHR_wayland_surface`, the input region for shaped windows)
+  only compiles here. Wayland gives clients no window position, so a
+  `WindowDrag` press asks the compositor to run the move
+  (`xdg_toplevel.move`, or `libdecor_frame_move` when libdecor draws the
+  frame), and fullscreen picks the monitor the window's surface is on.
+- **Client-side decorations.** GLFW uses libdecor when it is installed and
+  otherwise draws plain fallback borders, so under GNOME the title bar
+  depends on libdecor.
 - **Hardware drivers.** lavapipe is a conformant Vulkan driver, but hardware
   drivers differ in memory types, swapchain formats and present modes. The
   backend needs Vulkan 1.3 and push descriptors (VK_KHR_push_descriptor or
@@ -105,13 +108,16 @@ works.
 - **Menu bar interaction.** Clicking, hover-switching and key equivalents need
   a real pointer under a real window manager.
 - **Clipboard and IME.** GLFW routes clipboard through the compositor's data
-  device. GLFW 3.3 offers no Wayland text input (`text-input-v3`), so IME
+  device. GLFW offers no Wayland text input (`text-input-v3`), so IME
   works only in the browser terminal, as on macOS.
 - **Launcher integration.** Whether the installed entry shows up in the
   launcher with the right icon and groups the running window.
 
 ## Checking on a desktop
 
+- One binary covers X11 and Wayland. GLFW picks the platform at init from
+  `XDG_SESSION_TYPE` (`wayland` with `WAYLAND_DISPLAY` set, or `x11` with
+  `DISPLAY` set) and otherwise tries each in turn.
 - `cmd/term -scene -shot out.png` is the smallest useful check: no server, no
   session, only the renderer. `cmd/term -scene` without `-shot` adds the
   swapchain. `vulkaninfo --summary` shows which driver the loader picked.

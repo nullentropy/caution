@@ -6,7 +6,7 @@ require (
 	github.com/ebitengine/oto/v3 v3.4.1
 	github.com/ebitengine/purego v0.9.0
 	github.com/evanw/esbuild v0.28.1
-	github.com/go-gl/glfw/v3.3/glfw v0.0.0-20260802143932-8fa725040a18
+	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2
 	github.com/go-text/typesetting v0.3.4
 	github.com/gorilla/websocket v1.5.3
 	github.com/rivo/uniseg v0.4.7

@@ -124,9 +124,10 @@ type Core struct {
 	Width     *float32
 	Height    *float32
 
-	Effect  *Effect
-	OnClick func()
-	extras  *Extras
+	Effect   *Effect
+	Backdrop float32
+	OnClick  func()
+	extras   *Extras
 
 	Bounds gfx.Rect
 
@@ -652,6 +653,9 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 	}
 	fade := b.still()
 	fading := fade.fadeR > 0
+	if b.Backdrop > 0 {
+		b.paintBackdrop(dl, fade)
+	}
 	if fading {
 		dl.BeginLayer(gfx.Inflate(b.Bounds, 24))
 	}
@@ -737,6 +741,21 @@ func (b *Core) PaintTree(dl *gfx.DisplayList, oldBase int) {
 		}
 		dl.EndLayer(fadeFrag, map[string]float32{"u_fade": easeOut(t)}, false)
 	}
+}
+
+func (b *Core) paintBackdrop(dl *gfx.DisplayList, fade *motion) {
+	var radii gfx.Corners
+	if rc, ok := b.self.(interface{ radii() gfx.Corners }); ok {
+		radii = rc.radii()
+	}
+	alpha := float32(1)
+	if fade.fadeR > 0 {
+		alpha = easeOut(1 - fade.fadeR)
+		if fade.fadeOut {
+			alpha = easeOut(fade.fadeR)
+		}
+	}
+	dl.Backdrop(b.Bounds, radii, b.Backdrop, alpha)
 }
 
 const cullMargin = 64

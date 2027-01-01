@@ -19,7 +19,7 @@ import (
 
 const (
 	caution = "github.com/nullentropy/caution"
-	glfw    = "github.com/go-gl/glfw/v3.3/glfw"
+	glfw    = "github.com/go-gl/glfw/v3.4/glfw"
 )
 
 //go:embed texts
@@ -50,7 +50,6 @@ type extra struct {
 	module  string
 	pkg     string
 	goos    string
-	tag     string
 	cgo     bool
 	files   []string
 	headers []string
@@ -72,14 +71,17 @@ var extras = []extra{
 		files: []string{"cmd/demo/assets/LICENSE-Lucide.txt"}},
 	{name: "GLFW", module: glfw, pkg: glfw,
 		files: []string{"glfw/LICENSE.md"}},
-	{name: "Wayland protocols", module: glfw, pkg: glfw, goos: "linux", tag: "wayland",
+	{name: "Wayland protocols", module: glfw, pkg: glfw, goos: "linux",
 		headers: []string{
-			"glfw/src/wayland-xdg-shell-client-protocol.c",
-			"glfw/src/wayland-xdg-decoration-unstable-v1-client-protocol.c",
-			"glfw/src/wayland-viewporter-client-protocol.c",
-			"glfw/src/wayland-relative-pointer-unstable-v1-client-protocol.c",
-			"glfw/src/wayland-pointer-constraints-unstable-v1-client-protocol.c",
-			"glfw/src/wayland-idle-inhibit-unstable-v1-client-protocol.c",
+			"glfw/include/wayland-client-protocol-code.h",
+			"glfw/include/xdg-shell-client-protocol-code.h",
+			"glfw/include/xdg-decoration-unstable-v1-client-protocol-code.h",
+			"glfw/include/viewporter-client-protocol-code.h",
+			"glfw/include/relative-pointer-unstable-v1-client-protocol-code.h",
+			"glfw/include/pointer-constraints-unstable-v1-client-protocol-code.h",
+			"glfw/include/fractional-scale-v1-client-protocol-code.h",
+			"glfw/include/xdg-activation-v1-client-protocol-code.h",
+			"glfw/include/idle-inhibit-unstable-v1-client-protocol-code.h",
 		}},
 	{name: "Wine headers", module: glfw, pkg: glfw, goos: "windows",
 		headers: []string{"glfw/deps/mingw/dinput.h", "glfw/deps/mingw/xinput.h"}},
@@ -358,9 +360,6 @@ func (e extra) applies(b *Build) bool {
 	if e.goos != "" && e.goos != b.GOOS {
 		return false
 	}
-	if e.tag != "" && !slices.Contains(b.Tags, e.tag) {
-		return false
-	}
 	if e.cgo && !b.Cgo {
 		return false
 	}
@@ -455,7 +454,6 @@ func Repo(dir string) ([]*Build, error) {
 	for _, t := range []Target{
 		{GOOS: "darwin", GOARCH: "arm64", Cgo: true},
 		{GOOS: "linux", GOARCH: "amd64", Cgo: true},
-		{GOOS: "linux", GOARCH: "amd64", Cgo: true, Tags: []string{"wayland"}},
 		{GOOS: "windows", GOARCH: "amd64", Cgo: true},
 	} {
 		b, err := FromPackages(dir, t, ".", "./cmd/term")

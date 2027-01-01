@@ -21,13 +21,12 @@ static BOOL perform(id self, SEL _cmd, id<NSDraggingInfo> info) {
 	return ((BOOL (*)(id, SEL, id))origPerform)(self, _cmd, info);
 }
 
-void caution_watch_file_drag(void *nswindow) {
+void caution_watch_file_drag(void *nsview) {
 	// every GLFW window shares one view class
 	if (origEntered) {
 		return;
 	}
-	NSWindow *w = (__bridge NSWindow *)nswindow;
-	Class cls = [w.contentView class];
+	Class cls = [(__bridge NSView *)nsview class];
 	Method m = class_getInstanceMethod(cls, @selector(draggingEntered:));
 	Method p = class_getInstanceMethod(cls, @selector(performDragOperation:));
 	if (!m || !p) {

@@ -19,6 +19,8 @@ type ImageView struct {
 
 func NewImageView() *ImageView { v := &ImageView{Fit: gfx.FitContain}; v.self = v; return v }
 
+func (v *ImageView) radii() gfx.Corners { return v.Radius }
+
 // keep drawing the last decoded frame until the next one is ready
 func (v *ImageView) PaintSelf(dl *gfx.DisplayList) {
 	src := v.Src

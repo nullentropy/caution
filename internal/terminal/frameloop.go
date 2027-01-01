@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
@@ -46,8 +46,9 @@ type frameLoop struct {
 	lists        [3]gfx.DisplayList
 	built, shown *gfx.DisplayList
 
-	shaped bool
-	shape  []image.Rectangle
+	shaped      bool
+	translucent bool
+	shape       []image.Rectangle
 }
 
 func (f *frameLoop) zoomed() float32 {
@@ -120,7 +121,7 @@ func (f *frameLoop) render(dl *gfx.DisplayList, fr render.Frame) render.FrameRes
 }
 
 func (f *frameLoop) background() gfx.Color {
-	if f.shaped {
+	if f.shaped || f.translucent {
 		return gfx.Color{}
 	}
 	return *ui.Tok("bg")

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/nullentropy/caution/internal/terminal/ui"
 )
@@ -24,7 +24,10 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 		startCX, startCY float64
 		lastPress        time.Time
 	}
+	waylandPointer()
+	win.SetCursorEnterCallback(func(*glfw.Window, bool) { waylandPointer() })
 	win.SetCursorPosCallback(func(_ *glfw.Window, x, y float64) {
+		waylandPointer()
 		if winDrag.active {
 			wx, wy := win.GetPos()
 			sx, sy := float64(wx)+x, float64(wy)+y
@@ -87,6 +90,9 @@ func installInput(win *glfw.Window, u *ui.UI, exitOnInput bool, toView func() fl
 				return
 			}
 			winDrag.lastPress = time.Now()
+			if compositorMove(win) {
+				return
+			}
 			winDrag.active = true
 			winDrag.startWX, winDrag.startWY = win.GetPos()
 			cx, cy := win.GetCursorPos()

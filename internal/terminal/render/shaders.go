@@ -198,6 +198,13 @@ float _data(float row, float n, int i) {
 
 const passthroughFrag = `vec4 effect(vec2 uv) { return src(uv); }`
 
+// four taps so a nearest-filtered scene still averages 2x2
+const halveFrag = `uniform vec2 u_texel;
+vec4 effect(vec2 uv) {
+  vec2 d = u_texel * 0.5;
+  return (src(uv - d) + src(uv + d) + src(uv + vec2(d.x, -d.y)) + src(uv + vec2(-d.x, d.y))) * 0.25;
+}`
+
 // past this many device px a blur halves the layer first: full-resolution
 // taps over a whole window cost several ms a frame
 const blurLevelSigma = 2

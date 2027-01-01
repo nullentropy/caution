@@ -26,7 +26,7 @@ import (
 	"github.com/nullentropy/caution/internal/terminal/render"
 	"github.com/nullentropy/caution/internal/terminal/ui"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/gorilla/websocket"
 )
 
@@ -42,14 +42,15 @@ type Options struct {
 	InWindowMenu bool
 	MenuAutoHide bool
 
-	// it has no effect on native Wayland because GLFW 3.3 never calls
-	// xdg_toplevel.set_app_id
 	AppID string
 
 	CustomTitlebar bool
 	TitlebarStyle  string
 
 	Shaped bool
+
+	Translucent bool
+	BlurBehind  bool
 
 	Fullscreen bool
 	HideCursor bool
@@ -302,8 +303,11 @@ func Run(o Options) error {
 	}()
 
 	windowHints(appID, o.Fullscreen)
+	translucent := o.Translucent && !o.Shaped && o.Shot == "" && canTranslucent()
 	if o.Shaped {
 		glfw.WindowHint(glfw.Decorated, glfw.False)
+	}
+	if o.Shaped || translucent {
 		glfw.WindowHint(glfw.TransparentFramebuffer, glfw.True)
 	}
 	customTitlebar := o.CustomTitlebar && !o.Shaped && o.Shot == "" && !o.Fullscreen
@@ -333,6 +337,9 @@ func Run(o Options) error {
 	if o.HideCursor && o.Shot == "" {
 		win.SetInputMode(glfw.CursorMode, glfw.CursorHidden)
 	}
+	if translucent {
+		makeTranslucent(win, o.BlurBehind)
+	}
 	if customTitlebar {
 		applyCustomTitlebar(win, o.TitlebarStyle, o.W, o.H)
 	}
@@ -351,7 +358,7 @@ func Run(o Options) error {
 	if err != nil {
 		return fmt.Errorf("renderer: %w", err)
 	}
-	if o.Shaped {
+	if o.Shaped || translucent {
 		r.Transparent = true
 		if t, ok := dev.(interface{ SetTransparent(bool) }); ok {
 			t.SetTransparent(true)
@@ -416,6 +423,7 @@ func Run(o Options) error {
 		"row-resize": glfw.CreateStandardCursor(glfw.VResizeCursor),
 	}
 	main := a.newWindow(win, dev, r, nil, "", o.Title)
+	main.fl.translucent = translucent
 	if o.Shaped && o.Shot == "" {
 		main.fl.shaped = true
 		trackShape(win, main.fl.hitShape)
@@ -442,12 +450,13 @@ func Run(o Options) error {
 func windowHints(appID string, fullscreen bool) {
 	glfw.DefaultWindowHints()
 	glfw.WindowHint(glfw.ClientAPI, glfw.NoAPI)
-	glfw.WindowHint(glfw.CocoaRetinaFramebuffer, glfw.True)
+	glfw.WindowHint(glfw.ScaleFramebuffer, glfw.True)
 	if runtime.GOOS != "darwin" && !fullscreen {
 		glfw.WindowHint(glfw.ScaleToMonitor, glfw.True)
 	}
 	glfw.WindowHintString(glfw.X11ClassName, appID)
 	glfw.WindowHintString(glfw.X11InstanceName, appID)
+	glfw.WindowHintString(glfw.WaylandAppID, appID)
 }
 
 const shotTimeout = 30 * time.Second

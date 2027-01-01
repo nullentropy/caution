@@ -598,4 +598,102 @@ SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
 			"u_view":   {Offset: 32, Size: 8, Stride: 0},
 		},
 	},
+	"a9ebe5c8d73d46e558e367dd2e892584a8973d4f5c8f0d2274bfa5bd3ed05755": {
+		HLSL: `cbuffer caution_uniforms : register(b0)
+{
+    float2 _64_u_res : packoffset(c0);
+    float _64_u_time : packoffset(c0.z);
+    float _64_u_clock : packoffset(c0.w);
+    float _64_u_fxBleed : packoffset(c1);
+    float2 _64_u_texel : packoffset(c1.z);
+};
+
+Texture2D<float4> u_tex : register(t0);
+SamplerState _u_tex_sampler : register(s0);
+
+static float4 o_color;
+static float2 v_uv;
+
+struct SPIRV_Cross_Input
+{
+    float2 v_uv : TEXCOORD0;
+};
+
+struct SPIRV_Cross_Output
+{
+    float4 o_color : SV_Target0;
+};
+
+float4 src(float2 uv)
+{
+    bool _24 = uv.x < 0.0f;
+    bool _32;
+    if (!_24)
+    {
+        _32 = uv.y < 0.0f;
+    }
+    else
+    {
+        _32 = _24;
+    }
+    bool _40;
+    if (!_32)
+    {
+        _40 = uv.x > 1.0f;
+    }
+    else
+    {
+        _40 = _32;
+    }
+    bool _47;
+    if (!_40)
+    {
+        _47 = uv.y > 1.0f;
+    }
+    else
+    {
+        _47 = _40;
+    }
+    if (_47)
+    {
+        return 0.0f.xxxx;
+    }
+    return u_tex.Sample(_u_tex_sampler, uv);
+}
+
+float4 effect(float2 uv)
+{
+    float2 d = _64_u_texel * 0.5f;
+    float2 param = uv - d;
+    float2 param_1 = uv + d;
+    float2 param_2 = uv + float2(d.x, -d.y);
+    float2 param_3 = uv + float2(-d.x, d.y);
+    return (((src(param) + src(param_1)) + src(param_2)) + src(param_3)) * 0.25f;
+}
+
+void frag_main()
+{
+    float2 param = v_uv;
+    o_color = effect(param);
+}
+
+SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+{
+    v_uv = stage_input.v_uv;
+    frag_main();
+    SPIRV_Cross_Output stage_output;
+    stage_output.o_color = o_color;
+    return stage_output;
+}
+`,
+		UBOSize:  32,
+		Textures: 1,
+		Fields: map[string]Field{
+			"u_clock":   {Offset: 12, Size: 4, Stride: 0},
+			"u_fxBleed": {Offset: 16, Size: 4, Stride: 0},
+			"u_res":     {Offset: 0, Size: 8, Stride: 0},
+			"u_texel":   {Offset: 24, Size: 8, Stride: 0},
+			"u_time":    {Offset: 8, Size: 4, Stride: 0},
+		},
+	},
 }

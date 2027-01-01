@@ -12,16 +12,14 @@ step "environment"
 echo "    $(uname -srm)  |  $(go version | cut -d' ' -f3)"
 vulkaninfo --summary 2>/dev/null | grep -E "^\s+(apiVersion|deviceName|driverInfo)" | head -3 | sed 's/^\s*/    /'
 
-step "build: cmd/term (cgo, GLFW/X11, Vulkan)"
-if go build -o /tmp/term ./cmd/term 2>&1 | tail -5; then ok "x11 build"; else bad "x11 build"; fi
+step "build: cmd/term (cgo, GLFW X11 and Wayland, Vulkan)"
+if go build -o /tmp/term ./cmd/term 2>&1 | tail -5; then ok "linux build"; else bad "linux build"; fi
 # go-gl/glfw passes -lGL on Linux, but nothing references it, so the linker's
 # --as-needed (the Debian default) leaves libvulkan as the only GPU library
 NEEDED=$(readelf -d /tmp/term | grep -oE 'lib(vulkan|GL|EGL|GLX|OpenGL)[^]]*' | sort -u | tr '\n' ' ')
 echo "    NEEDED: $NEEDED"
 if echo "$NEEDED" | grep -qE 'lib(GL|EGL|GLX|OpenGL)'; then bad "binary links a GL library"; else ok "no GL, EGL or GLX library linked"; fi
-
-step "build: -tags wayland (for the handoff to a Wayland desktop)"
-if go build -tags wayland -o /tmp/term-wayland ./cmd/term 2>&1 | tail -5; then ok "wayland build"; else bad "wayland build"; fi
+if readelf -d /tmp/term | grep -qE 'lib(wayland|xkbcommon)'; then bad "binary links wayland"; else ok "wayland loaded at runtime"; fi
 
 step "build: everything else on Linux"
 if go build ./... 2>&1 | tail -5; then ok "go build ./..."; else bad "go build ./..."; fi

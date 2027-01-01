@@ -380,6 +380,102 @@ vertex main0_out main0(main0_in in [[stage_in]], constant caution_uniforms& _13 
 			"u_view":   {Offset: 32, Size: 8, Stride: 0},
 		},
 	},
+	"73f757b3a2e6d3d3817c0f1f03f1729a039ce0bb798554c9c3711e879d2bd465": {
+		MSL: `#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct caution_uniforms
+{
+    float2 u_res;
+    float u_time;
+    float u_clock;
+    float u_fxBleed;
+    float2 u_texel;
+};
+
+struct main0_out
+{
+    float4 o_color [[color(0)]];
+};
+
+struct main0_in
+{
+    float2 v_uv [[user(locn0)]];
+};
+
+static inline __attribute__((always_inline))
+float4 src(thread const float2& uv, texture2d<float> u_tex, sampler u_texSmplr)
+{
+    bool _24 = uv.x < 0.0;
+    bool _32;
+    if (!_24)
+    {
+        _32 = uv.y < 0.0;
+    }
+    else
+    {
+        _32 = _24;
+    }
+    bool _40;
+    if (!_32)
+    {
+        _40 = uv.x > 1.0;
+    }
+    else
+    {
+        _40 = _32;
+    }
+    bool _47;
+    if (!_40)
+    {
+        _47 = uv.y > 1.0;
+    }
+    else
+    {
+        _47 = _40;
+    }
+    if (_47)
+    {
+        return float4(0.0);
+    }
+    return u_tex.sample(u_texSmplr, uv);
+}
+
+static inline __attribute__((always_inline))
+float4 effect(thread const float2& uv, texture2d<float> u_tex, sampler u_texSmplr, constant caution_uniforms& _64)
+{
+    float2 d = _64.u_texel * 0.5;
+    float2 param = uv - d;
+    float2 param_1 = uv + d;
+    float2 param_2 = uv + float2(d.x, -d.y);
+    float2 param_3 = uv + float2(-d.x, d.y);
+    return (((src(param, u_tex, u_texSmplr) + src(param_1, u_tex, u_texSmplr)) + src(param_2, u_tex, u_texSmplr)) + src(param_3, u_tex, u_texSmplr)) * 0.25;
+}
+
+fragment main0_out main0(main0_in in [[stage_in]], constant caution_uniforms& _64 [[buffer(0)]], texture2d<float> u_tex [[texture(0)]], sampler u_texSmplr [[sampler(0)]])
+{
+    main0_out out = {};
+    float2 param = in.v_uv;
+    out.o_color = effect(param, u_tex, u_texSmplr, _64);
+    return out;
+}
+
+`,
+		MSLEntry: "main0",
+		UBOSize:  32,
+		Textures: 1,
+		Fields: map[string]Field{
+			"u_clock":   {Offset: 12, Size: 4, Stride: 0},
+			"u_fxBleed": {Offset: 16, Size: 4, Stride: 0},
+			"u_res":     {Offset: 0, Size: 8, Stride: 0},
+			"u_texel":   {Offset: 24, Size: 8, Stride: 0},
+			"u_time":    {Offset: 8, Size: 4, Stride: 0},
+		},
+	},
 	"b1940ab0b9b520633726f9791ad269c5f16c87d6b43023e00c81a8e6bc7452b9": {
 		MSL: `#pragma clang diagnostic ignored "-Wmissing-prototypes"
 

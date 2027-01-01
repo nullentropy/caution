@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/nullentropy/caution/internal/terminal"
 	"github.com/nullentropy/caution/internal/terminal/gfx"
 	"github.com/nullentropy/caution/internal/terminal/gpu"
@@ -270,6 +270,9 @@ func run() error {
 	if err := presentation(*ui.Tok("bg"), fbo, read); err != nil {
 		return err
 	}
+	if err := frosted(*ui.Tok("bg"), fbo, read); err != nil {
+		return err
+	}
 	return bench(*ui.Tok("bg"), fbo)
 }
 
@@ -468,5 +471,123 @@ func presentation(bg gfx.Color, fbo gpu.Texture, read func() []byte) error {
 	fmt.Printf("presentation: unchanged frame paints nothing and disturbs nothing; "+
 		"changed frame paints %d rect(s); the blit is skipped only when the caller "+
 		"opted in\n", changed.Rects)
+	return nil
+}
+
+func glass(r gfx.Rect, blur float32) *ui.Panel {
+	p := ui.NewPanel()
+	p.Frame = &r
+	p.Bg = &gfx.Color{R: 1, G: 1, B: 1, A: 0.12}
+	p.Radius = gfx.CornerRadius(12)
+	p.Backdrop = blur
+	return p
+}
+
+func frosted(bg gfx.Color, fbo gpu.Texture, read func() []byte) error {
+	u := ui.New()
+	sh := text.NewShaper(text.NewRegistry())
+	u.Measure = func(f gfx.Font, s string) *text.Run { return sh.Shape(f, dpr, s) }
+	root := ui.NewPanel()
+	root.Bg = ui.Theme["bg"]
+	var lines []*ui.Label
+	for i := range 14 {
+		l := ui.NewLabel(fmt.Sprintf("busy line %d running under the glass", i), gfx.NewFont(13, gfx.FontOpts{}), nil)
+		l.Frame = &gfx.Rect{X: 20, Y: float32(20 + i*18), W: 300, H: 18}
+		root.Add(l)
+		lines = append(lines, l)
+	}
+	dot := ui.NewPanel()
+	dot.Frame = &gfx.Rect{X: 150, Y: 90, W: 10, H: 10}
+	dot.Bg = ui.Theme["accent"]
+	root.Add(dot)
+	pane := ui.NewShaderPane()
+	pane.Frame = &gfx.Rect{X: 360, Y: 40, W: 200, H: 120}
+	pane.Frag = "vec4 effect(vec2 uv) { return vec4(uv.x, uv.y, fract(u_time), 1.0); }"
+	pane.Animate = true
+	root.Add(pane)
+	g := glass(gfx.Rect{X: 60, Y: 50, W: 220, H: 120}, 10)
+	inside := ui.NewLabel("frosted", gfx.NewFont(14, gfx.FontOpts{}), nil)
+	inside.Frame = &gfx.Rect{X: 12, Y: 10, W: 180, H: 20}
+	g.Add(inside)
+	root.Add(g)
+	root.Add(glass(gfx.Rect{X: 480, Y: 100, W: 140, H: 90}, 6))
+	u.Root = root
+	build := func() *gfx.DisplayList {
+		dl := &gfx.DisplayList{}
+		u.BuildFrame(dl, W, H)
+		return dl
+	}
+	live, err := render.New(dev)
+	if err != nil {
+		return err
+	}
+	shot := func(r *render.Renderer, dl *gfx.DisplayList, t float32) []byte {
+		r.Render(dl, bg, frame(fbo, t))
+		dev.Present()
+		return read()
+	}
+	fresh := func(dl *gfx.DisplayList, t float32) ([]byte, error) {
+		r, err := render.New(dev)
+		if err != nil {
+			return nil, err
+		}
+		return shot(r, dl, t), nil
+	}
+	t := float32(1)
+	dl := build()
+	shot(live, dl, t)
+	steps := []struct {
+		name string
+		do   func()
+	}{
+		{"a dot under the middle of the glass", func() { dot.Bg = &gfx.Color{R: 1, G: 0.8, B: 0.2, A: 1}; dot.InvalidateWidget() }},
+		{"text under the glass edge", func() { lines[3].Text = "busy line 3 CHANGED under the glass"; lines[3].InvalidateWidget() }},
+		{"a label inside the glass", func() { inside.Text = "frosted, changed"; inside.InvalidateWidget() }},
+		{"the glass's blur grows", func() { g.Backdrop = 18; g.InvalidateWidget() }},
+		{"the glass moves", func() { g.Frame.X += 24; g.InvalidateWidget() }},
+	}
+	fails := 0
+	for _, step := range steps {
+		step.do()
+		t += 0.25
+		dl = build()
+		before := live.Frames.Damage
+		got := shot(live, dl, t)
+		want, err := fresh(dl, t)
+		if err != nil {
+			return err
+		}
+		status := "identical"
+		if n, at := compare(got, want); n > 0 {
+			status = fmt.Sprintf("MISMATCH %d bytes, first at %s", n, at)
+			fails++
+		}
+		if live.Frames.Damage-before != 1 {
+			status += " - WRONG PATH"
+			fails++
+		}
+		fmt.Printf("frost: %-40s %s\n", step.name, status)
+	}
+	for i := range 3 {
+		t += 0.25
+		if !live.RenderPartial(bg, frame(fbo, t)) {
+			return fmt.Errorf("frost continuation %d refused the retained list", i+1)
+		}
+		dev.Present()
+		got := read()
+		want, err := fresh(dl, t)
+		if err != nil {
+			return err
+		}
+		status := "identical"
+		if n, at := compare(got, want); n > 0 {
+			status = fmt.Sprintf("MISMATCH %d bytes, first at %s", n, at)
+			fails++
+		}
+		fmt.Printf("frost: animation under the glass, continuation %d  %s\n", i+1, status)
+	}
+	if fails > 0 {
+		return fmt.Errorf("%d frost checks failed", fails)
+	}
 	return nil
 }

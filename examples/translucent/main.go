@@ -67,15 +67,19 @@ func mount(s *caution.Session) caution.Node {
 
 func main() {
 	shot := flag.String("shot", "", "render offscreen to this PNG and exit")
+	decorated := flag.Bool("decorated", false, "normal decorated window with a translucent background instead of a shaped one")
+	blur := flag.Bool("blur", false, "blur the desktop behind a -decorated window")
 	flag.Parse()
 
 	caution.ServeClient()
 	err := native.Run(mount, native.Options{
-		Title:  "translucent",
-		W:      int(fullW),
-		H:      int(barH + gap + panelH),
-		Shaped: true,
-		Shot:   *shot,
+		Title:       "translucent",
+		W:           int(fullW),
+		H:           int(barH + gap + panelH),
+		Shaped:      !*decorated,
+		Translucent: *decorated,
+		BlurBehind:  *blur,
+		Shot:        *shot,
 	})
 	if err != nil {
 		log.Fatal(err)

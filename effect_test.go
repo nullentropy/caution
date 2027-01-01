@@ -1,6 +1,7 @@
 package caution
 
 import (
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -93,5 +94,20 @@ func TestEffectWithoutCap(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "draws unfiltered") {
 		t.Fatalf("no warning that the blurred() effect draws unfiltered on this client:\n%s", buf.String())
+	}
+}
+
+func TestBackdropWithoutCap(t *testing.T) {
+	var buf syncBuffer
+	old := clog.L
+	clog.L = zerolog.New(&buf)
+	t.Cleanup(func() { clog.L = old })
+	tc := dialSession(t, func(s *Session) Node { return Panel().BackdropBlur(12).Kids(Panel().BackdropBlur(4)) })
+	msg := fmt.Sprint(tc.read())
+	if !strings.Contains(msg, "backdropBlur:12") {
+		t.Fatalf("the prop didn't travel: %s", msg)
+	}
+	if n := strings.Count(buf.String(), "draws unblurred"); n != 1 {
+		t.Fatalf("got %d warnings that BackdropBlur draws unblurred, want 1:\n%s", n, buf.String())
 	}
 }

@@ -738,7 +738,7 @@ var paintProps = map[string]bool{
 	wire.PropShadow: true, wire.PropDisabled: true, wire.PropContext: true, wire.PropPopMenu: true,
 	wire.PropSelectionContext: true, wire.PropWindowDrag: true, wire.PropNoFade: true,
 	wire.PropEnterSends: true, wire.PropNavKeys: true, wire.PropAlt: true, wire.PropAnimate: true,
-	wire.PropChecked: true, wire.PropSecret: true, wire.PropEffectUniforms: true,
+	wire.PropChecked: true, wire.PropSecret: true, wire.PropEffectUniforms: true, wire.PropBackdropBlur: true,
 }
 
 func paintOnly(w ui.Widget, p props) bool {

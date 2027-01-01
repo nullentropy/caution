@@ -13,7 +13,7 @@ import (
 	"image"
 	"unsafe"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 var shapeHits = map[unsafe.Pointer]func(x, y int) bool{}

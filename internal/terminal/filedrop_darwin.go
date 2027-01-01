@@ -4,14 +4,14 @@ package terminal
 
 /*
 #cgo LDFLAGS: -framework Cocoa
-void caution_watch_file_drag(void *nswindow);
+void caution_watch_file_drag(void *nsview);
 */
 import "C"
 
 import (
 	"unsafe"
 
-	"github.com/go-gl/glfw/v3.3/glfw"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 var onFileDrag = map[unsafe.Pointer]func(bool){}
@@ -24,7 +24,6 @@ func cautionFileDrag(win unsafe.Pointer, over C.int) {
 }
 
 func watchFileDrag(win *glfw.Window, fn func(over bool)) {
-	p := win.GetCocoaWindow()
-	onFileDrag[p] = fn
-	C.caution_watch_file_drag(p)
+	onFileDrag[win.GetCocoaWindow()] = fn
+	C.caution_watch_file_drag(win.GetCocoaView())
 }

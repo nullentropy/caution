@@ -7,6 +7,7 @@ const (
 	PropAnimate          = "animate"
 	PropArrays           = "arrays"
 	PropAxis             = "axis"
+	PropBackdropBlur     = "backdropBlur"
 	PropBg               = "bg"
 	PropBorder           = "border"
 	PropCardSize         = "cardSize"

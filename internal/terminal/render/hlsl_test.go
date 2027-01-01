@@ -180,6 +180,7 @@ func TestHLSL(t *testing.T) {
 		"arrays":    wrapUserFrag(`vec4 effect(vec2 uv) { return vec4(H(int(uv.x * H_n)), 0.0, 0.0, 1.0); }`, nil, []string{"H", "bad name"}, false, false),
 		"blurred":   wrapUserFrag(`vec4 effect(vec2 uv) { return src(uv) + blurred(uv); }`, nil, nil, true, true),
 		"blur":      wrapUserFrag(blurFrag, nil, nil, true, false),
+		"halve":     wrapUserFrag(halveFrag, nil, nil, true, false),
 	} {
 		m := compileHLSL(t, shaderx.Fragment, frag)
 		checkCbuffer(t, m)

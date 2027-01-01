@@ -72,6 +72,10 @@ func (b *Button) Activate() {
 	}
 }
 
+func (b *Button) radii() gfx.Corners {
+	return gfx.CornerRadius(radiusOr(b.Radius, Metrics.RadiusControl))
+}
+
 func (b *Button) PaintSelf(dl *gfx.DisplayList) {
 	r := b.Bounds
 	rad := radiusOr(b.Radius, Metrics.RadiusControl)

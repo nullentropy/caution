@@ -36,6 +36,9 @@ type Options struct {
 
 	Shaped bool
 
+	Translucent bool
+	BlurBehind  bool
+
 	MenuAutoHide bool
 
 	Fullscreen  bool
@@ -68,6 +71,8 @@ func Run(mount caution.MountFunc, o Options) error {
 		CustomTitlebar: o.CustomTitlebar,
 		TitlebarStyle:  o.TitlebarStyle,
 		Shaped:         o.Shaped,
+		Translucent:    o.Translucent,
+		BlurBehind:     o.BlurBehind,
 		InWindowMenu:   o.InWindowMenu,
 		MenuAutoHide:   o.MenuAutoHide,
 		Fullscreen:     o.Fullscreen,
